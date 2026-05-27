@@ -14,7 +14,7 @@ export default defineConfig({
     exclude: ['better-auth', '@better-auth/core', '@better-auth/svelte'],
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('@tanstack/svelte-query') || id.includes('@tanstack/svelte-form')) {
