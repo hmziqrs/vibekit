@@ -116,6 +116,7 @@ describe('EmailService with QueueClient', () => {
 
     expect(result.ok).toBe(true)
     if (result.ok) {
+      expect(result.delivered).toEqual([])
       expect(result.queued).toContain('user@test.com')
     }
   })

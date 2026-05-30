@@ -28,14 +28,16 @@ describe('createCloudflareQueue', () => {
     expect(typeof client.enqueueBatch).toBe('function')
   })
 
-  it('enqueue does not throw when binding is undefined', async () => {
+  it('enqueue throws when binding is undefined', async () => {
     const client = createCloudflareQueue(undefined)
-    await expect(client.enqueue(testMessage)).resolves.toBeUndefined()
+    await expect(client.enqueue(testMessage)).rejects.toThrow('EMAIL_QUEUE binding not available')
   })
 
-  it('enqueueBatch does not throw when binding is undefined', async () => {
+  it('enqueueBatch throws when binding is undefined', async () => {
     const client = createCloudflareQueue(undefined)
-    await expect(client.enqueueBatch([testMessage])).resolves.toBeUndefined()
+    await expect(client.enqueueBatch([testMessage])).rejects.toThrow(
+      'EMAIL_QUEUE binding not available'
+    )
   })
 
   it('enqueue calls binding.send with message', async () => {

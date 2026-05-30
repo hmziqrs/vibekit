@@ -10,10 +10,26 @@ import { resolve } from 'node:path'
 
 const workerPath = resolve(import.meta.dirname, '..', 'worker.ts')
 
+const originValidation = `
+  // Validate ORIGIN to prevent SSRF — enforce http(s) scheme
+  function getOrigin(env) {
+    const raw = env.ORIGIN || 'http://localhost:8787'
+    try {
+      const url = new URL(raw)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new Error('Invalid protocol')
+      }
+      return url.origin
+    } catch {
+      console.error('[dispatch] Invalid ORIGIN:', raw, '— falling back to localhost')
+      return 'http://localhost:8787'
+    }
+  },`
+
 const scheduledHandler = `
   // Cron scheduled handler — dispatches to API endpoints with x-cron-secret
   async scheduled(event, env2, ctx) {
-    const origin = env2.ORIGIN || 'http://localhost:8787'
+    const origin = getOrigin(env2)
     const headers = { 'x-cron-secret': env2.CRON_SECRET || '' }
 
     if (event.cron === '*/5 * * * *') {
@@ -45,7 +61,7 @@ const queueHandler = `
   // Queue consumer handler — processes messages from Cloudflare Queues
   // Dispatches to the Hono /api/internal/queue/process endpoint (same pattern as cron)
   async queue(batch, env2, ctx) {
-    const origin = env2.ORIGIN || 'http://localhost:8787'
+    const origin = getOrigin(env2)
     const headers = {
       'content-type': 'application/json',
       'x-cron-secret': env2.CRON_SECRET || ''
@@ -120,6 +136,17 @@ try {
 } catch {
   console.error('worker.ts not found — run `bun run build` first')
   process.exit(1)
+}
+
+// ── Inject getOrigin helper ──────────────────────────────────────────────
+
+if (!content.includes('function getOrigin(')) {
+  const fetchMarker = 'async fetch(req, env2, ctx) {'
+  const fetchIdx = content.indexOf(fetchMarker)
+  if (fetchIdx !== -1) {
+    content = `${content.slice(0, fetchIdx)}${originValidation}${content.slice(fetchIdx)}`
+    console.log('Injected getOrigin helper into worker.ts')
+  }
 }
 
 // ── Inject scheduled handler ──────────────────────────────────────────

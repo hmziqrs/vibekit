@@ -32,6 +32,10 @@
         "binding": "EMAIL_QUEUE",
         "queue": "email-queue",
       },
+      {
+        "binding": "EMAIL_QUEUE_DLQ",
+        "queue": "email-queue-dlq",
+      },
     ],
     "consumers": [
       {

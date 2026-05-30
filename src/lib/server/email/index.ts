@@ -49,9 +49,10 @@ export class EmailService {
         type: 'send_email',
       }
       await this.queue.enqueue(queueMessage)
-      // Optimistic success — actual delivery is async via queue consumer
+      // Optimistic success — actual delivery is async via queue consumer.
+      // Delivered is empty because the message has not been sent yet.
       const recipients = Array.isArray(message.to) ? message.to : [message.to]
-      return { delivered: recipients, ok: true, queued: recipients }
+      return { delivered: [], ok: true, queued: recipients }
     }
     // Fallback: send directly when no queue is available
     return this.client.send(message)

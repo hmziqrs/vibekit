@@ -4,8 +4,7 @@ export function createCloudflareQueue(queueBinding: Queue | undefined): QueueCli
   return {
     async enqueue(message: QueueMessage, options?: QueueOptions): Promise<void> {
       if (!queueBinding) {
-        console.warn('[queue] EMAIL_QUEUE binding not available — message dropped')
-        return
+        throw new Error('[queue] EMAIL_QUEUE binding not available — cannot enqueue message')
       }
       await queueBinding.send(message, {
         delaySeconds: options?.delaySeconds,
@@ -14,8 +13,7 @@ export function createCloudflareQueue(queueBinding: Queue | undefined): QueueCli
 
     async enqueueBatch(messages: QueueMessage[], options?: QueueOptions): Promise<void> {
       if (!queueBinding) {
-        console.warn('[queue] EMAIL_QUEUE binding not available — batch dropped')
-        return
+        throw new Error('[queue] EMAIL_QUEUE binding not available — cannot enqueue batch')
       }
       await queueBinding.sendBatch(
         messages.map((message) => ({
