@@ -158,6 +158,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from '$lib/server/push'
+import { processQueueMessage, queueMessageSchema } from '$lib/server/queue/processor'
 import { createD1SearchAdapter } from '$lib/server/search/adapter-d1'
 import {
   deindexEntity,
@@ -172,6 +173,7 @@ import {
 } from '$lib/server/search/indexer'
 import { createSearchService } from '$lib/server/search/service'
 import { isSafeUrl } from '$lib/server/security/ssrf'
+import type { QueueMessage } from '$lib/server/services/types'
 import type { DrizzleDb } from '$lib/server/services/types'
 import { detectSpam } from '$lib/server/spam-detector'
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from '$lib/server/terms'
@@ -594,7 +596,7 @@ app.post('/api/appeal', withRateLimit('appeal', 3, 60_000), async (c) => {
   const { env } = c.get('services')
   if (env.contactNotificationEmail) {
     try {
-      const emailService = createEmailService(c.get('services').email)
+      const emailService = createEmailService(c.get('services').email, c.get('services').queue)
       await emailService.sendContactNotification({
         email,
         message,
@@ -728,7 +730,7 @@ app.post('/api/newsletter/subscribe', withRateLimit('newsletter', 5, 60_000), as
     const { env } = c.get('services')
     const confirmUrl = `${env.origin}/api/newsletter/confirm?token=${newToken}`
     try {
-      const emailService = createEmailService(c.get('services').email)
+      const emailService = createEmailService(c.get('services').email, c.get('services').queue)
       await emailService.sendNewsletterConfirmation(emailAddress, confirmUrl, {
         unsubscribeToken: newToken,
       })
@@ -756,7 +758,7 @@ app.post('/api/newsletter/subscribe', withRateLimit('newsletter', 5, 60_000), as
   const { env: env2 } = c.get('services')
   const confirmUrl2 = `${env2.origin}/api/newsletter/confirm?token=${token}`
   try {
-    const emailService2 = createEmailService(c.get('services').email)
+    const emailService2 = createEmailService(c.get('services').email, c.get('services').queue)
     await emailService2.sendNewsletterConfirmation(emailAddress, confirmUrl2, {
       unsubscribeToken: token,
     })
@@ -1051,7 +1053,7 @@ app.post('/billing/webhooks/stripe', withRateLimit('stripe-webhook', 100, 60_000
   let event: Awaited<ReturnType<typeof verifyWebhookSignature>> | undefined
   let existingEvent: { id: string; retryCount: number; status: string | null } | undefined
   const { db } = c.get('services')
-  const emailService = createEmailService(c.get('services').email)
+  const emailService = createEmailService(c.get('services').email, c.get('services').queue)
   try {
     const body = await c.req.text()
     try {
@@ -5884,6 +5886,22 @@ app.post(
     return c.json(result)
   }
 )
+
+// ── Internal Queue Processing ──────────────────────────────────────────
+// Called by the Cloudflare Queue consumer handler (injected into worker.ts)
+// via HTTP dispatch, same pattern as cron endpoints above.
+
+app.post('/api/internal/queue/process', requireCronOrAdmin, async (c) => {
+  const raw = await c.req.json()
+  const parsed = queueMessageSchema.safeParse(raw)
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid queue message', issues: parsed.error.issues }, 400)
+  }
+  const message = parsed.data as QueueMessage
+  const { email } = c.get('services')
+  await processQueueMessage(message, { emailClient: email })
+  return c.json({ ok: true })
+})
 
 // ── Organizations (auth required) ─────────────────────────────────────
 

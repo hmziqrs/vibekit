@@ -5,6 +5,9 @@ export type {
   AppDb,
   CacheClient,
   EmailClient,
+  QueueClient,
+  QueueMessage,
+  QueueOptions,
   RuntimeEnv,
   StorageClient,
 } from './types'

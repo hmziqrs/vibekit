@@ -75,6 +75,23 @@ export interface CacheClient {
   purgePatterns(patterns: string[]): Promise<void>
 }
 
+// ---- Queue ----
+
+/** Discriminated union of all queue message types. */
+export type QueueMessage = { payload: EmailMessage; type: 'send_email' }
+
+export interface QueueOptions {
+  /** Delay before the message becomes available for processing, in seconds. */
+  delaySeconds?: number
+}
+
+export interface QueueClient {
+  /** Enqueue a single message for async processing. */
+  enqueue(message: QueueMessage, options?: QueueOptions): Promise<void>
+  /** Enqueue multiple messages atomically. */
+  enqueueBatch(messages: QueueMessage[], options?: QueueOptions): Promise<void>
+}
+
 export interface RuntimeEnv {
   origin: string
   betterAuthSecret: string
@@ -90,5 +107,6 @@ export interface AppServices {
   storage: StorageClient
   email: EmailClient
   cache: CacheClient
+  queue: QueueClient
   env: RuntimeEnv
 }

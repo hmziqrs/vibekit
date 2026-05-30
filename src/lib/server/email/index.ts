@@ -1,6 +1,12 @@
-import type { AppDb, EmailClient, EmailResult } from '$lib/server/services/types'
+import type {
+  AppDb,
+  EmailClient,
+  EmailMessage,
+  EmailResult,
+  QueueClient,
+  QueueMessage,
+} from '$lib/server/services/types'
 
-import { EmailQueue } from './queue'
 import { renderAccountDeleted, type AccountDeletedData } from './templates/account-deleted'
 import { renderAccountSuspended, type AccountSuspendedData } from './templates/account-suspended'
 import {
@@ -28,10 +34,28 @@ import { renderTeamInvite, type TeamInviteData } from './templates/team-invite'
 import { renderWelcome } from './templates/welcome'
 
 export class EmailService {
-  private queue: EmailQueue
+  private client: EmailClient
+  private queue: QueueClient | null
 
-  constructor(client: EmailClient, db?: AppDb) {
-    this.queue = new EmailQueue(client, db)
+  constructor(client: EmailClient, queue?: QueueClient, _db?: AppDb) {
+    this.client = client
+    this.queue = queue ?? null
+  }
+
+  /** Route through the queue if available, otherwise send directly. */
+  private async dispatch(message: EmailMessage): Promise<EmailResult> {
+    if (this.queue) {
+      const queueMessage: QueueMessage = {
+        payload: message,
+        type: 'send_email',
+      }
+      await this.queue.enqueue(queueMessage)
+      // Optimistic success — actual delivery is async via queue consumer
+      const recipients = Array.isArray(message.to) ? message.to : [message.to]
+      return { delivered: recipients, ok: true, queued: recipients }
+    }
+    // Fallback: send directly when no queue is available
+    return this.client.send(message)
   }
 
   async sendNewsletterConfirmation(
@@ -43,7 +67,7 @@ export class EmailService {
     const unsubUrl = options?.unsubscribeToken
       ? `<https://vibekit.com/api/newsletter/unsubscribe?token=${options.unsubscribeToken}>`
       : '<https://vibekit.com/api/newsletter/unsubscribe>'
-    this.queue.enqueue({
+    await this.dispatch({
       from: 'Vibekit Blog <noreply@vibekit.com>',
       headers: {
         'List-Unsubscribe': unsubUrl,
@@ -62,7 +86,7 @@ export class EmailService {
     userName?: string
   ): Promise<EmailResult> {
     const { html, text } = renderPasswordReset(resetUrl, userName)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Reset your Vibekit password',
@@ -77,7 +101,7 @@ export class EmailService {
     userName?: string
   ): Promise<EmailResult> {
     const { html, text } = renderEmailVerification(verifyUrl, userName)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Verify your email address',
@@ -88,7 +112,7 @@ export class EmailService {
 
   async sendContactNotification(data: ContactNotificationData): Promise<EmailResult> {
     const { html, text } = renderContactNotification(data)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Contact: ${data.subject}`,
@@ -99,7 +123,7 @@ export class EmailService {
 
   async sendWelcome(email: string, userName: string): Promise<EmailResult> {
     const { html, text } = renderWelcome(userName)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Welcome to Vibekit!',
@@ -113,7 +137,7 @@ export class EmailService {
     data: { planName: string; retryDate?: string; userName: string }
   ): Promise<EmailResult> {
     const { html, text } = renderPaymentFailed(data.userName, data.planName, data.retryDate)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Payment failed — action required',
@@ -124,7 +148,7 @@ export class EmailService {
 
   async sendPaymentSucceeded(email: string, data: PaymentSucceededData): Promise<EmailResult> {
     const { html, text } = renderPaymentSucceeded(data)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Payment receipt — ${data.amount}`,
@@ -138,7 +162,7 @@ export class EmailService {
     data: { endDate: string; planName: string; userName: string }
   ): Promise<EmailResult> {
     const { html, text } = renderSubscriptionCanceled(data.userName, data.planName, data.endDate)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Subscription canceled',
@@ -152,7 +176,7 @@ export class EmailService {
     data: { planName: string; trialEndDate: string; userName: string }
   ): Promise<EmailResult> {
     const { html, text } = renderTrialEndingSoon(data.userName, data.planName, data.trialEndDate)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Your ${data.planName} trial ends soon`,
@@ -163,7 +187,7 @@ export class EmailService {
 
   async sendPlanChanged(email: string, data: PlanChangedData): Promise<EmailResult> {
     const { html, text } = renderPlanChanged(data)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Subscription updated — ${data.newPlanName}`,
@@ -175,7 +199,7 @@ export class EmailService {
   async sendSecurityAlert(email: string, data: SecurityAlertData): Promise<EmailResult> {
     const { html, text } = renderSecurityAlert(data)
     const subject = `Security alert: ${data.eventType.replace(/_/g, ' ')}`
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit Security <noreply@vibekit.com>',
       html,
       subject,
@@ -189,7 +213,7 @@ export class EmailService {
     const subject = data.expiresAt
       ? 'Your account has been temporarily suspended'
       : 'Your account has been suspended'
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject,
@@ -201,7 +225,7 @@ export class EmailService {
   async sendTeamInvite(email: string, data: TeamInviteData): Promise<EmailResult> {
     const { html, text } = renderTeamInvite(data)
     const subject = `${data.inviterName} invited you to join ${data.organizationName}`
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject,
@@ -212,7 +236,7 @@ export class EmailService {
 
   async sendAccountDeleted(email: string, data: AccountDeletedData): Promise<EmailResult> {
     const { html, text } = renderAccountDeleted(data)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: 'Your account has been deleted',
@@ -226,7 +250,7 @@ export class EmailService {
     data: CommentNotificationData
   ): Promise<EmailResult> {
     const { html, text } = renderCommentNotification(data)
-    return this.queue.sendImmediate({
+    return this.dispatch({
       from: 'Vibekit Blog <noreply@vibekit.com>',
       html,
       subject: `New comment on "${data.postTitle}"`,
@@ -236,6 +260,10 @@ export class EmailService {
   }
 }
 
-export function createEmailService(client: EmailClient, db?: AppDb): EmailService {
-  return new EmailService(client, db)
+export function createEmailService(
+  client: EmailClient,
+  queue?: QueueClient,
+  db?: AppDb
+): EmailService {
+  return new EmailService(client, queue, db)
 }

@@ -1,11 +1,12 @@
 import type { OrgRole, TeamRole } from '$lib/permissions'
 import type { createAuthForHono } from '$lib/server/auth-hono'
-import type { AppServices, DrizzleDb } from '$lib/server/services/types'
+import type { AppServices, DrizzleDb, QueueMessage } from '$lib/server/services/types'
 
 export type NarrowedServices = Omit<AppServices, 'db'> & { db: DrizzleDb }
 
 export interface Bindings {
   DB?: D1Database
+  EMAIL_QUEUE?: Queue<QueueMessage>
   R2_BLOG_MEDIA?: R2Bucket
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string

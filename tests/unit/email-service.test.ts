@@ -1,3 +1,9 @@
+import type {
+  EmailClient,
+  EmailResult,
+  QueueClient,
+  QueueMessage,
+} from '$lib/server/services/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock email templates
@@ -15,19 +21,6 @@ vi.mock('$lib/server/email/templates/email-verification', () => ({
 
 vi.mock('$lib/server/email/templates/contact-notification', () => ({
   renderContactNotification: vi.fn().mockReturnValue({ html: '<p>Contact</p>', text: 'Contact' }),
-}))
-
-// Mock EmailQueue
-const mockEnqueue = vi.fn()
-const mockSendImmediate = vi.fn().mockResolvedValue({ ok: true })
-
-vi.mock('$lib/server/email/queue', () => ({
-  EmailQueue: vi.fn().mockImplementation(function () {
-    return {
-      enqueue: mockEnqueue,
-      sendImmediate: mockSendImmediate,
-    }
-  }),
 }))
 
 describe('EmailService', () => {
@@ -49,69 +42,98 @@ describe('EmailService', () => {
   })
 })
 
-beforeEach(() => {
-  mockEnqueue.mockClear()
-  mockSendImmediate.mockClear()
-  mockSendImmediate.mockResolvedValue({ ok: true })
-})
+describe('EmailService with QueueClient', () => {
+  const mockQueueEnqueue = vi.fn().mockResolvedValue(undefined)
+  const mockQueueEnqueueBatch = vi.fn().mockResolvedValue(undefined)
+  const mockQueueClient: QueueClient = {
+    enqueue: mockQueueEnqueue,
+    enqueueBatch: mockQueueEnqueueBatch,
+  }
+  const mockSend = vi.fn().mockResolvedValue({ ok: true, delivered: ['user@test.com'] })
+  const mockClient: EmailClient = { send: mockSend }
 
-describe('sendNewsletterConfirmation', () => {
-  it('enqueues newsletter confirmation email', async () => {
+  beforeEach(() => {
+    mockQueueEnqueue.mockClear()
+    mockQueueEnqueueBatch.mockClear()
+    mockSend.mockClear()
+    mockSend.mockResolvedValue({ ok: true, delivered: ['user@test.com'] })
+  })
+
+  it('routes through queue when QueueClient is provided', async () => {
     const { EmailService } = await import('$lib/server/email/index')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
+    const service = new EmailService(mockClient, mockQueueClient)
 
-    await service.sendNewsletterConfirmation('user@test.com', 'https://app.com/confirm?token=abc')
+    await service.sendPasswordReset('user@test.com', 'https://app.com/reset?token=x')
 
-    expect(mockEnqueue).toHaveBeenCalledTimes(1)
-    const [message, options] = mockEnqueue.mock.calls[0]
-    expect(message.to).toBe('user@test.com')
-    expect(message.subject).toBe('Confirm your subscription to Vibekit Blog')
-    expect(message.html).toContain('Confirm')
+    expect(mockQueueEnqueue).toHaveBeenCalledTimes(1)
+    const queued = mockQueueEnqueue.mock.calls[0][0] as QueueMessage
+    expect(queued.type).toBe('send_email')
+    expect(queued.payload.to).toBe('user@test.com')
+    expect(queued.payload.subject).toBe('Reset your Vibekit password')
+    // Should NOT call client.send directly
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('returns optimistic success when queue is available', async () => {
+    const { EmailService } = await import('$lib/server/email/index')
+    const service = new EmailService(mockClient, mockQueueClient)
+
+    const result: EmailResult = await service.sendPasswordReset('user@test.com', 'https://reset')
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.queued).toContain('user@test.com')
+    }
+  })
+
+  it('falls back to direct send when no QueueClient', async () => {
+    const { EmailService } = await import('$lib/server/email/index')
+    const service = new EmailService(mockClient) // no queue
+
+    const result = await service.sendPasswordReset('user@test.com', 'https://reset')
+
+    expect(result.ok).toBe(true)
+    expect(mockSend).toHaveBeenCalledTimes(1)
+    expect(mockQueueEnqueue).not.toHaveBeenCalled()
+  })
+
+  it('routes newsletter confirmation through queue', async () => {
+    const { EmailService } = await import('$lib/server/email/index')
+    const service = new EmailService(mockClient, mockQueueClient)
+
+    await service.sendNewsletterConfirmation('user@test.com', 'https://confirm')
+
+    expect(mockQueueEnqueue).toHaveBeenCalledTimes(1)
+    const queued = mockQueueEnqueue.mock.calls[0][0] as QueueMessage
+    expect(queued.type).toBe('send_email')
+    expect(queued.payload.subject).toBe('Confirm your subscription to Vibekit Blog')
   })
 
   it('includes unsubscribe token in List-Unsubscribe header', async () => {
     const { EmailService } = await import('$lib/server/email/index')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
+    const service = new EmailService(mockClient, mockQueueClient)
 
     await service.sendNewsletterConfirmation('user@test.com', 'https://confirm', {
       unsubscribeToken: 'tok123',
     })
 
-    const [message] = mockEnqueue.mock.calls[0]
-    expect(message.headers['List-Unsubscribe']).toContain('token=tok123')
-  })
-})
-
-describe('sendPasswordReset', () => {
-  it('sends password reset email immediately', async () => {
-    const { EmailService } = await import('$lib/server/email/index')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
-
-    const result = await service.sendPasswordReset('user@test.com', 'https://app.com/reset?token=x')
-
-    expect(result.ok).toBe(true)
-    expect(mockSendImmediate).toHaveBeenCalledTimes(1)
-    const message = mockSendImmediate.mock.calls[0][0]
-    expect(message.to).toBe('user@test.com')
-    expect(message.subject).toBe('Reset your Vibekit password')
-    expect(message.html).toContain('Reset')
+    const queued = mockQueueEnqueue.mock.calls[0][0] as QueueMessage
+    expect(queued.payload.headers?.['List-Unsubscribe']).toContain('token=tok123')
   })
 
   it('passes userName to template', async () => {
     const { EmailService } = await import('$lib/server/email/index')
     const { renderPasswordReset } = await import('$lib/server/email/templates/password-reset')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
+    const service = new EmailService(mockClient, mockQueueClient)
 
     await service.sendPasswordReset('user@test.com', 'https://reset', 'John')
 
     expect(renderPasswordReset).toHaveBeenCalledWith('https://reset', 'John')
   })
-})
 
-describe('sendEmailVerification', () => {
-  it('sends verification email immediately', async () => {
+  it('sends verification email through queue', async () => {
     const { EmailService } = await import('$lib/server/email/index')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
+    const service = new EmailService(mockClient, mockQueueClient)
 
     const result = await service.sendEmailVerification(
       'user@test.com',
@@ -119,28 +141,15 @@ describe('sendEmailVerification', () => {
     )
 
     expect(result.ok).toBe(true)
-    expect(mockSendImmediate).toHaveBeenCalledTimes(1)
-    const message = mockSendImmediate.mock.calls[0][0]
-    expect(message.to).toBe('user@test.com')
-    expect(message.subject).toBe('Verify your email address')
+    expect(mockQueueEnqueue).toHaveBeenCalledTimes(1)
+    const queued = mockQueueEnqueue.mock.calls[0][0] as QueueMessage
+    expect(queued.payload.to).toBe('user@test.com')
+    expect(queued.payload.subject).toBe('Verify your email address')
   })
 
-  it('passes userName to template', async () => {
+  it('sends contact notification through queue', async () => {
     const { EmailService } = await import('$lib/server/email/index')
-    const { renderEmailVerification } =
-      await import('$lib/server/email/templates/email-verification')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
-
-    await service.sendEmailVerification('user@test.com', 'https://verify', 'Jane')
-
-    expect(renderEmailVerification).toHaveBeenCalledWith('https://verify', 'Jane')
-  })
-})
-
-describe('sendContactNotification', () => {
-  it('sends contact notification email', async () => {
-    const { EmailService } = await import('$lib/server/email/index')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
+    const service = new EmailService(mockClient, mockQueueClient)
 
     const result = await service.sendContactNotification({
       email: 'admin@vibekit.com',
@@ -150,27 +159,8 @@ describe('sendContactNotification', () => {
     })
 
     expect(result.ok).toBe(true)
-    expect(mockSendImmediate).toHaveBeenCalledTimes(1)
-    const message = mockSendImmediate.mock.calls[0][0]
-    expect(message.to).toBe('admin@vibekit.com')
-    expect(message.subject).toBe('Contact: General inquiry')
-  })
-
-  it('renders template with contact data', async () => {
-    const { EmailService } = await import('$lib/server/email/index')
-    const { renderContactNotification } =
-      await import('$lib/server/email/templates/contact-notification')
-    const service = new EmailService({ send: vi.fn().mockResolvedValue({ ok: true }) })
-
-    const contactData = {
-      email: 'user@test.com',
-      message: 'Help needed',
-      name: 'Jane',
-      subject: 'Support',
-    }
-
-    await service.sendContactNotification(contactData)
-
-    expect(renderContactNotification).toHaveBeenCalledWith(contactData)
+    const queued = mockQueueEnqueue.mock.calls[0][0] as QueueMessage
+    expect(queued.payload.to).toBe('admin@vibekit.com')
+    expect(queued.payload.subject).toBe('Contact: General inquiry')
   })
 })

@@ -26,6 +26,24 @@
       "name": "SEND_EMAIL",
     },
   ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "EMAIL_QUEUE",
+        "queue": "email-queue",
+      },
+    ],
+    "consumers": [
+      {
+        "queue": "email-queue",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "retry_delay": 60,
+        "dead_letter_queue": "email-queue-dlq",
+      },
+    ],
+  },
   "vars": {
     "ORIGIN": "http://localhost:5173",
     "BETTER_AUTH_URL": "http://localhost:5173",

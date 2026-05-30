@@ -1,6 +1,7 @@
 /**
- * Postbuild script: injects a `scheduled` handler into the generated worker.ts
- * so that Cloudflare Workers cron triggers actually dispatch to our API endpoints.
+ * Postbuild script: injects `scheduled` and `queue` handlers into the generated
+ * worker.ts so that Cloudflare Workers cron triggers and queue consumers dispatch
+ * to our Hono API endpoints.
  *
  * Usage: bun run postbuild (automatically run after `bun run build`)
  */
@@ -40,6 +41,36 @@ const scheduledHandler = `
     }
   },`
 
+const queueHandler = `
+  // Queue consumer handler — processes messages from Cloudflare Queues
+  // Dispatches to the Hono /api/internal/queue/process endpoint (same pattern as cron)
+  async queue(batch, env2, ctx) {
+    const origin = env2.ORIGIN || 'http://localhost:8787'
+    const headers = {
+      'content-type': 'application/json',
+      'x-cron-secret': env2.CRON_SECRET || ''
+    }
+
+    for (const message of batch.messages) {
+      try {
+        const res = await fetch(origin + '/api/internal/queue/process', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(message.body)
+        })
+        if (res.ok) {
+          message.ack()
+        } else {
+          console.error('[queue] message', message.id, 'failed:', res.status)
+          message.retry({ delaySeconds: 60 })
+        }
+      } catch (e) {
+        console.error('[queue] message', message.id, 'error:', e)
+        message.retry({ delaySeconds: 60 })
+      }
+    }
+  },`
+
 let content: string
 try {
   content = readFileSync(workerPath, 'utf8')
@@ -48,43 +79,81 @@ try {
   process.exit(1)
 }
 
-if (content.includes('async scheduled(')) {
-  console.log('worker.ts already has a scheduled handler — skipping injection')
-  process.exit(0)
-}
+// ── Inject scheduled handler ──────────────────────────────────────────
 
-// Insert the scheduled handler right before the closing of worker_default
-const marker = 'async fetch(req, env2, ctx) {'
-const idx = content.indexOf(marker)
-if (idx === -1) {
-  console.error('Could not find fetch handler in worker.ts — aborting')
-  process.exit(1)
-}
+if (!content.includes('async scheduled(')) {
+  const marker = 'async fetch(req, env2, ctx) {'
+  const idx = content.indexOf(marker)
+  if (idx === -1) {
+    console.error('Could not find fetch handler in worker.ts — aborting')
+    process.exit(1)
+  }
 
-// Find the end of the fetch method (matching closing brace)
-let braceCount = 0
-let fetchEnd = -1
-let inFetch = false
-for (let i = idx; i < content.length; i++) {
-  if (content[i] === '{') {
-    braceCount++
-    inFetch = true
-  } else if (content[i] === '}') {
-    braceCount--
-    if (inFetch && braceCount === 0) {
-      fetchEnd = i
-      break
+  // Find the end of the fetch method (matching closing brace)
+  let braceCount = 0
+  let fetchEnd = -1
+  let inFetch = false
+  for (let i = idx; i < content.length; i++) {
+    if (content[i] === '{') {
+      braceCount++
+      inFetch = true
+    } else if (content[i] === '}') {
+      braceCount--
+      if (inFetch && braceCount === 0) {
+        fetchEnd = i
+        break
+      }
     }
   }
+
+  if (fetchEnd === -1) {
+    console.error('Could not find end of fetch handler — aborting')
+    process.exit(1)
+  }
+
+  content = `${content.slice(0, fetchEnd + 1)},${scheduledHandler}${content.slice(fetchEnd + 1)}`
+  console.log('Injected scheduled handler into worker.ts')
+} else {
+  console.log('worker.ts already has a scheduled handler — skipping injection')
 }
 
-if (fetchEnd === -1) {
-  console.error('Could not find end of fetch handler — aborting')
-  process.exit(1)
+// ── Inject queue handler ──────────────────────────────────────────────
+
+if (!content.includes('async queue(')) {
+  // Find the end of the scheduled method to insert after it
+  const scheduledMarker = 'async scheduled(event, env2, ctx) {'
+  const schedIdx = content.indexOf(scheduledMarker)
+  if (schedIdx === -1) {
+    console.error('Could not find scheduled handler — cannot inject queue handler')
+    process.exit(1)
+  }
+
+  // Find the end of the scheduled method (matching closing brace)
+  let braceCount = 0
+  let schedEnd = -1
+  let inMethod = false
+  for (let i = schedIdx; i < content.length; i++) {
+    if (content[i] === '{') {
+      braceCount++
+      inMethod = true
+    } else if (content[i] === '}') {
+      braceCount--
+      if (inMethod && braceCount === 0) {
+        schedEnd = i
+        break
+      }
+    }
+  }
+
+  if (schedEnd === -1) {
+    console.error('Could not find end of scheduled handler — aborting')
+    process.exit(1)
+  }
+
+  content = `${content.slice(0, schedEnd + 1)},${queueHandler}${content.slice(schedEnd + 1)}`
+  console.log('Injected queue handler into worker.ts')
+} else {
+  console.log('worker.ts already has a queue handler — skipping injection')
 }
 
-// Insert scheduled handler after fetch method's closing brace
-const result = `${content.slice(0, fetchEnd + 1)},${scheduledHandler}${content.slice(fetchEnd + 1)}`
-
-writeFileSync(workerPath, result, 'utf8')
-console.log('Injected scheduled handler into worker.ts')
+writeFileSync(workerPath, content, 'utf8')
