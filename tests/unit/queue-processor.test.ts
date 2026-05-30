@@ -69,9 +69,9 @@ describe('processQueueMessage', () => {
       type: 'send_email',
     }
 
-    await expect(
-      processQueueMessage(message, { emailClient: throwingClient })
-    ).rejects.toThrow('Network timeout')
+    await expect(processQueueMessage(message, { emailClient: throwingClient })).rejects.toThrow(
+      'Network timeout'
+    )
   })
 })
 

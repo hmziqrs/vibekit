@@ -40,11 +40,6 @@ describe('Progressive lockout backoff', () => {
 })
 
 describe('Newsletter List-Unsubscribe header', () => {
-  it('should include List-Unsubscribe header in newsletter messages', async () => {
-    const { EmailQueue } = await import('$lib/server/email/queue')
-    expect(typeof EmailQueue).toBe('function')
-  })
-
   it('unsubscribe header format should be RFC 8058 compliant', () => {
     const headers = {
       'List-Unsubscribe': '<https://vibekit.com/api/newsletter/unsubscribe>',

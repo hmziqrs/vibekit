@@ -15,9 +15,12 @@ export async function startHonkerWorker(
   let running = true
   const queue = honkerDb.queue('messages')
 
+  // oxlint-disable-next-line no-unmodified-loop-condition
   const loop = async () => {
+    // oxlint-disable-next-line no-unmodified-loop-condition
     while (running) {
       try {
+        // oxlint-disable-next-line no-await-in-loop
         for await (const job of queue.claim(workerId) as AsyncIterable<HonkerJob>) {
           if (!running) break
           try {
@@ -32,14 +35,15 @@ export async function startHonkerWorker(
       } catch (error) {
         // Claim iterator can throw if the DB connection is interrupted
         console.error('[queue-worker] Claim loop error, restarting in 5s:', error)
+        // oxlint-disable-next-line no-await-in-loop
         if (running) await new Promise((r) => setTimeout(r, 5000))
       }
     }
   }
 
   // Run in background — does not block server startup
-  loop().catch((err) => {
-    console.error('[queue-worker] Worker loop crashed:', err)
+  loop().catch((error) => {
+    console.error('[queue-worker] Worker loop crashed:', error)
   })
 
   console.log(`[queue-worker] Started (pid=${process.pid})`)

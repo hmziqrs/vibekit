@@ -71,7 +71,7 @@ describe('createCloudflareQueue', () => {
 
     expect(mockSendBatch).toHaveBeenCalledTimes(1)
     expect(mockSendBatch).toHaveBeenCalledWith(
-      messages.map((message) => ({ body: message, delaySeconds: undefined })),
+      messages.map((message) => ({ body: message, delaySeconds: undefined }))
     )
   })
 

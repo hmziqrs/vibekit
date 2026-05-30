@@ -84,6 +84,7 @@ import {
   contactSubmission,
   contentReport,
   coupon,
+  emailQueue,
   impersonationSession,
   notification,
   invoice,
@@ -173,8 +174,7 @@ import {
 } from '$lib/server/search/indexer'
 import { createSearchService } from '$lib/server/search/service'
 import { isSafeUrl } from '$lib/server/security/ssrf'
-import type { QueueMessage } from '$lib/server/services/types'
-import type { DrizzleDb } from '$lib/server/services/types'
+import type { DrizzleDb, QueueMessage } from '$lib/server/services/types'
 import { detectSpam } from '$lib/server/spam-detector'
 import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from '$lib/server/terms'
 import { generateThumbnail } from '$lib/server/thumbnail'
@@ -5790,12 +5790,82 @@ app.post(
     const deletedOAuthStates = await cleanupExpiredOAuthStates(db)
 
     // Process pending email queue (retry failed emails)
-    const { EmailQueue } = await import('$lib/server/email/queue')
-    const emailQueue = new EmailQueue(c.get('services').email, db)
-    const emailStats = await emailQueue.processPending(db)
+    const emailClient = c.get('services').email
+    const emailStats = { cleaned: 0, failed: 0, retried: 0, sent: 0 }
 
-    // Cleanup old sent/failed emails
-    const deletedEmails = await emailQueue.cleanup(db)
+    const pendingEmails = await db
+      .select()
+      .from(emailQueue)
+      .where(
+        sql`${emailQueue.status} = 'pending' OR (${emailQueue.status} = 'failed' AND ${emailQueue.nextRetryAt} IS NOT NULL AND ${emailQueue.nextRetryAt} <= ${new Date()})`
+      )
+      .orderBy(asc(emailQueue.createdAt))
+      .limit(50)
+
+    for (const emailRow of pendingEmails) {
+      // Atomically claim by setting status to 'processing' only if still in original state
+      // oxlint-disable-next-line no-await-in-loop
+      const claimed = await db
+        .update(emailQueue)
+        .set({ lastAttemptAt: new Date(), status: 'processing' })
+        .where(and(eq(emailQueue.id, emailRow.id), sql`${emailQueue.status} = ${emailRow.status}`))
+        .returning()
+
+      if (!claimed || claimed.length === 0) {
+        // oxlint-disable-next-line no-continue
+        continue
+      }
+
+      // oxlint-disable-next-line no-await-in-loop
+      const result = await emailClient.send(emailRow.message)
+      const attempts = emailRow.attempts + 1
+
+      if (result.ok) {
+        // oxlint-disable-next-line no-await-in-loop
+        await db
+          .update(emailQueue)
+          .set({ attempts, processedAt: new Date(), status: 'sent' })
+          .where(eq(emailQueue.id, emailRow.id))
+        emailStats.sent++
+      } else if (attempts >= emailRow.maxRetries) {
+        // oxlint-disable-next-line no-await-in-loop
+        await db
+          .update(emailQueue)
+          .set({
+            attempts,
+            errorMessage: result.reason,
+            lastAttemptAt: new Date(),
+            processedAt: new Date(),
+            status: 'failed',
+          })
+          .where(eq(emailQueue.id, emailRow.id))
+        emailStats.failed++
+      } else {
+        const delay = Math.min(60_000 * 2 ** (attempts - 1), 15 * 60_000)
+        // oxlint-disable-next-line no-await-in-loop
+        await db
+          .update(emailQueue)
+          .set({
+            attempts,
+            errorMessage: result.reason,
+            lastAttemptAt: new Date(),
+            nextRetryAt: new Date(Date.now() + delay),
+            status: 'failed',
+          })
+          .where(eq(emailQueue.id, emailRow.id))
+        emailStats.retried++
+      }
+    }
+
+    // Cleanup old sent/failed emails (older than 30 days)
+    const emailCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const deletedEmails = await db
+      .delete(emailQueue)
+      .where(
+        sql`(${emailQueue.status} = 'sent' OR ${emailQueue.status} = 'failed') AND ${emailQueue.processedAt} IS NOT NULL AND ${emailQueue.processedAt} < ${emailCutoff}`
+      )
+      .returning()
+    emailStats.cleaned = deletedEmails.length
 
     return c.json({
       announcements: {
@@ -5804,8 +5874,10 @@ app.post(
       },
       cutoff: cutoff.toISOString(),
       emailQueue: {
-        ...emailStats,
-        cleaned: deletedEmails,
+        cleaned: emailStats.cleaned,
+        failed: emailStats.failed,
+        retried: emailStats.retried,
+        sent: emailStats.sent,
       },
       expiredBans: expiredBans.length,
       purged: {
@@ -5889,7 +5961,7 @@ app.post(
 
 // ── Internal Queue Processing ──────────────────────────────────────────
 // Called by the Cloudflare Queue consumer handler (injected into worker.ts)
-// via HTTP dispatch, same pattern as cron endpoints above.
+// Via HTTP dispatch, same pattern as cron endpoints above.
 
 app.post('/api/internal/queue/process', requireCronOrAdmin, async (c) => {
   const raw = await c.req.json()

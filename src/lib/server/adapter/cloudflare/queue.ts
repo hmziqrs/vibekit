@@ -21,7 +21,7 @@ export function createCloudflareQueue(queueBinding: Queue | undefined): QueueCli
         messages.map((message) => ({
           body: message,
           delaySeconds: options?.delaySeconds,
-        })),
+        }))
       )
     },
   }

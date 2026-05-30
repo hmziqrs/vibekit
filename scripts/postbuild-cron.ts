@@ -71,6 +71,49 @@ const queueHandler = `
     }
   },`
 
+/**
+ * Finds the closing brace of a method body by matching indentation level.
+ *
+ * The SvelteKit adapter generates `worker_default = { ... }` where each
+ * method's `async` keyword and its closing `}` sit at the same column.
+ * We find that column from the marker, then scan forward for the first `}`
+ * that appears at exactly that column — no fragile brace counting needed.
+ */
+function findClosingBrace(content: string, marker: string): number {
+  const markerIdx = content.indexOf(marker)
+  if (markerIdx === -1) return -1
+
+  // Measure the indentation of the marker line (leading spaces/tabs)
+  const lineStart = content.lastIndexOf('\n', markerIdx - 1) + 1
+  const indent = content.slice(lineStart, markerIdx).replace(/\S.*/, '').length
+
+  // The opening `{` of the method body is at the end of the marker line
+  const openBrace = content.indexOf('{', markerIdx)
+  if (openBrace === -1) return -1
+
+  // Scan lines forward from the opening brace. For each line, check if
+  // The first non-whitespace character is `}` at the same column as the
+  // Method's `async` keyword.
+  for (let pos = openBrace + 1; pos < content.length; ) {
+    const eol = content.indexOf('\n', pos)
+    if (eol === -1) break
+    const nextLineStart = eol + 1
+    const nextEol = content.indexOf('\n', nextLineStart)
+    const lineEnd = nextEol === -1 ? content.length : nextEol
+    const line = content.slice(nextLineStart, lineEnd)
+
+    // Find first non-whitespace character on this line
+    const firstCharIdx = line.search(/\S/)
+    if (firstCharIdx === indent && line[firstCharIdx] === '}') {
+      return nextLineStart + firstCharIdx
+    }
+
+    pos = nextLineStart
+  }
+
+  return -1
+}
+
 let content: string
 try {
   content = readFileSync(workerPath, 'utf8')
@@ -83,28 +126,7 @@ try {
 
 if (!content.includes('async scheduled(')) {
   const marker = 'async fetch(req, env2, ctx) {'
-  const idx = content.indexOf(marker)
-  if (idx === -1) {
-    console.error('Could not find fetch handler in worker.ts — aborting')
-    process.exit(1)
-  }
-
-  // Find the end of the fetch method (matching closing brace)
-  let braceCount = 0
-  let fetchEnd = -1
-  let inFetch = false
-  for (let i = idx; i < content.length; i++) {
-    if (content[i] === '{') {
-      braceCount++
-      inFetch = true
-    } else if (content[i] === '}') {
-      braceCount--
-      if (inFetch && braceCount === 0) {
-        fetchEnd = i
-        break
-      }
-    }
-  }
+  const fetchEnd = findClosingBrace(content, marker)
 
   if (fetchEnd === -1) {
     console.error('Could not find end of fetch handler — aborting')
@@ -122,28 +144,7 @@ if (!content.includes('async scheduled(')) {
 if (!content.includes('async queue(')) {
   // Find the end of the scheduled method to insert after it
   const scheduledMarker = 'async scheduled(event, env2, ctx) {'
-  const schedIdx = content.indexOf(scheduledMarker)
-  if (schedIdx === -1) {
-    console.error('Could not find scheduled handler — cannot inject queue handler')
-    process.exit(1)
-  }
-
-  // Find the end of the scheduled method (matching closing brace)
-  let braceCount = 0
-  let schedEnd = -1
-  let inMethod = false
-  for (let i = schedIdx; i < content.length; i++) {
-    if (content[i] === '{') {
-      braceCount++
-      inMethod = true
-    } else if (content[i] === '}') {
-      braceCount--
-      if (inMethod && braceCount === 0) {
-        schedEnd = i
-        break
-      }
-    }
-  }
+  const schedEnd = findClosingBrace(content, scheduledMarker)
 
   if (schedEnd === -1) {
     console.error('Could not find end of scheduled handler — aborting')

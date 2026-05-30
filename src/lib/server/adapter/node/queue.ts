@@ -43,6 +43,7 @@ export function createHonkerQueue(honkerDb: HonkerDb | null): QueueClient {
         enqueueOptions.runAt = Math.floor(Date.now() / 1000) + options.delaySeconds
       }
       for (const message of messages) {
+        // oxlint-disable-next-line no-await-in-loop
         await queue.enqueue(message, enqueueOptions)
       }
     },

@@ -5,13 +5,13 @@ import { z } from 'zod/v4'
 export const queueMessageSchema = z.discriminatedUnion('type', [
   z.object({
     payload: z.object({
-      to: z.union([z.string(), z.array(z.string())]),
       from: z.string(),
-      subject: z.string(),
-      html: z.string().optional(),
-      text: z.string().optional(),
-      replyTo: z.string().optional(),
       headers: z.record(z.string(), z.string()).optional(),
+      html: z.string().optional(),
+      replyTo: z.string().optional(),
+      subject: z.string(),
+      text: z.string().optional(),
+      to: z.union([z.string(), z.array(z.string())]),
     }),
     type: z.literal('send_email'),
   }),
@@ -33,9 +33,10 @@ export async function processQueueMessage(
       }
       break
     }
-    default:
+    default: {
       throw new Error(
         `Unknown queue message type: ${(message as QueueMessage & { type: string }).type}`
       )
+    }
   }
 }

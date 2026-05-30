@@ -78,6 +78,7 @@ export interface CacheClient {
 // ---- Queue ----
 
 /** Discriminated union of all queue message types. */
+// oxlint-disable-next-line typescript-eslint/consistent-type-definitions
 export type QueueMessage = { payload: EmailMessage; type: 'send_email' }
 
 export interface QueueOptions {

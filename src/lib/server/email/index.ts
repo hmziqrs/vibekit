@@ -1,5 +1,4 @@
 import type {
-  AppDb,
   EmailClient,
   EmailMessage,
   EmailResult,
@@ -37,7 +36,7 @@ export class EmailService {
   private client: EmailClient
   private queue: QueueClient | null
 
-  constructor(client: EmailClient, queue?: QueueClient, _db?: AppDb) {
+  constructor(client: EmailClient, queue?: QueueClient) {
     this.client = client
     this.queue = queue ?? null
   }
@@ -260,10 +259,6 @@ export class EmailService {
   }
 }
 
-export function createEmailService(
-  client: EmailClient,
-  queue?: QueueClient,
-  db?: AppDb
-): EmailService {
-  return new EmailService(client, queue, db)
+export function createEmailService(client: EmailClient, queue?: QueueClient): EmailService {
+  return new EmailService(client, queue)
 }
