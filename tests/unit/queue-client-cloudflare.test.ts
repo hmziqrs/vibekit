@@ -99,6 +99,21 @@ describe('createCloudflareQueue', () => {
     await expect(client.enqueue(testMessage)).rejects.toThrow('queue service unavailable')
   })
 
+  it('enqueueBatch handles empty array', async () => {
+    const mockSendBatch = vi.fn().mockResolvedValue(undefined)
+    const mockQueue = {
+      send: vi.fn().mockResolvedValue(undefined),
+      sendBatch: mockSendBatch,
+      metrics: {} as never,
+    } as unknown as Queue
+    const client = createCloudflareQueue(mockQueue)
+
+    await client.enqueueBatch([])
+
+    expect(mockSendBatch).toHaveBeenCalledTimes(1)
+    expect(mockSendBatch).toHaveBeenCalledWith([])
+  })
+
   it('enqueueBatch propagates binding.sendBatch() errors', async () => {
     const error = new Error('batch send failed')
     const mockQueue = {

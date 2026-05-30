@@ -5789,83 +5789,14 @@ app.post(
     const { cleanupExpiredOAuthStates } = await import('$lib/server/integrations/oauth')
     const deletedOAuthStates = await cleanupExpiredOAuthStates(db)
 
-    // Process pending email queue (retry failed emails)
-    const emailClient = c.get('services').email
-    const emailStats = { cleaned: 0, failed: 0, retried: 0, sent: 0 }
-
-    const pendingEmails = await db
-      .select()
-      .from(emailQueue)
-      .where(
-        sql`${emailQueue.status} = 'pending' OR (${emailQueue.status} = 'failed' AND ${emailQueue.nextRetryAt} IS NOT NULL AND ${emailQueue.nextRetryAt} <= ${new Date()})`
-      )
-      .orderBy(asc(emailQueue.createdAt))
-      .limit(50)
-
-    for (const emailRow of pendingEmails) {
-      // Atomically claim by setting status to 'processing' only if still in original state
-      // oxlint-disable-next-line no-await-in-loop
-      const claimed = await db
-        .update(emailQueue)
-        .set({ lastAttemptAt: new Date(), status: 'processing' })
-        .where(and(eq(emailQueue.id, emailRow.id), sql`${emailQueue.status} = ${emailRow.status}`))
-        .returning()
-
-      if (!claimed || claimed.length === 0) {
-        // oxlint-disable-next-line no-continue
-        continue
-      }
-
-      // oxlint-disable-next-line no-await-in-loop
-      const result = await emailClient.send(emailRow.message)
-      const attempts = emailRow.attempts + 1
-
-      if (result.ok) {
-        // oxlint-disable-next-line no-await-in-loop
-        await db
-          .update(emailQueue)
-          .set({ attempts, processedAt: new Date(), status: 'sent' })
-          .where(eq(emailQueue.id, emailRow.id))
-        emailStats.sent++
-      } else if (attempts >= emailRow.maxRetries) {
-        // oxlint-disable-next-line no-await-in-loop
-        await db
-          .update(emailQueue)
-          .set({
-            attempts,
-            errorMessage: result.reason,
-            lastAttemptAt: new Date(),
-            processedAt: new Date(),
-            status: 'failed',
-          })
-          .where(eq(emailQueue.id, emailRow.id))
-        emailStats.failed++
-      } else {
-        const delay = Math.min(60_000 * 2 ** (attempts - 1), 15 * 60_000)
-        // oxlint-disable-next-line no-await-in-loop
-        await db
-          .update(emailQueue)
-          .set({
-            attempts,
-            errorMessage: result.reason,
-            lastAttemptAt: new Date(),
-            nextRetryAt: new Date(Date.now() + delay),
-            status: 'failed',
-          })
-          .where(eq(emailQueue.id, emailRow.id))
-        emailStats.retried++
-      }
-    }
-
-    // Cleanup old sent/failed emails (older than 30 days)
+    // Cleanup old emails from legacy emailQueue table (retries now handled by Cloudflare Queues / Honker)
     const emailCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     const deletedEmails = await db
       .delete(emailQueue)
       .where(
-        sql`(${emailQueue.status} = 'sent' OR ${emailQueue.status} = 'failed') AND ${emailQueue.processedAt} IS NOT NULL AND ${emailQueue.processedAt} < ${emailCutoff}`
+        sql`(${emailQueue.status} = 'sent' OR ${emailQueue.status} = 'failed' OR ${emailQueue.status} = 'pending') AND ${emailQueue.processedAt} IS NOT NULL AND ${emailQueue.processedAt} < ${emailCutoff}`
       )
       .returning()
-    emailStats.cleaned = deletedEmails.length
 
     return c.json({
       announcements: {
@@ -5874,10 +5805,7 @@ app.post(
       },
       cutoff: cutoff.toISOString(),
       emailQueue: {
-        cleaned: emailStats.cleaned,
-        failed: emailStats.failed,
-        retried: emailStats.retried,
-        sent: emailStats.sent,
+        cleaned: deletedEmails.length,
       },
       expiredBans: expiredBans.length,
       purged: {
@@ -5971,7 +5899,12 @@ app.post('/api/internal/queue/process', requireCronOrAdmin, async (c) => {
   }
   const message = parsed.data as QueueMessage
   const { email } = c.get('services')
-  await processQueueMessage(message, { emailClient: email })
+  try {
+    await processQueueMessage(message, { emailClient: email })
+  } catch (error) {
+    logger.error('Queue message processing failed', { error })
+    return c.json({ error: 'Processing failed' }, 500)
+  }
   return c.json({ ok: true })
 })
 

@@ -55,6 +55,27 @@ describe('processQueueMessage', () => {
     )
   })
 
+  it('does not throw when send resolves with ok:true but empty delivered array', async () => {
+    const emptyDeliveredClient: EmailClient = {
+      send: vi.fn().mockResolvedValue({ ok: true, delivered: [] }),
+    }
+
+    const message: QueueMessage = {
+      payload: {
+        from: 'noreply@vibekit.com',
+        subject: 'Test',
+        to: 'user@test.com',
+      },
+      type: 'send_email',
+    }
+
+    await expect(
+      processQueueMessage(message, { emailClient: emptyDeliveredClient })
+    ).resolves.toBeUndefined()
+
+    expect(emptyDeliveredClient.send).toHaveBeenCalledTimes(1)
+  })
+
   it('propagates exceptions from emailClient.send()', async () => {
     const throwingClient: EmailClient = {
       send: vi.fn().mockRejectedValue(new Error('Network timeout')),

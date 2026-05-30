@@ -80,6 +80,35 @@ describe('createHonkerQueue', () => {
     await expect(client.enqueue(testMessage)).rejects.toThrow('DB write failed')
   })
 
+  it('enqueueBatch passes runAt option when delaySeconds is set', async () => {
+    const mockEnqueue = vi.fn().mockResolvedValue(undefined)
+    const mockHonkerDb = {
+      queue: vi.fn().mockReturnValue({ enqueue: mockEnqueue }),
+    }
+
+    const client = createHonkerQueue(mockHonkerDb as never)
+    const messages = [testMessage, testMessage]
+    await client.enqueueBatch(messages, { delaySeconds: 120 })
+
+    expect(mockEnqueue).toHaveBeenCalledTimes(2)
+    for (const call of mockEnqueue.mock.calls) {
+      const options = call[1] as Record<string, unknown>
+      expect(options.runAt).toBeTypeOf('number')
+    }
+  })
+
+  it('enqueueBatch handles empty array without calling enqueue', async () => {
+    const mockEnqueue = vi.fn().mockResolvedValue(undefined)
+    const mockHonkerDb = {
+      queue: vi.fn().mockReturnValue({ enqueue: mockEnqueue }),
+    }
+
+    const client = createHonkerQueue(mockHonkerDb as never)
+    await client.enqueueBatch([])
+
+    expect(mockEnqueue).not.toHaveBeenCalled()
+  })
+
   it('enqueueBatch propagates errors from honkerDb.queue().enqueue()', async () => {
     const mockEnqueue = vi.fn().mockRejectedValue(new Error('DB write failed'))
     const mockHonkerDb = {

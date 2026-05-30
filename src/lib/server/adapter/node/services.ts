@@ -36,7 +36,7 @@ export async function createNodeServices(): Promise<AppServices> {
     process.on('SIGINT', stop)
   }
 
-  const emailService = createEmailService(emailClient, queueClient, db)
+  const emailService = createEmailService(emailClient, queueClient)
   setEmailService(emailService)
 
   _services = {
