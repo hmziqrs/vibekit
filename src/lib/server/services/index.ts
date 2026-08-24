@@ -18,7 +18,9 @@ export async function createServices(event: {
   platform?: { env?: { DB?: unknown } }
 }): Promise<AppServices | null> {
   // Cloudflare Workers: platform.env.DB is the D1 binding
-  if (__ADAPTER__ === 'cloudflare') {
+  // (`typeof` guard — this module is also loaded by the better-auth CLI via
+  // Jiti, where the __ADAPTER__ define doesn't exist; fall through to node)
+  if (typeof __ADAPTER__ !== 'undefined' && __ADAPTER__ === 'cloudflare') {
     if (event.platform?.env?.DB) {
       const { createCloudflareServices } = await import('../adapter/cloudflare/services')
       return createCloudflareServices(event as Parameters<typeof createCloudflareServices>[0])

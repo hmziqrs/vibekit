@@ -6,6 +6,7 @@
 	import NewsletterSignup from '$lib/components/newsletter-signup.svelte'
 	import ReadingTracker from '$lib/components/reading-tracker.svelte'
 	import { formatDate } from '$lib/i18n.svelte'
+
 	const { data } = $props()
 
 	const formattedDate = $derived(

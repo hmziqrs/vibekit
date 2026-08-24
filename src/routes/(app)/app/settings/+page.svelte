@@ -265,6 +265,11 @@
         return
       }
       if (res.data) {
+        // Better-auth 1.7: response is a union — only the totp method carries URI + codes
+        if (!('totpURI' in res.data)) {
+          twoFactorError = 'Two-factor method not supported by this app'
+          return
+        }
         totpUri = res.data.totpURI ?? ''
         backupCodes = res.data.backupCodes ?? []
         twoFactorState = 'enabling'
@@ -356,7 +361,7 @@
   })
 
   // Connected accounts state
-  let linkedAccounts = $state<{ accountId: string; providerId: string }[]>([])
+  let linkedAccounts = $state<{ id: string; providerId: string }[]>([])
   let accountsLoading = $state(false)
   let accountsError = $state('')
 
@@ -364,8 +369,8 @@
     try {
       const res = await authClient.listAccounts()
       if (res.data) {
-        linkedAccounts = res.data.map((a: { accountId: string; providerId: string }) => ({
-          accountId: a.accountId,
+        linkedAccounts = res.data.map((a: { id: string; providerId: string }) => ({
+          id: a.id,
           providerId: a.providerId,
         }))
       }
@@ -392,7 +397,13 @@
     accountsLoading = true
     accountsError = ''
     try {
-      const res = await authClient.unlinkAccount({ providerId })
+      // Better-auth 1.7: unlinkAccount takes the account row id, not providerId
+      const account = linkedAccounts.find((a) => a.providerId === providerId)
+      if (!account) {
+        accountsError = 'Account not found'
+        return
+      }
+      const res = await authClient.unlinkAccount({ accountId: account.id })
       if (res.error) {
         accountsError = res.error.message ?? 'Failed to unlink account'
       }

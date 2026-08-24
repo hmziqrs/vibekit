@@ -14,7 +14,8 @@ describe('passkey/webauthn configuration', () => {
 
   it('passkey plugin uses correct relying party configuration', async () => {
     const authSource = readFileSync(resolve(process.cwd(), 'src/lib/server/auth.ts'), 'utf8')
-    expect(authSource).toContain('rpID: new URL(env.ORIGIN).hostname')
+    // guarded for module-scope construction (build analyse) where env is empty
+    expect(authSource).toContain('new URL(env.ORIGIN).hostname')
   })
 
   it('includes passkeyClient in auth client', async () => {

@@ -320,12 +320,12 @@ function twoTailedNormalP(z: number): number {
 
 function normalCDF(z: number): number {
   // Abramowitz and Stegun approximation
-  const a1 = 0.254_829_592
-  const a2 = -0.284_496_736
-  const a3 = 1.421_413_741
-  const a4 = -1.453_152_027
-  const a5 = 1.061_405_429
-  const p = 0.327_591_1
+  const a1 = 0.254829592
+  const a2 = -0.284496736
+  const a3 = 1.421413741
+  const a4 = -1.453152027
+  const a5 = 1.061405429
+  const p = 0.3275911
 
   const sign = z < 0 ? -1 : 1
   const x = Math.abs(z) / Math.sqrt(2)

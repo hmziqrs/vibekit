@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const user = sqliteTable('user', {
   banExpiresAt: integer('ban_expires_at', { mode: 'timestamp_ms' }),
@@ -16,19 +16,18 @@ export const user = sqliteTable('user', {
   image: text('image'),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
   name: text('name').notNull(),
-  onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' })
-    .default(false)
-    .notNull(),
-  onboardingStep: integer('onboarding_step').default(0),
+  onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }),
+  onboardingStep: integer('onboarding_step'),
   role: text({ enum: ['user', 'admin'] }).default('user'),
   status: text({ enum: ['active', 'suspended', 'deactivated'] }).default('active'),
+  // Terms columns added by migration 0042 — CLI regen drops these; keep in sync
   termsAcceptedAt: integer('terms_accepted_at', { mode: 'timestamp_ms' }),
   termsAcceptedVersion: text('terms_accepted_version').default('1'),
   timezone: text('timezone'),
   twoFactorEnabled: integer('two_factor_enabled', { mode: 'boolean' }).default(false),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-    .$onUpdate(() => new Date())
+    .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
 })
 
@@ -43,7 +42,7 @@ export const session = sqliteTable(
     ipAddress: text('ip_address'),
     token: text('token').notNull().unique(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .$onUpdate(() => new Date())
+      .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
     userAgent: text('user_agent'),
     userId: text('user_id')
@@ -74,7 +73,7 @@ export const account = sqliteTable(
     }),
     scope: text('scope'),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-      .$onUpdate(() => new Date())
+      .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
     userId: text('user_id')
       .notNull()
@@ -94,7 +93,7 @@ export const verification = sqliteTable(
     identifier: text('identifier').notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-      .$onUpdate(() => new Date())
+      .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
     value: text('value').notNull(),
   },
@@ -119,9 +118,10 @@ export const passkey = sqliteTable(
       .references(() => user.id, { onDelete: 'cascade' }),
   },
   (table) => [
-    index('passkey_credentialID_idx').on(table.credentialID),
-    uniqueIndex('passkey_credentialID_unique_idx').on(table.credentialID),
     index('passkey_userId_idx').on(table.userId),
+    index('passkey_credentialID_idx').on(table.credentialID),
+    // Unique per @better-auth/passkey docs — CLI regen drops these; keep in sync
+    uniqueIndex('passkey_credentialID_unique_idx').on(table.credentialID),
   ]
 )
 
@@ -129,7 +129,9 @@ export const twoFactor = sqliteTable(
   'two_factor',
   {
     backupCodes: text('backup_codes').notNull(),
+    failedVerificationCount: integer('failed_verification_count').default(0),
     id: text('id').primaryKey(),
+    lockedUntil: integer('locked_until', { mode: 'timestamp_ms' }),
     secret: text('secret').notNull(),
     userId: text('user_id')
       .notNull()
@@ -139,9 +141,17 @@ export const twoFactor = sqliteTable(
   (table) => [
     index('twoFactor_secret_idx').on(table.secret),
     index('twoFactor_userId_idx').on(table.userId),
+    // One 2FA secret per user — CLI regen drops this; keep in sync
     uniqueIndex('twoFactor_userId_unique_idx').on(table.userId),
   ]
 )
+
+export const rateLimit = sqliteTable('rate_limit', {
+  count: integer('count').notNull(),
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  lastRequest: integer('last_request').notNull(),
+})
 
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),

@@ -7,14 +7,12 @@ const mockCreateCustomer = vi.fn()
 const mockListPaymentMethods = vi.fn()
 
 vi.mock('stripe', () => ({
-  default: vi.fn().mockImplementation(function (this: unknown) {
-    return {
-      billingPortal: { sessions: { create: mockCreatePortalSession } },
-      checkout: { sessions: { create: mockCreateSession } },
-      customers: { create: mockCreateCustomer },
-      paymentMethods: { list: mockListPaymentMethods },
-      webhooks: { constructEvent: mockConstructEvent },
-    }
+  default: vi.fn().mockReturnValue({
+    billingPortal: { sessions: { create: mockCreatePortalSession } },
+    checkout: { sessions: { create: mockCreateSession } },
+    customers: { create: mockCreateCustomer },
+    paymentMethods: { list: mockListPaymentMethods },
+    webhooks: { constructEvent: mockConstructEvent },
   }),
 }))
 

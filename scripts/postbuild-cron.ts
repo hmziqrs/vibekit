@@ -10,25 +10,36 @@ import { resolve } from 'node:path'
 
 const workerPath = resolve(import.meta.dirname, '..', 'worker.ts')
 
+/**
+ * Injected at module scope (before `var worker_default = {`) — a function
+ * declaration is invalid inside the object literal, and sibling methods
+ * can only be reached via `this`, which bundlers may rebind.
+ */
 const originValidation = `
-  // Validate ORIGIN to prevent SSRF — enforce http(s) scheme
-  function getOrigin(env) {
-    const raw = env.ORIGIN || 'http://localhost:8787'
-    try {
-      const url = new URL(raw)
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-        throw new Error('Invalid protocol')
-      }
-      return url.origin
-    } catch {
-      console.error('[dispatch] Invalid ORIGIN:', raw, '— falling back to localhost')
-      return 'http://localhost:8787'
+// Validate ORIGIN to prevent SSRF — enforce http(s) scheme
+function getOrigin(env) {
+  const raw = env.ORIGIN || 'http://localhost:8787'
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'http:' && url.protocol !== 'https://') {
+      throw new Error('Invalid protocol')
     }
-  },`
+    return url.origin
+  } catch {
+    console.error('[dispatch] Invalid ORIGIN:', raw, '— falling back to localhost')
+    return 'http://localhost:8787'
+  }
+}
+
+`
 
 const scheduledHandler = `
   // Cron scheduled handler — dispatches to API endpoints with x-cron-secret
-  async scheduled(event, env2, ctx) {
+  async scheduled(
+    event: { cron: string },
+    env2: { ORIGIN?: string; CRON_SECRET?: string },
+    ctx: { waitUntil(promise: Promise<unknown>): void }
+  ) {
     const origin = getOrigin(env2)
     const headers = { 'x-cron-secret': env2.CRON_SECRET || '' }
 
@@ -60,7 +71,18 @@ const scheduledHandler = `
 const queueHandler = `
   // Queue consumer handler — processes messages from Cloudflare Queues
   // Dispatches to the Hono /api/internal/queue/process endpoint (same pattern as cron)
-  async queue(batch, env2, ctx) {
+  async queue(
+    batch: {
+      messages: Array<{
+        id: string
+        body: unknown
+        ack(): void
+        retry(options?: { delaySeconds?: number }): void
+      }>
+    },
+    env2: { ORIGIN?: string; CRON_SECRET?: string },
+    _ctx: unknown
+  ) {
     const origin = getOrigin(env2)
     const headers = {
       'content-type': 'application/json',
@@ -88,6 +110,18 @@ const queueHandler = `
   },`
 
 /**
+ * Splices a method into the `worker_default` object after the method whose
+ * closing brace sits at `end`. Adds the separating comma and swallows a
+ * comma that may already follow the insertion point — the generated file
+ * can carry a trailing comma after the last method, and keeping both
+ * would produce invalid `},,` syntax.
+ */
+function insertMethodAfter(content: string, end: number, handler: string): string {
+  const rest = content.slice(end + 1).replace(/^(\s*),/, '$1')
+  return `${content.slice(0, end + 1)},${handler}${rest}`
+}
+
+/**
  * Finds the closing brace of a method body by matching indentation level.
  *
  * The SvelteKit adapter generates `worker_default = { ... }` where each
@@ -110,7 +144,7 @@ function findClosingBrace(content: string, marker: string): number {
   // Scan lines forward from the opening brace. For each line, check if
   // The first non-whitespace character is `}` at the same column as the
   // Method's `async` keyword.
-  for (let pos = openBrace + 1; pos < content.length; ) {
+  for (let pos = openBrace + 1; pos < content.length;) {
     const eol = content.indexOf('\n', pos)
     if (eol === -1) break
     const nextLineStart = eol + 1
@@ -138,13 +172,23 @@ try {
   process.exit(1)
 }
 
+// ── Suppress type diagnostics ─────────────────────────────────────────────
+// worker.ts is adapter-generated + vendored JS; its imports (.svelte-kit
+// build artifacts) don't exist outside a build, which svelte-check flags.
+// Runtime typing is covered by `wrangler types` (worker-configuration.d.ts).
+
+if (!content.includes('// @ts-nocheck')) {
+  content = `// @ts-nocheck — generated worker; imports resolve at build time, not in svelte-check\n${content}`
+}
+
 // ── Inject getOrigin helper ──────────────────────────────────────────────
 
 if (!content.includes('function getOrigin(')) {
-  const fetchMarker = 'async fetch(req, env2, ctx) {'
-  const fetchIdx = content.indexOf(fetchMarker)
-  if (fetchIdx !== -1) {
-    content = `${content.slice(0, fetchIdx)}${originValidation}${content.slice(fetchIdx)}`
+  // Module scope: insert before the worker_default object declaration
+  const objectMarker = 'var worker_default = {'
+  const objectIdx = content.indexOf(objectMarker)
+  if (objectIdx !== -1) {
+    content = `${content.slice(0, objectIdx)}${originValidation}${content.slice(objectIdx)}`
     console.log('Injected getOrigin helper into worker.ts')
   }
 }
@@ -160,7 +204,7 @@ if (!content.includes('async scheduled(')) {
     process.exit(1)
   }
 
-  content = `${content.slice(0, fetchEnd + 1)},${scheduledHandler}${content.slice(fetchEnd + 1)}`
+  content = insertMethodAfter(content, fetchEnd, scheduledHandler)
   console.log('Injected scheduled handler into worker.ts')
 } else {
   console.log('worker.ts already has a scheduled handler — skipping injection')
@@ -170,7 +214,9 @@ if (!content.includes('async scheduled(')) {
 
 if (!content.includes('async queue(')) {
   // Find the end of the scheduled method to insert after it
-  const scheduledMarker = 'async scheduled(event, env2, ctx) {'
+  // (signature may span multiple lines — findClosingBrace locates the
+  // opening brace itself, so only the `async scheduled(` prefix matters)
+  const scheduledMarker = 'async scheduled('
   const schedEnd = findClosingBrace(content, scheduledMarker)
 
   if (schedEnd === -1) {
@@ -178,7 +224,7 @@ if (!content.includes('async queue(')) {
     process.exit(1)
   }
 
-  content = `${content.slice(0, schedEnd + 1)},${queueHandler}${content.slice(schedEnd + 1)}`
+  content = insertMethodAfter(content, schedEnd, queueHandler)
   console.log('Injected queue handler into worker.ts')
 } else {
   console.log('worker.ts already has a queue handler — skipping injection')

@@ -158,7 +158,7 @@ describe('Webhook SSRF protection', () => {
   it('should block localhost URLs', () => {
     const blocked = ['localhost', '127.0.0.1', '0.0.0.0', '::1']
     const url = 'localhost'
-    expect(blocked.includes(url)).toBe(true)
+    expect(blocked).toContain(url)
   })
 
   it('should block private IP ranges', () => {
@@ -171,8 +171,8 @@ describe('Webhook SSRF protection', () => {
 
   it('should block cloud metadata endpoints', () => {
     const blocked = ['169.254.169.254', 'metadata.google.internal']
-    expect(blocked.includes('169.254.169.254')).toBe(true)
-    expect(blocked.includes('metadata.google.internal')).toBe(true)
+    expect(blocked).toContain('169.254.169.254')
+    expect(blocked).toContain('metadata.google.internal')
   })
 
   it('should block internal/local domains', () => {

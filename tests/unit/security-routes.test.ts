@@ -104,7 +104,7 @@ describe('route security checks', () => {
     it('accepts valid blog media keys', () => {
       const key = 'blog/images/photo.jpg'
       expect(key.startsWith('blog/')).toBe(true)
-      expect(key.includes('..')).toBe(false)
+      expect(key).not.toContain('..')
     })
 
     it('rejects keys without blog/ prefix', () => {
@@ -115,18 +115,18 @@ describe('route security checks', () => {
     it('rejects path traversal attempts', () => {
       const key = 'blog/../../etc/passwd'
       expect(key.startsWith('blog/')).toBe(true)
-      expect(key.includes('..')).toBe(true)
+      expect(key).toContain('..')
     })
 
     it('rejects double-encoded path traversal', () => {
       const key = 'blog/..%2F..%2Fetc'
-      expect(key.includes('..')).toBe(true)
+      expect(key).toContain('..')
     })
 
     it('accepts nested blog paths', () => {
       const key = 'blog/posts/2024/header.png'
       expect(key.startsWith('blog/')).toBe(true)
-      expect(key.includes('..')).toBe(false)
+      expect(key).not.toContain('..')
     })
   })
 

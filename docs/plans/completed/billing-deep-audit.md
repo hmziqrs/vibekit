@@ -49,7 +49,7 @@ type: project
 
 6. ~~**Webhook `checkout.session.completed` hardcodes 30-day period**~~ **FIXED** — Already uses `plan.interval` to compute correct period (365 days for yearly, 30 days for monthly). The user/org checkout endpoints also now use `plan.interval` instead of hardcoded 30 days.
 
-7. ~~**`paymentMethod` table is dead schema`**~~ — **FIXED**. Now synced via `payment_method.attached` and `payment_method.detached` webhook events.
+7. ~~**`paymentMethod` table is dead schema`**~~ — **FIXED**. Now synced via `payment_method.attached`and`payment_method.detached` webhook events.
 
 8. ~~**No revenue metrics**~~ — **FIXED**. `getBillingOverview()` now computes MRR, ARR, ARPU, net revenue (30d), churned subscriptions (30d), and trial subscription counts.
 

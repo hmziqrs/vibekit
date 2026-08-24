@@ -48,7 +48,9 @@ export const authConfig = {
       sameSite: 'lax' as const,
     },
   },
-  baseURL: env.ORIGIN,
+  // May be undefined at module scope (adapter-cloudflare dynamic env is only
+  // populated inside a request) — better-auth then infers from the request
+  baseURL: env.ORIGIN || undefined,
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -76,12 +78,17 @@ export const authConfig = {
       '/sign-in/email': { max: 5, window: 60 },
       '/sign-up/email': { max: 3, window: 60 },
     },
-    enabled: !process.env.VITEST && __ADAPTER__ !== 'node',
+    // `typeof` guard keeps this loadable outside Vite (better-auth CLI loads
+    // This config via jiti, where the __ADAPTER__ define doesn't exist)
+    enabled: !process.env.VITEST && typeof __ADAPTER__ !== 'undefined' && __ADAPTER__ !== 'node',
     max: 20,
     storage: 'database' as const,
     window: 60,
   },
-  secret: env.BETTER_AUTH_SECRET,
+  // Fallback for contexts where dynamic env is empty (SvelteKit postbuild
+  // analyse, CLI schema gen via jiti). Real deployments must set
+  // BETTER_AUTH_SECRET — per-request instances read the real value.
+  secret: env.BETTER_AUTH_SECRET || 'vibekit-non-production-placeholder',
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days — forces re-auth periodically
     updateAge: 60 * 60 * 24, // Refresh session every 24 hours
@@ -216,8 +223,10 @@ export const createAuth = (db: AppDb) =>
     },
     plugins: [
       passkey({
-        origin: env.ORIGIN,
-        rpID: new URL(env.ORIGIN).hostname,
+        // env.ORIGIN is unavailable outside a request context (build analyse,
+        // CLI schema gen) — passkey falls back to its 'localhost' default
+        origin: env.ORIGIN || undefined,
+        rpID: env.ORIGIN ? new URL(env.ORIGIN).hostname : undefined,
         rpName: 'Vibekit',
       }),
       twoFactor({

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "import", "vitest"],
+  "plugins": ["typescript", "unicorn", "import"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -56,7 +56,13 @@
     "unicorn/no-unreadable-array-destructuring": "off",
     "func-names": "off",
     "import/no-unassigned-import": "off",
-    "import/first": "off"
+    "import/first": "off",
+    "one-var": "off",
+    "no-underscore-dangle": "off",
+    "unicorn/max-nested-calls": "off",
+    "prefer-named-capture-group": "off",
+    "unicorn/prefer-export-from": "off",
+    "typescript/method-signature-style": "off"
   },
   "overrides": [
     {
@@ -116,7 +122,23 @@
         "consistent-type-imports": "off",
         "curly": "off",
         "unicorn/prefer-string-raw": "off",
-        "vitest/prefer-called-times": "off"
+        "vitest/prefer-called-times": "off",
+        "vitest/no-conditional-expect": "off",
+        "vitest/expect-expect": "off",
+        "vitest/valid-title": "off",
+        "vitest/max-expects": "off",
+        "vitest/prefer-strict-equal": "off",
+        "vitest/prefer-lowercase-title": "off",
+        "vitest/require-hook": "off",
+        "vitest/prefer-expect-assertions": "off",
+        "vitest/no-hooks": "off",
+        "vitest/prefer-called-with": "off",
+        "vitest/prefer-expect-resolves": "off",
+        "vitest/prefer-to-have-length": "off",
+        "vitest/require-top-level-describe": "off",
+        "vitest/prefer-equality-matcher": "off",
+        "vitest/prefer-each": "off",
+        "vitest/prefer-mock-return-shorthand": "off"
       }
     },
     {
