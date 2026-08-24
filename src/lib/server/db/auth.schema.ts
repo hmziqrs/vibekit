@@ -18,6 +18,9 @@ export const user = sqliteTable('user', {
   name: text('name').notNull(),
   onboardingCompleted: integer('onboarding_completed', { mode: 'boolean' }),
   onboardingStep: integer('onboarding_step'),
+  // Public author-page handle (/blog/author/[slug]); declared in authConfig
+  // user.additionalFields so it survives `bun run auth:schema` regen
+  profileSlug: text('profile_slug').unique(),
   role: text({ enum: ['user', 'admin'] }).default('user'),
   status: text({ enum: ['active', 'suspended', 'deactivated'] }).default('active'),
   // Terms columns added by migration 0042 — CLI regen drops these; keep in sync

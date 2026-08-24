@@ -37,7 +37,10 @@
 			</h1>
 			<div class="flex flex-wrap items-center gap-3 text-[14px] text-text-subtle">
 				{#if data.post.authorName}
-					<div class="flex items-center gap-2">
+					<a
+						href="/blog/author/{data.post.authorHandle}"
+						class="flex items-center gap-2 transition-colors hover:text-text-primary"
+					>
 						{#if data.post.authorImage}
 							<img
 								src={data.post.authorImage}
@@ -46,12 +49,21 @@
 							/>
 						{/if}
 						<span>{data.post.authorName}</span>
-					</div>
+					</a>
 					<span class="text-text-faint">·</span>
 				{/if}
 				<time>{formattedDate}</time>
 				<span class="text-text-faint">·</span>
 				<span>{data.post.readingTime} min read</span>
+				{#if data.post.section}
+					<span class="text-text-faint">·</span>
+					<a
+						href="/blog/section/{data.post.section.slug}"
+						class="font-medium text-brand transition-colors hover:text-brand-hover"
+					>
+						{data.post.section.name}
+					</a>
+				{/if}
 			</div>
 			{#if data.post.tags.length > 0}
 				<div class="mt-3 flex flex-wrap gap-2">

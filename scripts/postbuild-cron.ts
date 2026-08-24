@@ -173,8 +173,8 @@ try {
 }
 
 // ── Suppress type diagnostics ─────────────────────────────────────────────
-// worker.ts is adapter-generated + vendored JS; its imports (.svelte-kit
-// build artifacts) don't exist outside a build, which svelte-check flags.
+// Worker.ts is adapter-generated + vendored JS; its imports (.svelte-kit
+// Build artifacts) don't exist outside a build, which svelte-check flags.
 // Runtime typing is covered by `wrangler types` (worker-configuration.d.ts).
 
 if (!content.includes('// @ts-nocheck')) {
@@ -215,7 +215,7 @@ if (!content.includes('async scheduled(')) {
 if (!content.includes('async queue(')) {
   // Find the end of the scheduled method to insert after it
   // (signature may span multiple lines — findClosingBrace locates the
-  // opening brace itself, so only the `async scheduled(` prefix matters)
+  // Opening brace itself, so only the `async scheduled(` prefix matters)
   const scheduledMarker = 'async scheduled('
   const schedEnd = findClosingBrace(content, scheduledMarker)
 

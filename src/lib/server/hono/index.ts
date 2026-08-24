@@ -61,6 +61,7 @@ import {
   updatePlan,
   validateCouponForRedemption,
 } from '$lib/server/billing/subscription-service'
+import { ensureProfileSlug } from '$lib/server/blog/author-slug'
 import { getConfigHistory, resolveConfig } from '$lib/server/config-service'
 import {
   account as accountTable,
@@ -79,6 +80,7 @@ import {
   newsletterSubscriber,
   blogPostTag,
   blogSeries,
+  blogSection,
   blogTag,
   comment,
   contactSubmission,
@@ -221,6 +223,7 @@ import {
   createItemSchema,
   createOrganizationSchema,
   createPostSchema,
+  createSectionSchema,
   createSeriesSchema,
   createTagSchema,
   updateTagSchema,
@@ -248,6 +251,7 @@ import {
   updateMemberRoleSchema,
   updateOrganizationSchema,
   updatePostSchema,
+  updateSectionSchema,
   updateSeriesSchema,
   updateTeamMemberRoleSchema,
   updateTeamSchema,
@@ -4122,6 +4126,10 @@ blogApp.post('/', withRateLimit('blog-mutate', 50), validate(createPostSchema), 
   const { title, slug, excerpt, contentBody, coverImageUrl, seoTitle, seoDescription, status } =
     parsed
   const sanitizedBody = contentBody ? sanitizeHtml(contentBody) : contentBody
+  if (status === 'published') {
+    // Before the insert — a slug failure must not orphan a published post
+    await ensureProfileSlug(db, currentUser.id)
+  }
   try {
     await db.insert(blogPost).values({
       authorId: currentUser.id,
@@ -4130,6 +4138,7 @@ blogApp.post('/', withRateLimit('blog-mutate', 50), validate(createPostSchema), 
       excerpt: toNullable(excerpt),
       id,
       publishedAt: status === 'published' ? new Date() : null,
+      sectionId: toNullable(parsed.sectionId),
       seoDescription: toNullable(seoDescription),
       seoTitle: toNullable(seoTitle),
       slug,
@@ -4401,6 +4410,134 @@ blogApp.delete('/series/:id', withRateLimit('blog-mutate'), async (c) => {
   return c.json({ success: true })
 })
 
+// ── Sections (news/magazine categories) ─────────────────────────────
+
+blogApp.get('/sections', async (c) => {
+  const { db } = c.get('services')
+  const sections = await db
+    .select({
+      description: blogSection.description,
+      id: blogSection.id,
+      name: blogSection.name,
+      postCount: sql<number>`(select count(*) from ${blogPost} where ${blogPost.sectionId} = ${blogSection.id})`,
+      slug: blogSection.slug,
+      sortOrder: blogSection.sortOrder,
+    })
+    .from(blogSection)
+    .orderBy(blogSection.sortOrder, blogSection.name)
+  return c.json({ sections })
+})
+
+blogApp.post(
+  '/sections',
+  withRateLimit('blog-mutate'),
+  validate(createSectionSchema),
+  async (c) => {
+    const parsed = c.req.valid('json')
+    const { db } = c.get('services')
+    const currentUser = c.get('user')
+
+    const existing = await db
+      .select({ id: blogSection.id })
+      .from(blogSection)
+      .where(eq(blogSection.slug, parsed.slug))
+      .get()
+    if (existing) throw new ConflictError('Section slug already exists')
+
+    const id = uuid()
+    try {
+      await db.insert(blogSection).values({
+        description: toNullable(parsed.description),
+        id,
+        name: parsed.name,
+        slug: parsed.slug,
+        sortOrder: parsed.sortOrder ?? 0,
+      })
+    } catch (error) {
+      if (String(error).includes('UNIQUE constraint')) {
+        throw new ConflictError('Section slug already exists')
+      }
+      throw error
+    }
+
+    await writeAuditLog(db, {
+      action: 'blog_section.create',
+      entityId: id,
+      entityType: 'blog_section',
+      metadata: { name: parsed.name, slug: parsed.slug },
+      userId: currentUser.id,
+    })
+
+    return c.json({ id }, 201)
+  }
+)
+
+blogApp.patch(
+  '/sections/:id',
+  withRateLimit('blog-mutate'),
+  validate(updateSectionSchema),
+  async (c) => {
+    const parsed = c.req.valid('json')
+    const { db } = c.get('services')
+    const currentUser = c.get('user')
+    const id = c.req.param('id')
+
+    const existing = await findByIdOrThrow(db, blogSection, id)
+
+    const updates: Partial<typeof blogSection.$inferInsert> = { updatedAt: new Date() }
+    if (parsed.name !== undefined) updates.name = parsed.name
+    if (parsed.description !== undefined) updates.description = parsed.description
+    if (parsed.sortOrder !== undefined) updates.sortOrder = parsed.sortOrder
+    if (parsed.slug !== undefined && parsed.slug !== existing.slug) {
+      const slugConflict = await db
+        .select({ id: blogSection.id })
+        .from(blogSection)
+        .where(eq(blogSection.slug, parsed.slug))
+        .get()
+      if (slugConflict) throw new ConflictError('Section slug already exists')
+      updates.slug = parsed.slug
+    }
+
+    await db.update(blogSection).set(updates).where(eq(blogSection.id, id))
+
+    await writeAuditLog(db, {
+      action: 'blog_section.update',
+      entityId: id,
+      entityType: 'blog_section',
+      metadata: { name: existing.name, slug: existing.slug },
+      userId: currentUser.id,
+    })
+
+    return c.json({ success: true })
+  }
+)
+
+blogApp.delete('/sections/:id', withRateLimit('blog-mutate'), async (c) => {
+  const { db } = c.get('services')
+  const currentUser = c.get('user')
+  const id = c.req.param('id')
+
+  const existing = await db
+    .select({ name: blogSection.name })
+    .from(blogSection)
+    .where(eq(blogSection.id, id))
+    .get()
+  if (!existing) throw new NotFoundError()
+
+  // Posts keep their rows; sectionId is set to null by the FK's ON DELETE
+  await db.delete(blogSection).where(eq(blogSection.id, id))
+
+  await writeAuditLog(db, {
+    action: 'blog_section.delete',
+    entityId: id,
+    entityType: 'blog_section',
+    metadata: { name: existing.name },
+    userId: currentUser.id,
+  })
+
+  return c.json({ success: true })
+})
+
 blogApp.get('/:id', async (c) => {
   const { db } = c.get('services')
   const id = c.req.param('id')
@@ -4436,6 +4573,7 @@ blogApp.patch('/:id', withRateLimit('blog-mutate'), validate(updatePostSchema), 
   if (data.canonicalUrl !== undefined) updates.canonicalUrl = data.canonicalUrl
   if (data.ogImageUrl !== undefined) updates.ogImageUrl = data.ogImageUrl
   if (data.scheduledAt !== undefined) updates.scheduledAt = data.scheduledAt as Date | null
+  if (data.sectionId !== undefined) updates.sectionId = data.sectionId
 
   if (data.slug !== undefined && data.slug !== existing.slug) {
     await db.insert(blogPostSlugHistory).values({ id: uuid(), oldSlug: existing.slug, postId: id })
@@ -4444,6 +4582,7 @@ blogApp.patch('/:id', withRateLimit('blog-mutate'), validate(updatePostSchema), 
 
   if (data.status === 'published' && !existing.publishedAt) {
     updates.publishedAt = new Date()
+    await ensureProfileSlug(db, existing.authorId)
   }
 
   if (data.status === 'scheduled' && data.scheduledAt) {
@@ -4514,13 +4653,20 @@ async function changeBlogPostStatus(
   }
 ): Promise<void> {
   const existing = await db
-    .select({ id: blogPost.id, slug: blogPost.slug })
+    .select({ authorId: blogPost.authorId, id: blogPost.id, slug: blogPost.slug })
     .from(blogPost)
     .where(eq(blogPost.id, opts.postId))
     .get()
   if (!existing) throw new NotFoundError()
 
   await db.update(blogPost).set(opts.updates).where(eq(blogPost.id, opts.postId))
+
+  // Assign the author's public handle on every path that publishes a post
+  // (direct publish, restore); idempotent when a slug already exists
+  if (opts.updates.status === 'published') {
+    await ensureProfileSlug(db, existing.authorId)
+  }
+
   await cache.purgeBlog(existing.slug)
 
   await writeAuditLog(db, {
@@ -5832,7 +5978,12 @@ app.post(
     const now = new Date()
 
     const due = await db
-      .select({ id: blogPost.id, slug: blogPost.slug, title: blogPost.title })
+      .select({
+        authorId: blogPost.authorId,
+        id: blogPost.id,
+        slug: blogPost.slug,
+        title: blogPost.title,
+      })
       .from(blogPost)
       .where(
         and(
@@ -5855,6 +6006,8 @@ app.post(
       .where(and(eq(blogPost.status, 'scheduled'), inArray(blogPost.id, ids)))
 
     await Promise.all([
+      // Assign author handles for newly published posts (idempotent)
+      ...due.map((post) => ensureProfileSlug(db, post.authorId)),
       ...due.map((post) => c.get('services').cache.purgeBlog(post.slug)),
       ...due.map((post) =>
         writeAuditLog(db, {

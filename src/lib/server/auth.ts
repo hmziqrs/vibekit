@@ -49,7 +49,7 @@ export const authConfig = {
     },
   },
   // May be undefined at module scope (adapter-cloudflare dynamic env is only
-  // populated inside a request) — better-auth then infers from the request
+  // Populated inside a request) — better-auth then infers from the request
   baseURL: env.ORIGIN || undefined,
   emailAndPassword: {
     enabled: true,
@@ -86,7 +86,7 @@ export const authConfig = {
     window: 60,
   },
   // Fallback for contexts where dynamic env is empty (SvelteKit postbuild
-  // analyse, CLI schema gen via jiti). Real deployments must set
+  // Analyse, CLI schema gen via jiti). Real deployments must set
   // BETTER_AUTH_SECRET — per-request instances read the real value.
   secret: env.BETTER_AUTH_SECRET || 'vibekit-non-production-placeholder',
   session: {
@@ -153,6 +153,11 @@ export const authConfig = {
         input: false,
         required: false,
         type: 'number',
+      },
+      profileSlug: {
+        input: false,
+        required: false,
+        type: 'string',
       },
       role: {
         defaultValue: 'user',
@@ -223,7 +228,7 @@ export const createAuth = (db: AppDb) =>
     },
     plugins: [
       passkey({
-        // env.ORIGIN is unavailable outside a request context (build analyse,
+        // Env.ORIGIN is unavailable outside a request context (build analyse,
         // CLI schema gen) — passkey falls back to its 'localhost' default
         origin: env.ORIGIN || undefined,
         rpID: env.ORIGIN ? new URL(env.ORIGIN).hostname : undefined,

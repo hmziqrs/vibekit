@@ -25,6 +25,7 @@ export const createPostSchema = z.object({
   coverImageUrl: urlOrPath,
   excerpt: z.string().max(500, 'Excerpt is too long').trim().optional().nullable(),
   ogImageUrl: urlOrPath,
+  sectionId: z.string().min(1).max(200).optional().nullable(),
   seoDescription: z.string().max(500).trim().optional().nullable(),
   seoTitle: z.string().max(200).trim().optional().nullable(),
   seriesIds: z
@@ -52,6 +53,7 @@ export const updatePostSchema = z.object({
       if (v === null) return null
       return undefined
     }),
+  sectionId: z.string().min(1).max(200).optional().nullable(),
   seoDescription: z.string().max(500).trim().optional().nullable(),
   seoTitle: z.string().max(200).trim().optional().nullable(),
   seriesIds: z
@@ -78,6 +80,20 @@ export const updateSeriesSchema = z.object({
   description: z.string().max(1000).trim().optional().nullable(),
   name: z.string().trim().min(1).max(200).optional(),
   slug: slug.optional(),
+})
+
+export const createSectionSchema = z.object({
+  description: z.string().max(1000).trim().optional().nullable(),
+  name: z.string().trim().min(1, 'Name is required').max(200),
+  slug,
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+})
+
+export const updateSectionSchema = z.object({
+  description: z.string().max(1000).trim().optional().nullable(),
+  name: z.string().trim().min(1, 'Name is required').max(200).optional(),
+  slug: slug.optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
 })
 
 export const createTagSchema = z.object({
@@ -132,3 +148,5 @@ export const linkPreviewSchema = z.object({
 
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>
 export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>
+export type CreateSectionInput = z.infer<typeof createSectionSchema>
+export type UpdateSectionInput = z.infer<typeof updateSectionSchema>

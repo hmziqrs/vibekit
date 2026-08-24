@@ -1,3 +1,4 @@
+import { estimateReadingTime } from '$lib/reading-time'
 import { dbCount, type getDb } from '$lib/server/db'
 import { blogPost, blogPostTag, blogTag } from '$lib/server/db/schema'
 import { createD1SearchAdapter } from '$lib/server/search/adapter-d1'
@@ -9,7 +10,7 @@ import type { PageServerLoad } from './$types'
 // Narrow AppDb union to a single type so .select() overload resolution works.
 type Db = ReturnType<typeof getDb>
 
-export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
+async function loadPosts({ locals, setHeaders, url }: Parameters<PageServerLoad>[0]) {
   setHeaders({
     'CDN-Cache-Control': 'public, max-age=3600',
     'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=60',
@@ -44,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
 
     const posts = await db
       .select({
+        contentBody: blogPost.contentBody,
         coverImageUrl: blogPost.coverImageUrl,
         createdAt: blogPost.createdAt,
         excerpt: blogPost.excerpt,
@@ -94,6 +96,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
           dbCount(db, blogPost, whereClause),
           db
             .select({
+              contentBody: blogPost.contentBody,
               coverImageUrl: blogPost.coverImageUrl,
               createdAt: blogPost.createdAt,
               excerpt: blogPost.excerpt,
@@ -131,6 +134,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
     dbCount(db, blogPost, whereClause),
     db
       .select({
+        contentBody: blogPost.contentBody,
         coverImageUrl: blogPost.coverImageUrl,
         createdAt: blogPost.createdAt,
         excerpt: blogPost.excerpt,
@@ -159,4 +163,14 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
     tags,
     total,
   }
+}
+
+export const load: PageServerLoad = async (event) => {
+  const data = await loadPosts(event)
+  // Strip contentBody from the payload; only the reading-time estimate ships to the client
+  const posts = data.posts.map(({ contentBody, ...post }) => ({
+    ...post,
+    readingTime: estimateReadingTime(contentBody),
+  }))
+  return { ...data, posts }
 }

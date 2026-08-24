@@ -111,6 +111,8 @@
                   year: 'numeric',
                 })}
               </time>
+              <span class="text-[12px] text-text-faint">·</span>
+              <span class="text-[12px] text-text-subtle">{post.readingTime} min read</span>
             </article>
           </a>
         {/each}

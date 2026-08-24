@@ -1,4 +1,5 @@
 import { renderAndSanitize } from '$lib/markdown'
+import { estimateReadingTime } from '$lib/reading-time'
 import type { getDb } from '$lib/server/db'
 import { user } from '$lib/server/db/auth.schema'
 import {
@@ -6,6 +7,7 @@ import {
   blogPostSeries,
   blogPostSlugHistory,
   blogPostTag,
+  blogSection,
   blogSeries,
   blogTag,
 } from '$lib/server/db/schema'
@@ -17,12 +19,6 @@ import type { PageServerLoad } from './$types'
 // Narrow AppDb union to a single type so .select() overload resolution works.
 type Db = ReturnType<typeof getDb>
 
-function estimateReadingTime(html: string): number {
-  const text = html.replace(/<[^>]*>/g, '')
-  const words = text.split(/\s+/).filter(Boolean).length
-  return Math.max(1, Math.ceil(words / 200))
-}
-
 export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   setHeaders({
     'CDN-Cache-Control': 'public, max-age=3600',
@@ -33,6 +29,8 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
 
   const [postRow] = await db
     .select({
+      authorHandle: user.profileSlug,
+      authorId: user.id,
       authorImage: user.image,
       authorName: user.displayName,
       post: blogPost,
@@ -47,6 +45,8 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   // Drizzle with { schema } returns rows keyed by table name (e.g. blog_post, user),
   // Not the alias used in .select().
   type PostRow = (typeof postRow extends (infer U)[] ? U : typeof postRow) & {
+    authorHandle: string | null
+    authorId: string | null
     authorImage: string | null
     authorName: string | null
     post: typeof blogPost.$inferSelect
@@ -105,6 +105,15 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
         .limit(3)) as unknown as typeof relatedPosts
     }
 
+    // Section this post belongs to (news/magazine category)
+    const section = post.post.sectionId
+      ? await db
+          .select({ name: blogSection.name, slug: blogSection.slug })
+          .from(blogSection)
+          .where(eq(blogSection.id, post.post.sectionId))
+          .get()
+      : null
+
     // Fetch series this post belongs to, with all posts in each series
     const postSeriesRows = await db
       .select({
@@ -161,10 +170,12 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
     return {
       post: {
         ...post.post,
+        authorHandle: post.authorHandle ?? post.authorId,
         authorImage: post.authorImage,
         authorName: post.authorName,
         contentHtml,
         readingTime,
+        section,
         tags,
       },
       relatedPosts,

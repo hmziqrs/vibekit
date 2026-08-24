@@ -22,6 +22,26 @@ export const contactSubmission = sqliteTable(
   (table) => [index('contact_submission_created_idx').on(table.createdAt)]
 )
 
+export const blogSection = sqliteTable(
+  'blog_section',
+  {
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    description: text('description'),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => uuid()),
+    name: text('name').notNull(),
+    slug: text('slug').notNull().unique(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [index('blog_section_sort_idx').on(table.sortOrder)]
+)
+
 export const blogPost = sqliteTable(
   'blog_post',
   {
@@ -42,6 +62,7 @@ export const blogPost = sqliteTable(
     ogImageUrl: text('og_image_url'),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
     scheduledAt: integer('scheduled_at', { mode: 'timestamp_ms' }),
+    sectionId: text('section_id').references(() => blogSection.id, { onDelete: 'set null' }),
     seoDescription: text('seo_description'),
     seoTitle: text('seo_title'),
     slug: text('slug').notNull().unique(),
@@ -62,6 +83,7 @@ export const blogPost = sqliteTable(
       table.publishedAt
     ),
     index('blog_post_deleted_idx').on(table.deletedAt),
+    index('blog_post_section_idx').on(table.sectionId),
   ]
 )
 

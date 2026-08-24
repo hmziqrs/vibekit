@@ -1,6 +1,7 @@
-import type { getDb } from '$lib/server/db'
+import { estimateReadingTime } from '$lib/reading-time'
+import { dbCount, type getDb } from '$lib/server/db'
 import { blogPost, blogPostTag, blogTag } from '$lib/server/db/schema'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { PageServerLoad } from './$types'
 
@@ -42,25 +43,37 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders, url }) 
     return { page, posts: [], tag: tagRow, tags, total: 0 }
   }
 
-  const conditions = and(eq(blogPost.status, 'published'), isNull(blogPost.deletedAt))
+  const whereClause = and(
+    eq(blogPost.status, 'published'),
+    isNull(blogPost.deletedAt),
+    inArray(blogPost.id, [...idSet])
+  )
 
-  const allPosts = await db
-    .select({
-      coverImageUrl: blogPost.coverImageUrl,
-      createdAt: blogPost.createdAt,
-      excerpt: blogPost.excerpt,
-      id: blogPost.id,
-      publishedAt: blogPost.publishedAt,
-      slug: blogPost.slug,
-      title: blogPost.title,
-    })
-    .from(blogPost)
-    .where(conditions)
-    .orderBy(desc(blogPost.publishedAt))
+  const [total, tagPosts] = await Promise.all([
+    dbCount(db, blogPost, whereClause),
+    db
+      .select({
+        contentBody: blogPost.contentBody,
+        coverImageUrl: blogPost.coverImageUrl,
+        createdAt: blogPost.createdAt,
+        excerpt: blogPost.excerpt,
+        id: blogPost.id,
+        publishedAt: blogPost.publishedAt,
+        slug: blogPost.slug,
+        title: blogPost.title,
+      })
+      .from(blogPost)
+      .where(whereClause)
+      .orderBy(desc(blogPost.publishedAt))
+      .limit(limit)
+      .offset(offset),
+  ])
 
-  const filtered = allPosts.filter((p) => idSet.has(p.id))
-  const total = filtered.length
-  const posts = filtered.slice(offset, offset + limit)
+  // Strip contentBody from the payload; only the reading-time estimate ships to the client
+  const posts = tagPosts.map(({ contentBody, ...post }) => ({
+    ...post,
+    readingTime: estimateReadingTime(contentBody),
+  }))
 
   const tags = await db
     .select({ name: blogTag.name, slug: blogTag.slug })

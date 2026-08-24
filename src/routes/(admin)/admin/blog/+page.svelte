@@ -194,12 +194,26 @@
 
 <div class="flex items-center justify-between">
   <h1 class="text-2xl font-bold text-text-primary">Blog Posts</h1>
-  <a
-    href="/admin/blog/new"
-    class="rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover"
-  >
-    New Post
-  </a>
+  <div class="flex items-center gap-2">
+    <a
+      href="/admin/blog/sections"
+      class="rounded-lg border border-border px-4 py-2 text-[13px] font-medium text-text-muted transition-all hover:text-text-primary"
+    >
+      Sections
+    </a>
+    <a
+      href="/admin/blog/series"
+      class="rounded-lg border border-border px-4 py-2 text-[13px] font-medium text-text-muted transition-all hover:text-text-primary"
+    >
+      Series
+    </a>
+    <a
+      href="/admin/blog/new"
+      class="rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover"
+    >
+      New Post
+    </a>
+  </div>
 </div>
 
 <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

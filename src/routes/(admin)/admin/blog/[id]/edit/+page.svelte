@@ -28,6 +28,7 @@
         status: string
         title: string
       }
+      postSection: { id: string; name: string } | null
       postSeries: { id: string; name: string; sortOrder: number }[]
       postTags: { id: string; name: string }[]
     }
@@ -60,6 +61,7 @@
   let selectedSeries = $state<Map<string, number>>(
     new Map(data.postSeries.map((s) => [s.id, s.sortOrder])),
   )
+  let selectedSectionId = $state<string | null>(data.postSection?.id ?? null)
   let tagSearch = $state('')
   let seriesSearch = $state('')
 
@@ -91,6 +93,18 @@
       }
     },
     queryKey: ['admin', 'series'],
+    retry: 1,
+  }))
+
+  const allSectionsQuery = createQuery(() => ({
+    queryFn: async () => {
+      const res = await fetch('/api/blog/sections')
+      if (!res.ok) throw new Error('Failed to fetch sections')
+      return (await res.json()) as {
+        sections: { id: string; name: string; postCount: number; slug: string }[]
+      }
+    },
+    queryKey: ['admin', 'sections'],
     retry: 1,
   }))
 
@@ -197,6 +211,7 @@
       coverImageUrl: coverImageUrl || null,
       excerpt: excerpt || null,
       ogImageUrl: ogImageUrl || null,
+      sectionId: selectedSectionId,
       seoDescription: seoDescription || null,
       seoTitle: seoTitle || null,
       seriesIds,
@@ -220,6 +235,7 @@
           coverImageUrl: coverImageUrl || null,
           excerpt,
           ogImageUrl: ogImageUrl || null,
+          sectionId: selectedSectionId,
           seoDescription: seoDescription || null,
           seoTitle: seoTitle || null,
           seriesIds,
@@ -663,6 +679,27 @@
                 </div>
               {:else}
                 <p class="mt-1 text-[11px] text-text-faint">No tags found</p>
+              {/if}
+            </div>
+
+            <!-- Section (category) select -->
+            <div>
+              <h3 class="mb-2 text-xs font-semibold text-text-secondary">Section</h3>
+              <select
+                bind:value={selectedSectionId}
+                aria-label="Post section"
+                class="w-full rounded-md border border-border bg-input px-2.5 py-1.5 text-[12px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+              >
+                <option value={null}>No section</option>
+                {#each allSectionsQuery.data?.sections ?? [] as section (section.id)}
+                  <option value={section.id}>{section.name}</option>
+                {/each}
+              </select>
+              {#if (allSectionsQuery.data?.sections ?? []).length === 0}
+                <p class="mt-1 text-[11px] text-text-faint">
+                  No sections yet.
+                  <a href="/admin/blog/sections" class="text-brand hover:underline">Create one</a>
+                </p>
               {/if}
             </div>
 

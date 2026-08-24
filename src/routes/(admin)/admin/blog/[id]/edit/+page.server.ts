@@ -1,4 +1,11 @@
-import { blogPost, blogPostSeries, blogPostTag, blogSeries, blogTag } from '$lib/server/db/schema'
+import {
+  blogPost,
+  blogPostSeries,
+  blogPostTag,
+  blogSection,
+  blogSeries,
+  blogTag,
+} from '$lib/server/db/schema'
 import type { DrizzleDb } from '$lib/server/services/types'
 import { error } from '@sveltejs/kit'
 import { eq } from 'drizzle-orm'
@@ -30,5 +37,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
       .where(eq(blogPostSeries.postId, post.id)),
   ])
 
-  return { post, postSeries, postTags }
+  let postSection: { id: string; name: string } | null = null
+  if (post.sectionId) {
+    const section = await db
+      .select({ id: blogSection.id, name: blogSection.name })
+      .from(blogSection)
+      .where(eq(blogSection.id, post.sectionId))
+      .get()
+    postSection = section ?? null
+  }
+
+  return { post, postSection, postSeries, postTags }
 }
