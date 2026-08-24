@@ -213,4 +213,15 @@ describe('handleError', () => {
   it('includes stack trace for Error instances', () => {
     expect(hooksSource).toContain('stack: err instanceof Error ? err.stack : undefined')
   })
+
+  it('logs 4xx tersely at warn level without a stack trace', () => {
+    expect(hooksSource).toContain('status >= 400 && status < 500')
+    // the 4xx branch must log via console.warn and omit the stack field
+    const warnBranch = hooksSource.slice(
+      hooksSource.indexOf('status >= 400'),
+      hooksSource.indexOf('return', hooksSource.indexOf('status >= 400'))
+    )
+    expect(warnBranch).toContain('console.warn')
+    expect(warnBranch).not.toContain('stack')
+  })
 })

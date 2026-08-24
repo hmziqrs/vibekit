@@ -56,7 +56,11 @@ async function initHonkerQueue(): Promise<HonkerDb | null> {
   const packageName = isBun ? '@russellthehippo/honker-bun' : '@russellthehippo/honker-node'
 
   try {
-    const mod = await import(packageName)
+    // Optional runtime dependency — not in package.json. The specifier must
+    // stay computed so resolution happens natively at runtime (falling into
+    // the catch below when the package isn't installed); @vite-ignore keeps
+    // Vite's import-analysis from warning about the unanalyzable import.
+    const mod = await import(/* @vite-ignore */ packageName)
     const dbPath = process.env.DATABASE_PATH ?? 'data/vibekit.db'
     console.log(`[queue] Initialized Honker (${packageName}) on ${dbPath}`)
     return mod.open(dbPath) as HonkerDb

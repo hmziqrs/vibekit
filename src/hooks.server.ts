@@ -549,6 +549,21 @@ export const handle: Handle = sequence(
 )
 
 export const handleError: HandleServerError = async ({ error: err, event, status }) => {
+  // 4xx are expected client noise (bots, previews of nonexistent files,
+  // mistyped URLs) — log them tersely and reserve stack traces for real
+  // server faults
+  if (status >= 400 && status < 500) {
+    console.warn(
+      JSON.stringify({
+        error: err instanceof Error ? err.message : String(err),
+        method: event.request.method,
+        status,
+        url: event.url.pathname,
+      })
+    )
+    return
+  }
+
   console.error(
     JSON.stringify({
       error: err instanceof Error ? err.message : String(err),
