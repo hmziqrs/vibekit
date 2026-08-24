@@ -19,6 +19,10 @@
   )
 </script>
 
+<svelte:head>
+	<title>Authentication Error — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

@@ -51,6 +51,10 @@
   }))
 </script>
 
+<svelte:head>
+	<title>Forgot Password — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

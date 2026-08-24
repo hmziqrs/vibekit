@@ -1,3 +1,4 @@
+import { getClientIp } from '$lib/server/client-ip'
 import { contactSubmission } from '$lib/server/db/schema'
 import { dbRateLimitCheck } from '$lib/server/rate-limit'
 import { contactSchema } from '$lib/validators/contact'
@@ -6,9 +7,10 @@ import { fail } from '@sveltejs/kit'
 import type { Actions } from './$types'
 
 export const actions: Actions = {
-  default: async ({ request, locals, getClientAddress }) => {
+  default: async (event) => {
+    const { request, locals } = event
     const { db } = locals.services
-    const ip = getClientAddress()
+    const ip = getClientIp(event)
     const rateResult = await dbRateLimitCheck(db, `contact:${ip}`, 5, 60_000)
     if (!rateResult.allowed) {
       return fail(429, {

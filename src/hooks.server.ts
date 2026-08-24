@@ -3,6 +3,7 @@ import { getTextDirection } from '$lib/paraglide/runtime'
 import { paraglideMiddleware } from '$lib/paraglide/server'
 import { createAuth, getEmailService, setEmailService } from '$lib/server/auth'
 import { checkLockout, recordFailedAttempt, resetAttempts } from '$lib/server/auth-lockout'
+import { getClientIp } from '$lib/server/client-ip'
 import type { getDb } from '$lib/server/db'
 import { session as sessionTable, systemConfig } from '$lib/server/db/schema'
 import { createEmailService } from '$lib/server/email/index'
@@ -101,7 +102,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 
   // Account lockout: check before sign-in, record result after
   const { pathname } = event.url
-  const requestIP = event.request.headers.get('cf-connecting-ip') ?? event.getClientAddress()
+  const requestIP = getClientIp(event)
   const requestUA = event.request.headers.get('user-agent') ?? null
 
   if (pathname === '/api/auth/sign-in/email' && event.request.method === 'POST') {

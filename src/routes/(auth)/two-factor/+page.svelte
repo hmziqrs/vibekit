@@ -92,6 +92,10 @@
   }
 </script>
 
+<svelte:head>
+	<title>Two-Factor Authentication — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

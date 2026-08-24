@@ -68,6 +68,10 @@
   }))
 </script>
 
+<svelte:head>
+	<title>Sign In — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

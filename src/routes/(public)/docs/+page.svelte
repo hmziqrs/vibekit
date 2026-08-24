@@ -86,7 +86,7 @@ items = response.json()`,
 </script>
 
 <SeoHead
-  title="API Documentation — Vibekit"
+  title="API Documentation"
   description="Complete API reference for Vibekit. Learn how to authenticate, manage resources, and integrate with the Vibekit API."
 />
 

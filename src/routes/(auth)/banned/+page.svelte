@@ -7,6 +7,10 @@
   const email = $derived(page.url.searchParams.get('email') ?? '')
 </script>
 
+<svelte:head>
+	<title>Account Suspended — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

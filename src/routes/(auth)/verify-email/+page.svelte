@@ -77,6 +77,10 @@
   }))
 </script>
 
+<svelte:head>
+	<title>Verify Email — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>

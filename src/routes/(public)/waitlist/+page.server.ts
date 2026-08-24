@@ -1,3 +1,4 @@
+import { getClientIp } from '$lib/server/client-ip'
 import { waitlistEntry } from '$lib/server/db/schema'
 import { dbRateLimitCheck } from '$lib/server/rate-limit'
 import { waitlistSchema } from '$lib/validators/waitlist'
@@ -6,9 +7,10 @@ import { fail } from '@sveltejs/kit'
 import type { Actions } from './$types'
 
 export const actions: Actions = {
-  default: async ({ request, locals, getClientAddress }) => {
+  default: async (event) => {
+    const { request, locals } = event
     const { db } = locals.services
-    const ip = getClientAddress()
+    const ip = getClientIp(event)
 
     const rateResult = await dbRateLimitCheck(db, `waitlist:${ip}`, 3, 60_000)
     if (!rateResult.allowed) {

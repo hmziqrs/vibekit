@@ -50,6 +50,10 @@
   }))
 </script>
 
+<svelte:head>
+	<title>Create Account — Vibekit</title>
+</svelte:head>
+
 <div class="w-full max-w-sm">
   <Card.Root>
     <Card.Header>
