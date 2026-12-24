@@ -38,6 +38,15 @@ test.describe("Blog tag pages", () => {
     expect(await active.getAttribute("class")).not.toBe(await inactive.getAttribute("class"));
   });
 
+  test("marks only the chip of the shown tag as the current page", async ({ page }) => {
+    await page.goto("/blog/tag/code");
+
+    const current = page.getByRole("main").locator('a[data-slot="chip"][aria-current="page"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAttribute("href", "/blog/tag/code");
+    await expect(current).toHaveClass(/font-semibold/);
+  });
+
   test("blog listing page links tags to dedicated pages", async ({ page }) => {
     await page.goto("/blog");
 

@@ -264,7 +264,7 @@
 
       <h2 class="text-lg font-medium">{members_title()}</h2>
       {#if membersQuery.isPending}
-        <Skeleton shape="table-rows" rows={3} />
+        <Skeleton shape="table" rows={3} />
       {:else if membersQuery.error}
         <ErrorState size="compact" title={members_load_failed()} retry onRetry={() => void membersQuery.refetch()} />
       {:else}

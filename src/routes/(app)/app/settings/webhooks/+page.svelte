@@ -291,7 +291,7 @@
     {/if}
 
     {#if endpointsQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if endpointsQuery.error}
       <ErrorState size="compact" title={webhooks_load_failed()} retry onRetry={() => void endpointsQuery.refetch()} />
     {:else if endpointsQuery.data?.endpoints.length === 0}
@@ -365,7 +365,7 @@
       {#if selectedEndpointId}
         <h2 class="text-lg font-medium">{webhooks_history_title()}</h2>
         {#if deliveriesQuery.isPending}
-          <Skeleton shape="table-rows" rows={2} />
+          <Skeleton shape="details" rows={2} />
         {:else if deliveriesQuery.error}
           <ErrorState
             size="compact"

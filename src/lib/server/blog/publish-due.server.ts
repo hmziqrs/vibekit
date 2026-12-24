@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
 
-import { purgeBlogCache } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { auditLog, blogPost } from "#lib/server/db/tables/index.ts";
@@ -37,7 +37,7 @@ function publishAndRecord(db: Db, now: Date) {
 export async function publishDue(db: Db, now = new Date()) {
   const published = publishAndRecord(db, now);
   if (published.length === 0) return { published: 0 };
-  for (const post of published) purgeBlogCache(post.slug);
+  clearBlogCache();
   await Promise.all(
     published.flatMap((post) => [
       ensureProfileSlug(db, post.authorId),

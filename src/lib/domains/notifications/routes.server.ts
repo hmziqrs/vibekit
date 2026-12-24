@@ -87,8 +87,7 @@ function mountChanges(app: ApiApp, { db }: Deps): void {
     app,
     { method: "PATCH", path: `${ROOT}/read-all`, name: "notifications.readAll", rateLimit: mutate },
     (context) => {
-      const { before } = parse(readAllSchema, context.body);
-      markAllRead(db, userOf(context), before);
+      markAllRead(db, userOf(context), parse(readAllSchema, context.body));
       return success;
     },
   );

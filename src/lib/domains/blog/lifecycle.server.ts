@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { PostVersions } from "#lib/domains/blog/contract.ts";
-import { purgeBlogCache } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { blogPost } from "#lib/server/db/tables/index.ts";
@@ -54,7 +54,7 @@ export async function changePost(db: Db, userId: string, id: string, action: Pos
     record(tx, { action: `blog.${action}`, entityId: id, entityType: "blog_post", metadata, userId });
     return current?.updatedAt ?? post.updatedAt;
   });
-  purgeBlogCache(post.slug);
+  clearBlogCache();
   await reindexPosts(db, [id]);
   return { previousUpdatedAt: previous.toISOString(), updatedAt: (changes.updatedAt ?? previous).toISOString() };
 }
@@ -74,7 +74,7 @@ export async function changePosts(db: Db, userId: string, ids: string[], action:
     return posts;
   });
   if (changed.length === 0) throw new NotFoundError();
-  for (const post of changed) purgeBlogCache(post.slug);
+  clearBlogCache();
   await reindexPosts(
     db,
     changed.map((post) => post.id),

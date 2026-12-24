@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 
-import { clearBlogCache, purgeBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
 
 let renders = 0;
 const render = () => Promise.resolve(new Response(`render ${++renders}`));
@@ -30,14 +30,14 @@ describe("blog cache", () => {
     expect(await get("/pricing")).toBe("render 4");
   });
 
-  it("purges /blog and one post only", async () => {
+  it("renders every cached blog page again once cleared", async () => {
     await get("/blog");
     await get("/blog/first");
     await get("/blog/second");
-    purgeBlogCache("first");
+    clearBlogCache();
     expect(await get("/blog")).toBe("render 4");
     expect(await get("/blog/first")).toBe("render 5");
-    expect(await get("/blog/second")).toBe("render 3");
+    expect(await get("/blog/second")).toBe("render 6");
   });
 
   it("serves stale once while revalidating, then expires", async () => {

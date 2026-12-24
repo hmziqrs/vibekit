@@ -1,5 +1,6 @@
 const HIBP_API = "https://api.pwnedpasswords.com/range";
 const MAX_BREACH_COUNT = 10;
+const LOOKUP_TIMEOUT_MS = 3000;
 
 export interface HIBPCheckResult {
   breached: boolean;
@@ -23,6 +24,7 @@ export async function checkPasswordBreach(password: string): Promise<HIBPCheckRe
 
     const response = await fetch(`${HIBP_API}/${prefix}`, {
       headers: { "User-Agent": "vibekit-security-check" },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
     });
 
     if (!response.ok) {

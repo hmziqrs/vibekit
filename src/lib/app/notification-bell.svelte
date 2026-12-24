@@ -57,6 +57,9 @@
 
   const unreadCount = $derived(unreadQuery.data?.count ?? 0);
   const rows = $derived(listQuery.data?.notifications ?? []);
+  const bellLabel = $derived(
+    unreadCount > 0 ? `${notification_bell_label()} (${unreadCount})` : notification_bell_label(),
+  );
 
   function linkOf(row: NotificationData): string | undefined {
     if (row.link) return row.link;
@@ -89,7 +92,7 @@
   }
 
   function markAllRead() {
-    void patch("/api/notifications/read-all", { before: rows[0]?.createdAt });
+    void patch("/api/notifications/read-all", { ids: rows.map((row) => row.id) });
   }
 
   async function openRow(event: MouseEvent) {
@@ -111,10 +114,10 @@
 <Popover.Root bind:open>
   <Popover.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="icon" class="relative" aria-label={notification_bell_label()}>
+      <Button {...props} variant="ghost" size="icon" class="relative" aria-label={bellLabel}>
         <Bell class="lucide" aria-hidden="true" />
         {#if unreadCount > 0}
-          <span class="absolute end-0 top-0 grid size-4 place-items-center rounded-full bg-destructive text-xs text-background">
+          <span aria-hidden="true" class="absolute end-0 top-0 grid size-4 place-items-center rounded-full bg-destructive text-xs text-background">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         {/if}

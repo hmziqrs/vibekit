@@ -148,7 +148,7 @@
     {/if}
 
     {#if teamsQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if teamsQuery.isError}
       <ErrorState size="compact" title={teams_load_failed()} retry onRetry={() => void teamsQuery.refetch()} />
     {:else if teamsQuery.data?.length === 0}

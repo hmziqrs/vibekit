@@ -1,3 +1,4 @@
+import { FRAME_OPTIONS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
 const logger = createLogger("api");
@@ -7,11 +8,11 @@ const API_HEADERS: Record<string, string> = {
   "Cross-Origin-Resource-Policy": "same-origin",
   "Origin-Agent-Cluster": "?1",
   "Referrer-Policy": "no-referrer",
-  "Strict-Transport-Security": "max-age=15552000; includeSubDomains",
+  "Strict-Transport-Security": STRICT_TRANSPORT_SECURITY,
   "X-Content-Type-Options": "nosniff",
   "X-DNS-Prefetch-Control": "off",
   "X-Download-Options": "noopen",
-  "X-Frame-Options": "SAMEORIGIN",
+  "X-Frame-Options": FRAME_OPTIONS,
   "X-Permitted-Cross-Domain-Policies": "none",
   "X-XSS-Protection": "0",
 };
@@ -86,6 +87,13 @@ function isRewriteNeeded(text: string, next: ErrorEnvelope, status: number): boo
   return text !== JSON.stringify({ error: next }) || next.status !== status;
 }
 
+function withApiHeaders(source: Headers): Headers {
+  const headers = new Headers(source);
+  headers.delete("permissions-policy");
+  for (const [name, value] of Object.entries(API_HEADERS)) headers.set(name, value);
+  return headers;
+}
+
 export async function finalizeApiResponse(response: Response, request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
   const { status } = response;
@@ -93,14 +101,16 @@ export async function finalizeApiResponse(response: Response, request: Request):
     status < 400 ||
     (status < 500 && pathname.startsWith("/api/auth/")) ||
     (status === 503 && pathname === "/api/health");
-  if (passThrough) return withHeaders(response, API_HEADERS);
+  if (passThrough) {
+    const headers = withApiHeaders(response.headers);
+    return new Response(response.body, { status, statusText: response.statusText, headers });
+  }
   const { error, text } = await readError(response);
   const next = malformed.has(request)
     ? { code: "bad_request", message: "Request body is malformed.", status: 400 }
     : envelope(status, error);
   if (next.code === "internal") logger.error("Request failed", { path: pathname, status, reason: error?.message });
-  const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(API_HEADERS)) headers.set(name, value);
+  const headers = withApiHeaders(response.headers);
   if (!isRewriteNeeded(text, next, status)) return new Response(text, { status, headers });
   headers.delete("content-length");
   headers.set("content-type", "application/json");

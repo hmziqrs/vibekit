@@ -112,7 +112,7 @@
     {/if}
 
     {#if providersQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="details" rows={3} />
     {:else if providersQuery.error}
       <ErrorState
         size="compact"
@@ -151,7 +151,7 @@
     {/if}
 
     {#if integrationsQuery.isPending}
-      <Skeleton shape="table-rows" rows={2} />
+      <Skeleton shape="table" rows={2} />
     {:else if integrationsQuery.error}
       <ErrorState
         size="compact"

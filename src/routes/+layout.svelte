@@ -13,8 +13,9 @@
   import { signOut, useSession } from "#lib/auth-client.ts";
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { CHOICES_KEY, acceptConsent, declineConsent, initConsent } from "#lib/consent.svelte.ts";
-  import { locales, localizeHref } from "#lib/paraglide/runtime.js";
+  import { locales } from "#lib/paraglide/runtime.js";
   import { createQueryClient } from "#lib/query-client.ts";
+  import { localeHref } from "#lib/site-chrome.ts";
   import site from "#lib/site.ts";
   import { useAnalytics } from "#lib/use-analytics.svelte.ts";
   import "#src/app.css";
@@ -70,6 +71,6 @@
 
 <div class="hidden">
   {#each locales as locale (locale)}
-    <a href={localizeHref(page.url.pathname, { locale })}>{locale}</a>
+    <a href={localeHref(page.url.pathname, locale)}>{locale}</a>
   {/each}
 </div>

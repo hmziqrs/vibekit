@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 
-import { purgeBlogCache } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { blogPost, blogPostRevision } from "#lib/server/db/tables/index.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
@@ -30,7 +30,7 @@ export function listRevisions(db: Db, postId: string, page: number) {
 }
 
 export async function restoreRevision(db: Db, userId: string, postId: string, revisionId: string): Promise<void> {
-  const slug = transact(db, (tx) => {
+  transact(db, (tx) => {
     const revision = tx
       .select()
       .from(blogPostRevision)
@@ -56,8 +56,7 @@ export async function restoreRevision(db: Db, userId: string, postId: string, re
       .run();
     const metadata = { revisionId, slug: current.slug, title };
     record(tx, { action: "blog.revision_restore", entityId: postId, entityType: "blog_post", metadata, userId });
-    return current.slug;
   });
-  purgeBlogCache(slug);
+  clearBlogCache();
   await reindexPosts(db, [postId]);
 }

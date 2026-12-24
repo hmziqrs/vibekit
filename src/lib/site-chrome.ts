@@ -33,13 +33,15 @@ const translated = <Item extends { label: string }>(item: Item): Item => ({
   label: LABELS[item.label]?.() ?? item.label,
 });
 
+type Locale = ReturnType<typeof getLocale>;
+
+const hrefIn = (locale: Locale) =>
+  localizedHrefFor(locale, { locales, baseLocale, basePath: site.basePath, trailingSlash: site.trailingSlash });
+
+export const localeHref = (path: string, locale: Locale): string => hrefIn(locale)(path);
+
 export function siteChrome() {
-  const go = localizedHrefFor(getLocale(), {
-    locales,
-    baseLocale,
-    basePath: site.basePath,
-    trailingSlash: site.trailingSlash,
-  });
+  const go = hrefIn(getLocale());
   const { nav, footer } = localizedChrome(site, go);
   return {
     nav: { ...nav, links: nav.links.map(translated) as NavLink[] },

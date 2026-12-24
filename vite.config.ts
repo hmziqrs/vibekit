@@ -34,6 +34,7 @@ export default defineConfig({
       },
       adapter: adapter(),
       paths: { relative: false },
+      csrf: { trustedOrigins: ["*"] },
       csp: {
         mode: "auto",
         directives: {

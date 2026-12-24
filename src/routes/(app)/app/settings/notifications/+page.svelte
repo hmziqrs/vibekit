@@ -105,7 +105,7 @@
     {/if}
 
     {#if loading}
-      <Skeleton shape="table-rows" rows={4} />
+      <Skeleton shape="table" rows={4} />
     {:else if loadError}
       <ErrorState size="compact" title={loadError} retry onRetry={loadPreferences} />
     {:else}

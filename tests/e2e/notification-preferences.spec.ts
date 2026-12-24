@@ -76,6 +76,7 @@ test.describe("Notification Preferences", () => {
 
     const skeletons = page.locator(".animate-pulse");
     await expect(skeletons.first()).toBeVisible({ timeout: 3000 });
+    await expect(page.locator("tr:not(table tr)")).toHaveCount(0);
     held.resolve();
   });
 });

@@ -38,6 +38,7 @@
 
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { MAX_READ_IDS } from "#lib/domains/notifications/contract.ts";
   import { formatTimeAgo } from "#lib/notification-utils.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import { pageParam, setParams, withParams } from "#src/routes/(app)/url-state.ts";
@@ -119,8 +120,12 @@
 
   const markAsRead = (id: string) => mutate(`/api/notifications/${id}/read`, "PATCH");
 
-  const newestListed = $derived(currentPage === 1 ? notificationsQuery.data?.notifications[0]?.createdAt : undefined);
-  const markAllRead = () => mutate("/api/notifications/read-all", "PATCH", { before: newestListed });
+  const shownIds = new Set<string>();
+  $effect(() => {
+    for (const { id } of filtered) shownIds.add(id);
+  });
+  const markAllRead = () =>
+    mutate("/api/notifications/read-all", "PATCH", { ids: [...shownIds].slice(-MAX_READ_IDS) });
 
   async function deleteNotification(id: string) {
     if (await mutate(`/api/notifications/${id}`, "DELETE")) {
@@ -206,7 +211,7 @@
     {/if}
 
     {#if notificationsQuery.isPending}
-      <Skeleton shape="table-rows" rows={5} />
+      <Skeleton shape="details" rows={5} />
     {:else if notificationsQuery.error}
       <ErrorState
         size="compact"

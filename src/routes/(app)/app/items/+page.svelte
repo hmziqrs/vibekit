@@ -160,7 +160,7 @@
     {/if}
 
     {#if itemsQuery.isPending}
-      <Skeleton shape="table-rows" rows={5} />
+      <Skeleton shape="table" rows={5} />
     {:else if itemsQuery.error}
       <ErrorState size="compact" title={items_load_failed()} retry onRetry={() => void itemsQuery.refetch()} />
     {:else if !itemsQuery.data?.items.length}

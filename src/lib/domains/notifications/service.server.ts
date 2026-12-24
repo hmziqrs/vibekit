@@ -71,10 +71,21 @@ export function unreadCount(db: Db, userId: string): Promise<number> {
 const unreadOf = (userId: string) =>
   and(eq(notification.userId, userId), isNull(notification.readAt), isNull(notification.archivedAt));
 
-export function markAllRead(db: Db, userId: string, seenUpTo?: Date): void {
+export function markAllRead(
+  db: Db,
+  userId: string,
+  shown: { before?: Date | undefined; ids?: string[] | undefined },
+): void {
+  const { before, ids } = shown;
   db.update(notification)
     .set({ readAt: new Date() })
-    .where(and(unreadOf(userId), seenUpTo ? lte(notification.createdAt, seenUpTo) : undefined))
+    .where(
+      and(
+        unreadOf(userId),
+        before ? lte(notification.createdAt, before) : undefined,
+        ids ? inArray(notification.id, ids) : undefined,
+      ),
+    )
     .run();
 }
 

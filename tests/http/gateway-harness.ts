@@ -124,19 +124,22 @@ export const deps = createDeps();
 
 export interface SendOptions {
   peer?: string;
+  routeId?: string;
+  resolve?: (event: never) => Promise<Response> | Response;
 }
 
 export async function handleRequest(request: Request, options: SendOptions = {}): Promise<Response> {
   const event = {
     request,
     url: new URL(request.url),
-    route: { id: null },
+    route: { id: options.routeId ?? null },
     locals: {},
     cookies,
     getClientAddress: () => options.peer ?? "203.0.113.10",
   };
   const run = handle as unknown as Step;
-  return run({ event, resolve: () => new Response("Not Found", { status: 404 }) });
+  const notFound = () => new Response("Not Found", { status: 404 });
+  return run({ event, resolve: (options.resolve ?? notFound) as Hop["resolve"] });
 }
 
 export function send(path: string, init: RequestInit = {}, options: SendOptions = {}): Promise<Response> {

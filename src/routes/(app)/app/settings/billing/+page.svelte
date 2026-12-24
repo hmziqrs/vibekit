@@ -285,7 +285,7 @@
     {/if}
 
     {#if paymentMethodsQuery.isPending}
-      <Skeleton shape="table-rows" rows={2} />
+      <Skeleton shape="details" rows={2} />
     {:else if paymentMethodsQuery.data && paymentMethodsQuery.data.length > 0}
       <h2 class="text-lg font-medium">{billing_methods_title()}</h2>
       <ul class="flex flex-col divide-y divide-border rounded-card border border-border">
@@ -326,7 +326,7 @@
     {/if}
 
     {#if plansQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="details" rows={3} />
     {:else if plansQuery.error}
       <ErrorState size="compact" title={billing_plans_failed()} retry onRetry={() => void plansQuery.refetch()} />
     {:else if plansQuery.data && plansQuery.data.length > 0}
@@ -368,7 +368,7 @@
     {/if}
 
     {#if invoicesQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if invoicesQuery.error}
       <ErrorState size="compact" title={billing_invoices_failed()} retry onRetry={() => void invoicesQuery.refetch()} />
     {:else if invoicesQuery.data && invoicesQuery.data.length > 0}

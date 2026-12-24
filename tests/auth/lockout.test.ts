@@ -86,6 +86,14 @@ describe("sign-in lockout", () => {
     expect(minutes).toBe(10);
   });
 
+  it("never locks for longer than 24 hours", async () => {
+    const email = uniqueEmail("capped");
+    for (let count = 0; count < 24; count++) await recordFailedAttempt(deps.db, email);
+    const { lockedUntil } = await checkLockout(deps.db, email);
+    const minutes = Math.ceil(((lockedUntil?.getTime() ?? 0) - Date.now()) / 60_000);
+    expect(minutes).toBe(24 * 60);
+  });
+
   it("removes expired locks on bun:sqlite", async () => {
     const email = uniqueEmail("expired");
     const past = new Date(Date.now() - 60_000);

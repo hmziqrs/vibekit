@@ -17,7 +17,7 @@ export default defineConfig({
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   webServer: {
-    command: "bun ./build/index.js",
+    command: "bun --preload ./tests/e2e/helpers/offline-preview.ts ./build/index.js",
     env: {
       HOST: "127.0.0.1",
       PORT: "4173",

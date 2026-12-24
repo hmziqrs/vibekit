@@ -10,6 +10,9 @@ export async function initAnalyticsIfConsented(configJson?: string) {
 
   if (shouldTrack() && configJson) {
     initialized = await initFirebase(configJson);
-    if (initialized) onConsentChange(() => setCollectionEnabled(shouldTrack()));
+    if (!initialized) return;
+    const followConsent = () => setCollectionEnabled(shouldTrack());
+    onConsentChange(followConsent);
+    followConsent();
   }
 }

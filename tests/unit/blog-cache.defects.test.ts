@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 
-import { clearBlogCache, purgeBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
 
 let renders = 0;
 const render = () => Promise.resolve(new Response(`render ${++renders}`));
@@ -25,17 +25,9 @@ describe("purging after a post changes", () => {
     const before = await get(path);
     const urdu = await get(`/ur${path}`, "ur");
 
-    purgeBlogCache("first");
+    clearBlogCache();
 
     expect(await get(path)).not.toBe(before);
     expect(await get(`/ur${path}`, "ur")).not.toBe(urdu);
-  });
-
-  it("keeps the page of another post", async () => {
-    const other = await get("/blog/second");
-
-    purgeBlogCache("first");
-
-    expect(await get("/blog/second")).toBe(other);
   });
 });

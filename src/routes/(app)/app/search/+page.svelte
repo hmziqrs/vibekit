@@ -133,7 +133,7 @@
     {/if}
 
     {#if isLoading}
-      <Skeleton shape="table-rows" rows={5} />
+      <Skeleton shape="details" rows={5} />
     {:else if results.length > 0}
       <ul class="flex flex-col gap-3">
         {#each results as result (result.entityId + result.entityType)}

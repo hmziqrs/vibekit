@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./html-capture";
 
 import { loginAsAdmin } from "./helpers/auth";
+import { DRAG_POST } from "./helpers/content";
 
 async function apiPost<T = unknown>(page: Page, url: string, data: unknown): Promise<{ body: T; status: number }> {
   const result = await page.evaluate(
@@ -26,7 +27,7 @@ test.describe("link-preview API endpoint", () => {
     await loginAsAdmin(page);
   });
 
-  test("returns OG metadata for a real page", async ({ page }) => {
+  test("returns OG metadata for a page", async ({ page }) => {
     const { body, status } = await apiPost<{
       description?: string;
       image?: string;
@@ -35,8 +36,7 @@ test.describe("link-preview API endpoint", () => {
     }>(page, "/api/blog/link-preview", { url: "https://github.com" });
 
     expect(status).toBe(200);
-    expect(body.title).toBeTruthy();
-    expect(typeof body.title).toBe("string");
+    expect(body.title).toBe("Fixture repository host");
   });
 
   test("returns title for a YouTube video URL via oEmbed", async ({ page }) => {
@@ -50,8 +50,7 @@ test.describe("link-preview API endpoint", () => {
     });
 
     expect(status).toBe(200);
-    expect(body.title).toBeTruthy();
-    expect(typeof body.title).toBe("string");
+    expect(body.title).toBe("Fixture YouTube video");
   });
 
   test("returns metadata for a Vimeo video URL", async ({ page }) => {
@@ -64,8 +63,7 @@ test.describe("link-preview API endpoint", () => {
     });
 
     expect(status).toBe(200);
-    expect(body.title).toBeTruthy();
-    expect(typeof body.title).toBe("string");
+    expect(body.title).toBe("Fixture Vimeo video");
   });
 
   test("rejects invalid URL", async ({ page }) => {
@@ -135,20 +133,17 @@ test.describe("embed blocks in article editor", () => {
   });
 
   test("slash command menu triggers in the editor", async ({ page }) => {
-    await page.goto("/admin/blog", { waitUntil: "load" });
-    const editLink = page.getByRole("link", { exact: true, name: "Edit" }).first();
-    await expect(editLink).toBeVisible({ timeout: 15_000 });
-    await editLink.click();
-    await page.waitForURL(/\/admin\/blog\/.*\/edit/, { timeout: 15_000 });
-    await page.waitForLoadState("load");
-    await page.waitForSelector(".ProseMirror");
+    const listed = await page.request.get(`/api/blog?q=${DRAG_POST.slug}`);
+    expect(listed.status()).toBe(200);
+    const { posts } = (await listed.json()) as { posts: { id: string; slug: string }[] };
+    const post = posts.find((candidate) => candidate.slug === DRAG_POST.slug);
+    expect(post).toBeDefined();
+    await page.goto(`/admin/blog/${post?.id}/edit`);
 
-    const proseMirror = page.locator(".ProseMirror");
-    await proseMirror.click();
+    await page.locator(".ProseMirror > p").first().click();
+    await page.keyboard.press("Enter");
     await page.keyboard.type("/");
 
-    await expect(proseMirror).toBeVisible();
-
-    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox").getByRole("option", { name: /Heading 2/ })).toBeVisible();
   });
 });

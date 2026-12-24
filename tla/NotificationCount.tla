@@ -1,11 +1,13 @@
 ---------------------- MODULE NotificationCount ----------------------
 EXTENDS Integers, FiniteSets
-CONSTANTS Notes, SkipArchived, ReadUpToSeen
+CONSTANTS Notes, PageSize, SkipArchived, MarkShownOnly
 VARIABLES exists, seen, read, archived, badge, stale
 vars == <<exists, seen, read, archived, badge, stale>>
 
 Listed == exists \ archived
 Unread == IF SkipArchived THEN Listed \ read ELSE exists \ read
+Page(p) == {n \in Listed : Cardinality({m \in Listed : m > n}) \div PageSize = p}
+Pages == 0..(Cardinality(Notes) - 1)
 
 Init ==
   /\ exists = {}
@@ -16,20 +18,22 @@ Init ==
   /\ stale = FALSE
 
 Create(n) ==
-  /\ n \notin exists
+  /\ n = Cardinality(exists) + 1
   /\ exists' = exists \cup {n}
   /\ stale' = TRUE
   /\ UNCHANGED <<seen, read, archived, badge>>
 
-OpenList ==
-  /\ seen # Listed \cup seen
-  /\ seen' = seen \cup Listed
+OpenPage(p) ==
+  /\ ~(Page(p) \subseteq seen)
+  /\ seen' = seen \cup Page(p)
   /\ UNCHANGED <<exists, read, archived, badge, stale>>
 
+UpToNewestShown == {n \in Listed : \E m \in seen : n <= m}
+
 ReadAll ==
-  LET marked == IF ReadUpToSeen THEN Listed \cap seen ELSE exists
+  LET marked == IF MarkShownOnly THEN Listed \cap seen ELSE UpToNewestShown
   IN /\ seen # {}
-     /\ marked \ read # {}
+     /\ ~(marked \subseteq read)
      /\ read' = read \cup marked
      /\ stale' = TRUE
      /\ UNCHANGED <<exists, seen, archived, badge>>
@@ -48,7 +52,7 @@ Poll ==
 
 Next ==
   \/ \E n \in Notes : Create(n)
-  \/ OpenList
+  \/ \E p \in Pages : OpenPage(p)
   \/ ReadAll
   \/ \E n \in Notes : Archive(n)
   \/ Poll

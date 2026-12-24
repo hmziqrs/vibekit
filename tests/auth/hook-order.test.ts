@@ -30,7 +30,7 @@ describe("hook order", () => {
     const response = await postJson("/api/_test/session", {});
     expect(response.status).toBe(401);
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
   it("lets the size gate answer before access is checked", async () => {

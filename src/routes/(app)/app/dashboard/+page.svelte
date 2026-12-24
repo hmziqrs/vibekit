@@ -131,7 +131,7 @@
       <Card.Header><Card.Title>{dashboard_recent_items()}</Card.Title></Card.Header>
       <Card.Content>
         {#if itemsQuery.isPending}
-          <Skeleton shape="table-rows" rows={5} />
+          <Skeleton shape="details" rows={5} />
         {:else if itemsQuery.error}
           <ErrorState size="compact" title={items_load_failed()} retry onRetry={() => void itemsQuery.refetch()} />
         {:else if !itemsQuery.data?.length}
@@ -164,7 +164,7 @@
       <Card.Header><Card.Title>{dashboard_recent_activity()}</Card.Title></Card.Header>
       <Card.Content>
         {#if activityQuery.isPending}
-          <Skeleton shape="table-rows" rows={4} />
+          <Skeleton shape="details" rows={4} />
         {:else if activityQuery.error}
           <ErrorState
             size="compact"

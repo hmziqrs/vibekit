@@ -10,18 +10,22 @@ import type { Access, RouteSecurity } from "#lib/server/http/route-meta.server.t
 
 const API_KEY_WINDOW_MS = 60_000;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const UNCAPPED_TYPES = /^(application\/(json|ld\+json|x-www-form-urlencoded)|text\/)/i;
+const BROWSER_FORM_TYPES = new Set([
+  "",
+  "application/x-sveltekit-formdata",
+  "application/x-www-form-urlencoded",
+  "multipart/form-data",
+  "text/ping",
+  "text/plain",
+]);
 const KEY_RESOURCES: [RegExp, string][] = [
   [/^\/api\/items(\/|$)/, "items"],
   [/^\/api\/billing(\/|$)/, "billing"],
   [/^\/api\/invitations(\/|$)/, "organizations"],
 ];
 
-export function isOversized(request: Request, limit: number): boolean {
-  const declared = request.headers.get("content-length");
-  if (declared !== null) return Number(declared) > limit;
-  const type = request.headers.get("content-type");
-  return request.body !== null && type !== null && !UNCAPPED_TYPES.test(type);
+export function isDeclaredOversized(request: Request, limit: number): boolean {
+  return Number(request.headers.get("content-length") ?? 0) > limit;
 }
 
 export function requiredScope(method: string, pathname: string): string {
@@ -33,6 +37,26 @@ export function requiredScope(method: string, pathname: string): string {
 
 function forbidden(message: string): Response {
   return errorResponse(403, "forbidden", message);
+}
+
+const refusedOrigin = (): Response => forbidden("Origin check failed.");
+
+export interface FormPost {
+  request: Request;
+  selfOrigin: string;
+  api: boolean;
+  access: Access | undefined;
+}
+
+export function checkFormOrigin({ request, selfOrigin, api, access }: FormPost): Response | null {
+  if (!UNSAFE_METHODS.has(request.method)) return null;
+  const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (!BROWSER_FORM_TYPES.has(type)) return null;
+  if (api && request.headers.get("authorization")?.startsWith("Bearer ")) return null;
+  if (access === "signed:unsubscribe") return null;
+  const sent = request.headers.get("origin");
+  if (sent === selfOrigin || (sent === null && !request.headers.has("cookie"))) return null;
+  return refusedOrigin();
 }
 
 function enforceKey(key: ApiKeyPrincipal, access: Access, request: Request): Response | null {
@@ -93,5 +117,5 @@ export function checkOrigin(request: Request, origin: string): Response | null {
   const sent = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   const allowed = sent === null ? site === "same-origin" || site === "none" : sent === new URL(origin).origin;
-  return allowed ? null : forbidden("Origin check failed.");
+  return allowed ? null : refusedOrigin();
 }

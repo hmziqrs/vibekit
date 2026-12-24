@@ -3,7 +3,7 @@ import type { z } from "zod/v4";
 
 import type { CreatePost, PostVersions, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { sanitizeHtml } from "#lib/markdown.ts";
-import { purgeBlogCache } from "#lib/server/blog-cache.server.ts";
+import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
@@ -152,7 +152,7 @@ export async function createPost(db: Db, authorId: string, input: CreatePost) {
     const metadata = { slug: fields.slug, status, title: fields.title };
     record(tx, { action: "blog.create", entityId: id, entityType: "blog_post", metadata, userId: authorId });
   });
-  if (status === "published") purgeBlogCache(fields.slug);
+  if (status === "published") clearBlogCache();
   await reindexPosts(db, [id]);
   return { id };
 }
@@ -217,10 +217,7 @@ export async function updatePost(db: Db, userId: string, id: string, input: Upda
     record(tx, { action: "blog.update", entityId: id, entityType: "blog_post", metadata, userId });
     return { before: existing, after: next };
   });
-  if (before.status === "published" || after.status === "published") {
-    purgeBlogCache(before.slug);
-    purgeBlogCache(after.slug);
-  }
+  if (before.status === "published" || after.status === "published") clearBlogCache();
   await reindexPosts(db, [id]);
   return { previousUpdatedAt: before.updatedAt.toISOString(), updatedAt: after.updatedAt.toISOString() };
 }

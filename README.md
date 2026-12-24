@@ -33,6 +33,16 @@ The database is `data/vibekit.db`. With `SMTP_URL` empty, emails print to the te
 | `bun run db:generate` | Write a migration from the table files |
 | `bun run db:migrate`  | Apply migrations                       |
 
+`bun run start` serves the last build, and `bun run preview` builds and serves it on port 4173. The server reads these limits:
+
+| Name                      | Meaning                                                  | Value in `.env.example` |
+| ------------------------- | -------------------------------------------------------- | ----------------------- |
+| `BODY_SIZE_LIMIT`         | Largest request body. Uploads need 52M.                  | `52M`                   |
+| `SHUTDOWN_TIMEOUT`        | Seconds to finish running work on stop, from 1 to 25     | `25`                    |
+| `CONNECTION_IDLE_TIMEOUT` | Seconds before an idle connection is closed, at most 255 | `60`                    |
+
+`start` and `preview` set `BODY_SIZE_LIMIT` to 52M when it is unset. If you run `bun build/index.js` yourself, set it, or the server caps every request at 512K.
+
 `bun run gate` runs every check. It also needs Java 21 and `tla2tools.jar` in the repository root.
 
 ## Optional services

@@ -38,7 +38,7 @@ describe("page security headers", () => {
   it("leaves API routes to the API header set", async () => {
     const response = await send("/api/health");
 
-    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.has("permissions-policy")).toBe(false);
   });
 });

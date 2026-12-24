@@ -6,6 +6,7 @@ import { loginAttempt } from "#lib/server/db/tables/index.ts";
 const MAX_ATTEMPTS = 5;
 const BASE_LOCKOUT_MS = 5 * 60 * 1000;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_LOCKOUT_MS = 24 * 60 * 60 * 1000;
 
 export interface LockoutStatus {
   locked: boolean;
@@ -57,8 +58,8 @@ function countAttempt(tx: Transaction, email: string, now: Date): { attemptCount
   }
 
   const newCount = existing.attemptCount + 1;
-  const lockoutUntil =
-    newCount >= MAX_ATTEMPTS ? new Date(now.getTime() + BASE_LOCKOUT_MS * 2 ** (newCount - MAX_ATTEMPTS)) : null;
+  const lockoutMs = Math.min(BASE_LOCKOUT_MS * 2 ** (newCount - MAX_ATTEMPTS), MAX_LOCKOUT_MS);
+  const lockoutUntil = newCount >= MAX_ATTEMPTS ? new Date(now.getTime() + lockoutMs) : null;
 
   tx.update(loginAttempt)
     .set({ attemptCount: newCount, lastAttemptAt: now, lockedUntil: lockoutUntil })

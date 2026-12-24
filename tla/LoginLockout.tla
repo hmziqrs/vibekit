@@ -4,6 +4,14 @@ CONSTANTS Attempts, Limit, MaxStep, Reserve
 VARIABLES phase, count, locked, step, guesses
 vars == <<phase, count, locked, step, guesses>>
 
+LockStep(n) == IF n < Limit THEN 0
+               ELSE IF n - Limit + 1 > MaxStep THEN MaxStep ELSE n - Limit + 1
+
+CountFailure ==
+  /\ count' = count + 1
+  /\ locked' = (count + 1 >= Limit)
+  /\ step' = LockStep(count + 1)
+
 Init ==
   /\ phase = [a \in Attempts |-> "new"]
   /\ count = 0
@@ -15,11 +23,7 @@ Begin(a) ==
   /\ phase[a] = "new"
   /\ ~locked
   /\ phase' = [phase EXCEPT ![a] = "verifying"]
-  /\ IF Reserve
-       THEN /\ count' = count + 1
-            /\ locked' = (count + 1 >= Limit)
-            /\ step' = IF count + 1 >= Limit THEN (IF step < MaxStep THEN step + 1 ELSE step) ELSE step
-       ELSE UNCHANGED <<count, locked, step>>
+  /\ IF Reserve THEN CountFailure ELSE UNCHANGED <<count, locked, step>>
   /\ UNCHANGED guesses
 
 Refuse(a) ==
@@ -37,17 +41,14 @@ Verify(a) ==
 Record(a) ==
   /\ phase[a] = "wrong"
   /\ phase' = [phase EXCEPT ![a] = "failed"]
-  /\ count' = count + 1
-  /\ locked' = (count + 1 >= Limit)
-  /\ step' = IF count + 1 >= Limit THEN count + 2 - Limit ELSE step
+  /\ CountFailure
   /\ UNCHANGED guesses
 
 Unlock ==
   /\ locked
-  /\ step <= MaxStep
   /\ \A a \in Attempts : phase[a] \notin {"verifying", "wrong"}
   /\ locked' = FALSE
-  /\ count' = 0
+  /\ count' \in {0, count}
   /\ guesses' = 0
   /\ UNCHANGED <<phase, step>>
 

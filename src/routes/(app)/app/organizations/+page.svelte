@@ -120,7 +120,7 @@
     {/if}
 
     {#if orgsQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if orgsQuery.isError}
       <ErrorState size="compact" title={orgs_load_failed()} retry onRetry={() => void orgsQuery.refetch()} />
     {:else if orgsQuery.data?.length === 0}

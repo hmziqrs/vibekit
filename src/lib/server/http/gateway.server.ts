@@ -5,9 +5,16 @@ import { recordApiKeyUse } from "#lib/domains/api-keys/service.server.ts";
 import { resolvePrincipal } from "#lib/domains/auth/principal.ts";
 import { systemConfig } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
-import { checkOrigin, enforceAccess, enforceRateLimits, isOversized } from "#lib/server/http/access.server.ts";
+import {
+  checkFormOrigin,
+  checkOrigin,
+  enforceAccess,
+  enforceRateLimits,
+  isDeclaredOversized,
+} from "#lib/server/http/access.server.ts";
 import { withHeaders } from "#lib/server/http/api-response.server.ts";
 import { authFor } from "#lib/server/http/auth-instance.server.ts";
+import { exceededBodyLimit, limitBody } from "#lib/server/http/body-limit.server.ts";
 import { clientAddress, parseTrustedProxies } from "#lib/server/http/client-ip.server.ts";
 import { errorResponse } from "#lib/server/http/errors.server.ts";
 import { principalOf, setIdentity, type Identity } from "#lib/server/http/principal.server.ts";
@@ -19,8 +26,7 @@ import { mountedApi } from "#src/api.server.ts";
 
 type RequestEvent = Parameters<Handle>[0]["event"];
 
-const STRIPE_WEBHOOK_PATH = "/api/billing/webhooks/stripe";
-const MAINTENANCE_EXEMPT = new Set(["GET /api/health", "GET /api/announcements", `POST ${STRIPE_WEBHOOK_PATH}`]);
+const MAINTENANCE_EXEMPT = new Set(["GET /api/health", "GET /api/announcements", "POST /api/billing/webhooks/stripe"]);
 
 const STOP_IMPERSONATION = /^\/api\/admin\/users\/[^/]+\/stop-impersonate$/;
 
@@ -109,11 +115,18 @@ function limitRoute(event: RequestEvent, target: Target | null): Admission {
   return { ...limited, passed: !limited.refused };
 }
 
+function tooLarge(): Response {
+  return errorResponse(413, "payload_too_large", "Payload too large");
+}
+
+function bodyLimitOf(target: Target | null): number {
+  return target?.security?.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES;
+}
+
 function admit(event: RequestEvent, target: Target | null): Admission {
   const { request, locals } = event;
-  if (isOversized(request, target?.security?.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES)) {
-    return refuse(errorResponse(413, "payload_too_large", "Payload too large"));
-  }
+  if (isDeclaredOversized(request, bodyLimitOf(target))) return refuse(tooLarge());
+  if (!isApiRequest(event) && target?.kind !== "sveltekit") return { refused: null, headers: {}, passed: true };
   if (isAuthPath(event.url.pathname)) return { refused: null, headers: {}, passed: true };
   if (target?.kind === "sveltekit" && !target.matched) return refuse(errorResponse(404, "not_found", "Not found"));
   const limited = limitRoute(event, target);
@@ -131,14 +144,55 @@ export const handleGateway: Handle = async ({ event, resolve }) => {
     if (!(error instanceof URIError)) throw error;
     return errorResponse(400, "bad_request", "Request path is malformed.");
   }
-  if (!isApiRequest(event) && target?.kind !== "sveltekit") return resolve(event);
+  const crossSite = checkFormOrigin({
+    request: event.request,
+    selfOrigin: event.url.origin,
+    api: isApiRequest(event),
+    access: target?.security?.access,
+  });
+  if (crossSite) return crossSite;
+  boundBody(event, bodyLimitOf(target));
+  if (isAuthPath(event.url.pathname) && !(await bufferBody(event))) return tooLarge();
   const { refused, headers, passed } = admit(event, target);
-  const response = withHeaders(refused ?? (await resolve(event)), headers);
+  const response = withHeaders(refused ?? (await resolveWithinLimit(event, resolve)), headers);
   if (passed) recordKeyUse(event, response.status);
   return response;
 };
 
-function isMaintenanceExempt(event: RequestEvent): boolean {
+function replaceRequest(event: RequestEvent, request: Request): void {
+  setIdentity(request, { principal: principalOf(event.request), clientAddress: event.locals.clientAddress });
+  Object.assign(event, { request });
+}
+
+function boundBody(event: RequestEvent, limit: number): void {
+  replaceRequest(event, limitBody(event.request, limit));
+}
+
+async function bufferBody(event: RequestEvent): Promise<boolean> {
+  const { request } = event;
+  if (!request.body) return true;
+  try {
+    const body = await request.arrayBuffer();
+    const { method, headers, signal } = request;
+    replaceRequest(event, new Request(request.url, { method, headers, signal, body }));
+    return true;
+  } catch (error) {
+    if (!exceededBodyLimit(request)) throw error;
+    return false;
+  }
+}
+
+async function resolveWithinLimit(event: RequestEvent, resolve: Parameters<Handle>[0]["resolve"]): Promise<Response> {
+  try {
+    const response = await resolve(event);
+    return exceededBodyLimit(event.request) ? tooLarge() : response;
+  } catch (error) {
+    if (!exceededBodyLimit(event.request)) throw error;
+    return tooLarge();
+  }
+}
+
+function isMaintenanceExempt(event: Pick<RequestEvent, "request" | "url">): boolean {
   const principal = principalOf(event.request);
   if (principal.kind === "session" && principal.role === "admin" && principal.twoFactorEnabled) return true;
   const impersonating = principal.kind === "session" && Boolean(principal.impersonatorId);
@@ -146,14 +200,18 @@ function isMaintenanceExempt(event: RequestEvent): boolean {
   return MAINTENANCE_EXEMPT.has(`${event.request.method} ${event.url.pathname}`);
 }
 
-export const handleMaintenance: Handle = ({ event, resolve }) => {
-  if (!event.locals.deps || !isApiRequest(event) || isMaintenanceExempt(event)) return resolve(event);
+export function refusedByMaintenance(event: Pick<RequestEvent, "request" | "url" | "locals">): boolean {
+  if (isMaintenanceExempt(event)) return false;
   const row = event.locals.deps.db
     .select({ value: systemConfig.value })
     .from(systemConfig)
     .where(eq(systemConfig.key, "maintenance_mode"))
     .get();
-  if (row?.value !== "true") return resolve(event);
+  return row?.value === "true";
+}
+
+export const handleMaintenance: Handle = ({ event, resolve }) => {
+  if (!event.locals.deps || !isApiRequest(event) || !refusedByMaintenance(event)) return resolve(event);
   return errorResponse(503, "unavailable", "System is under maintenance. Please try again later.", {
     details: { reason: "maintenance" },
     headers: { "Retry-After": "300" },

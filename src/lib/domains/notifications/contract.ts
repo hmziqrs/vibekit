@@ -4,7 +4,12 @@ export { broadcastNotificationSchema } from "#lib/validators/admin.ts";
 export { notificationPreferenceSchema } from "#lib/validators/profile.ts";
 export { pushSubscribeSchema, pushUnsubscribeSchema } from "#lib/validators/push.ts";
 
-export const readAllSchema = z.object({ before: z.coerce.date().optional() });
+export const MAX_READ_IDS = 1000;
+
+export const readAllSchema = z.object({
+  before: z.coerce.date().optional(),
+  ids: z.array(z.string()).max(MAX_READ_IDS).optional(),
+});
 
 export const NOTIFICATION_TYPES = ["info", "success", "warning", "error"] as const;
 

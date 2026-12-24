@@ -14,8 +14,8 @@
   "scripts": {
     "dev": "bun --bun vite dev",
     "build": "bun scripts/build-icons.ts && bun --bun vite build",
-    "start": "bun ./build/index.js",
-    "preview": "bun run build && HOST=127.0.0.1 PORT=4173 bun ./build/index.js",
+    "start": "BODY_SIZE_LIMIT=\"${BODY_SIZE_LIMIT:-52M}\" bun ./build/index.js",
+    "preview": "bun run build && HOST=127.0.0.1 PORT=4173 BODY_SIZE_LIMIT=\"${BODY_SIZE_LIMIT:-52M}\" bun ./build/index.js",
     "prepare": "bun run i18n:compile; svelte-kit sync || echo '' && simple-git-hooks",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy url baseLocale --output-structure message-modules",
     "check": "bun run i18n:compile && bun run check-types",

@@ -1044,7 +1044,7 @@
     <SettingsSection title={security_activity_title()} description={security_activity_description()}>
       <div class="p-4">
         {#if securityEventsLoading}
-          <Skeleton shape="table-rows" rows={3} />
+          <Skeleton shape="details" rows={3} />
         {:else if securityEvents.length === 0}
           <p class="text-sm text-muted-foreground">{security_activity_empty()}</p>
         {:else}

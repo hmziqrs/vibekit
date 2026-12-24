@@ -93,7 +93,7 @@
       <Notice tone="destructive" title={actionError} />
     {/if}
     {#if loading}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if loadError}
       <ErrorState size="compact" title={loadError} retry onRetry={loadInvitations} />
     {:else if invitations.length === 0}

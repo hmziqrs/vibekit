@@ -240,7 +240,7 @@
     </SettingsSection>
 
     {#if keysQuery.isPending}
-      <Skeleton shape="table-rows" rows={3} />
+      <Skeleton shape="table" rows={3} />
     {:else if keysQuery.error}
       <ErrorState size="compact" title={api_keys_load_failed()} retry onRetry={() => void keysQuery.refetch()} />
     {:else if keysQuery.data && keysQuery.data.length > 0}

@@ -268,7 +268,7 @@
         <Notice tone="destructive" title={mutationError} />
       {/if}
       {#if membersQuery.isPending}
-        <Skeleton shape="table-rows" rows={3} />
+        <Skeleton shape="table" rows={3} />
       {:else if membersQuery.error}
         <ErrorState size="compact" title={members_load_failed()} retry onRetry={() => void membersQuery.refetch()} />
       {:else if membersQuery.data}
@@ -323,7 +323,7 @@
 
       <h2 class="text-lg font-medium">{dashboard_recent_activity()}</h2>
       {#if activityQuery.isPending}
-        <Skeleton shape="table-rows" rows={3} />
+        <Skeleton shape="details" rows={3} />
       {:else if activityQuery.error}
         <ErrorState size="compact" title={dashboard_activity_failed()} retry onRetry={() => void activityQuery.refetch()} />
       {:else if activityQuery.data && activityQuery.data.length > 0}

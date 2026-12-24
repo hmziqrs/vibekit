@@ -18,7 +18,9 @@ import {
   isApiRequest,
 } from "#lib/server/http/gateway.server.ts";
 import { authFor } from "#lib/server/http/auth-instance.server.ts";
+import { exceededBodyLimit } from "#lib/server/http/body-limit.server.ts";
 import { allowKitSources, allowKitSourcesInPage } from "#lib/server/http/page-csp.server.ts";
+import { FRAME_OPTIONS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { startRuntime } from "#src/jobs.server.ts";
 
@@ -30,7 +32,7 @@ const PAGE_HEADERS: Record<string, string> = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
+  "X-Frame-Options": FRAME_OPTIONS,
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>
@@ -61,7 +63,7 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
   const policy = response.headers.get("content-security-policy");
   if (policy) response.headers.set("content-security-policy", allowKitSources(policy));
   if (event.url.protocol === "https:") {
-    response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+    response.headers.set("Strict-Transport-Security", STRICT_TRANSPORT_SECURITY);
   }
   return response;
 };
@@ -125,6 +127,7 @@ export const handleError: HandleServerError = (input) => {
   const { error, event, kind } = input;
   const status = kind === "unknown" ? 500 : input.error.status;
   const metadata = { error, method: event.request.method, path: event.url.pathname, status };
+  if (exceededBodyLimit(event.request)) return;
   if (status >= 400 && status < 500) logger.warn("Request refused", metadata);
   else logger.error("Server error", { ...metadata, stack: error instanceof Error ? error.stack : undefined });
 };

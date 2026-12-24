@@ -38,3 +38,10 @@ test.describe("Public Static Pages", () => {
     expect(res?.status()).toBe(200);
   });
 });
+
+test("links each locale home by its canonical path", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+
+  expect(html).toContain('href="/ur"');
+  expect(html).not.toContain('href="/ur/"');
+});
