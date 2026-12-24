@@ -31,7 +31,7 @@
     "test": "bun run test:server && bun run test:ui && bun run test:http",
     "test:server": "bun test --isolate --preload ./tests/preload.server.ts --path-ignore-patterns '**/*.svelte.test.ts' src tests/unit tests/db tests/ops tests/auth",
     "test:ui": "bun test --isolate --environment=happy-dom --preload ./tests/preload.ui.ts --conditions=browser --conditions=svelte src/lib/keyboard.svelte.test.ts",
-    "test:http": "bun test tests/http",
+    "test:http": "bun test --isolate tests/http",
     "test:e2e": "rm -rf e2e-data && DATABASE_PATH=e2e-data/e2e.db bun scripts/migrate.ts && DATABASE_PATH=e2e-data/e2e.db bun run test:seed && bun --bun playwright test && cp build/prerendered/robots.txt build/prerendered/sitemap-index.xml build/prerendered/sitemap-0.xml e2e-html/",
     "check:retired": "bun scripts/check-retired.ts",
     "hygiene": "bun scripts/hygiene.ts",
