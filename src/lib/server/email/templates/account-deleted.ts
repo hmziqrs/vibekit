@@ -1,12 +1,12 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export interface AccountDeletedData {
-  reactivationUrl: string
-  userName?: string
+  reactivationUrl: string;
+  userName?: string;
 }
 
 export function renderAccountDeleted(data: AccountDeletedData): { html: string; text: string } {
-  const greeting = data.userName ? escapeHtml(data.userName) : 'there'
+  const greeting = data.userName ? escapeHtml(data.userName) : "there";
 
   const bodyHtml = `
     <p style="${textStyles.paragraph}">
@@ -33,7 +33,7 @@ export function renderAccountDeleted(data: AccountDeletedData): { html: string; 
       permanently deleted and cannot be recovered. If you change your mind, please
       reactivate as soon as possible.
     </p>
-  `
+  `;
 
   const bodyText = `Hi ${greeting},
 
@@ -41,14 +41,14 @@ Your Vibekit account has been deleted. This is a soft delete, meaning your data 
 
 Reactivate your account: ${data.reactivationUrl}
 
-After the 30-day retention period, your account and all associated data will be permanently deleted and cannot be recovered. If you change your mind, please reactivate as soon as possible.`
+After the 30-day retention period, your account and all associated data will be permanently deleted and cannot be recovered. If you change your mind, please reactivate as soon as possible.`;
 
   return {
     html: renderEmail(
-      'Your Account Has Been Deleted',
+      "Your Account Has Been Deleted",
       bodyHtml,
-      'Your Vibekit account has been deleted — reactivate within 30 days'
+      "Your Vibekit account has been deleted — reactivate within 30 days",
     ),
     text: bodyText,
-  }
+  };
 }

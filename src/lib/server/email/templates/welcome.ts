@@ -1,4 +1,4 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export function renderWelcome(userName: string): { html: string; text: string } {
   const bodyHtml = `
@@ -31,9 +31,9 @@ export function renderWelcome(userName: string): { html: string; text: string } 
         </td>
       </tr>
     </table>
-  `
+  `;
   return {
-    html: renderEmail('Welcome to Vibekit', bodyHtml, `Welcome aboard, ${userName}!`),
+    html: renderEmail("Welcome to Vibekit", bodyHtml, `Welcome aboard, ${userName}!`),
     text: `Welcome to Vibekit, ${userName}!\n\nYour account is ready. Head to your dashboard to get started.`,
-  }
+  };
 }

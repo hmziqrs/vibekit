@@ -1,20 +1,20 @@
-const BRAND_COLOR = '#6366f1'
-const BRAND_HOVER = '#4f46e5'
-const BG_COLOR = '#0a0a0b'
-const SURFACE_COLOR = '#141416'
-const TEXT_PRIMARY = '#ededed'
-const TEXT_SECONDARY = '#a0a0a5'
-const TEXT_MUTED = '#6b6b70'
-const BORDER_COLOR = '#1f1f24'
+const BRAND_COLOR = "#6366f1";
+const BRAND_HOVER = "#4f46e5";
+const BG_COLOR = "#0a0a0b";
+const SURFACE_COLOR = "#141416";
+const TEXT_PRIMARY = "#ededed";
+const TEXT_SECONDARY = "#a0a0a5";
+const TEXT_MUTED = "#6b6b70";
+const BORDER_COLOR = "#1f1f24";
 
-export function renderEmail(title: string, bodyHtml: string, previewText = ''): string {
+export function renderEmail(title: string, bodyHtml: string, previewText = ""): string {
   return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  ${previewText ? `<title>${escapeHtml(previewText)}</title>` : ''}
+  ${previewText ? `<title>${escapeHtml(previewText)}</title>` : ""}
   <style>
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; background-color: ${BG_COLOR}; }
     a { color: ${BRAND_COLOR}; }
@@ -47,20 +47,20 @@ export function renderEmail(title: string, bodyHtml: string, previewText = ''): 
     </tr>
   </table>
 </body>
-</html>`
+</html>`;
 }
 
 export function escapeHtml(str: string): string {
   return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export const textStyles = {
   heading: `color:${TEXT_PRIMARY}; font-size:16px; font-weight:600; margin:0 0 12px;`,
   muted: `color:${TEXT_MUTED}; font-size:13px; line-height:1.5; margin:0;`,
   paragraph: `color:${TEXT_SECONDARY}; font-size:14px; line-height:1.6; margin:0 0 16px;`,
-}
+};

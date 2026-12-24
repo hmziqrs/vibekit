@@ -1,16 +1,43 @@
 <script lang="ts">
-	import Nav from '$lib/components/nav.svelte'
+  import SiteLayout from "@hmziqrs/brand-svelte/blocks/site/site-layout.svelte";
 
-	const { children } = $props()
+  import { page } from "$app/state";
+  import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import { auth_appeal_meta_title } from "#lib/paraglide/messages/auth_appeal_meta_title.js";
+  import { auth_banned_meta_title } from "#lib/paraglide/messages/auth_banned_meta_title.js";
+  import { auth_error_meta_title } from "#lib/paraglide/messages/auth_error_meta_title.js";
+  import { auth_forgot_meta_title } from "#lib/paraglide/messages/auth_forgot_meta_title.js";
+  import { auth_login_meta_title } from "#lib/paraglide/messages/auth_login_meta_title.js";
+  import { auth_reactivate_meta_title } from "#lib/paraglide/messages/auth_reactivate_meta_title.js";
+  import { auth_register_meta_title } from "#lib/paraglide/messages/auth_register_meta_title.js";
+  import { auth_reset_meta_title } from "#lib/paraglide/messages/auth_reset_meta_title.js";
+  import { auth_twofactor_meta_title } from "#lib/paraglide/messages/auth_twofactor_meta_title.js";
+  import { auth_verify_meta_title } from "#lib/paraglide/messages/auth_verify_meta_title.js";
+  import { siteChrome } from "#lib/site-chrome.ts";
+
+  const { children } = $props();
+
+  const titles: Record<string, () => string> = {
+    "/(auth)/appeal": auth_appeal_meta_title,
+    "/(auth)/auth-error": auth_error_meta_title,
+    "/(auth)/banned": auth_banned_meta_title,
+    "/(auth)/forgot-password": auth_forgot_meta_title,
+    "/(auth)/login": auth_login_meta_title,
+    "/(auth)/reactivate": auth_reactivate_meta_title,
+    "/(auth)/register": auth_register_meta_title,
+    "/(auth)/reset-password": auth_reset_meta_title,
+    "/(auth)/two-factor": auth_twofactor_meta_title,
+    "/(auth)/verify-email": auth_verify_meta_title,
+  };
+
+  const title = $derived(titles[page.route.id ?? ""]?.());
+  const head = $derived({ theme: false, pathname: page.url.pathname, noindex: true, ...(title ? { title } : {}) });
+  const chrome = $derived(siteChrome());
 </script>
 
-<svelte:head>
-	<meta name="robots" content="noindex,nofollow" />
-</svelte:head>
+{#snippet navEnd()}<SiteNavEnd />{/snippet}
 
-<div class="min-h-screen bg-surface-base">
-	<Nav />
-	<main class="flex min-h-screen items-center justify-center px-6 py-20">
-		{@render children()}
-	</main>
-</div>
+<SiteLayout {head} path={page.url.pathname} nav={chrome.nav}
+  footer={chrome.footer} rhythm="flush" nav-end={navEnd}>
+  {@render children()}
+</SiteLayout>

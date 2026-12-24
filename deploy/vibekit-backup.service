@@ -1,0 +1,15 @@
+[Unit]
+Description=Vibekit database backup
+
+[Service]
+Type=oneshot
+User=vibekit
+Group=vibekit
+WorkingDirectory=/opt/vibekit
+Environment=DATABASE_PATH=/var/lib/vibekit/vibekit.db BACKUP_DIR=/var/lib/vibekit/backups
+ExecStart=/usr/local/bin/bun --no-env-file scripts/backup.ts
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vibekit
+ProtectHome=yes
+PrivateTmp=yes

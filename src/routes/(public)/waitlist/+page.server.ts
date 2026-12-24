@@ -1,47 +1,33 @@
-import { getClientIp } from '$lib/server/client-ip'
-import { waitlistEntry } from '$lib/server/db/schema'
-import { dbRateLimitCheck } from '$lib/server/rate-limit'
-import { waitlistSchema } from '$lib/validators/waitlist'
-import { fail } from '@sveltejs/kit'
+import { fail } from "@sveltejs/kit";
 
-import type { Actions } from './$types'
+import { joinWaitlist } from "#lib/domains/waitlist/service.server.ts";
+import { contact_rate_limited } from "#lib/paraglide/messages/contact_rate_limited.js";
+import { rateLimitAddress } from "#lib/server/http/client-ip.server.ts";
+import { checkRateLimit } from "#lib/server/http/rate-limit.server.ts";
+import { waitlistSchema } from "#lib/validators/waitlist.ts";
+
+import type { Actions } from "./$types";
 
 export const actions: Actions = {
-  default: async (event) => {
-    const { request, locals } = event
-    const { db } = locals.services
-    const ip = getClientIp(event)
-
-    const rateResult = await dbRateLimitCheck(db, `waitlist:${ip}`, 3, 60_000)
-    if (!rateResult.allowed) {
-      return fail(429, {
-        errors: [{ field: '', message: 'Too many requests. Please try again later.' }],
-        values: {},
-      })
+  default: async ({ request, locals }) => {
+    const key = `waitlist:${rateLimitAddress(locals.clientAddress)}`;
+    if (!checkRateLimit(locals.deps.db, { key, limit: 3, windowMs: 60_000 }).allowed) {
+      return fail(429, { errors: [{ field: "", message: contact_rate_limited() }], values: {} });
     }
 
-    const formData = await request.formData()
-    const data = Object.fromEntries(formData)
-
-    const parsed = waitlistSchema.safeParse(data)
+    const data = Object.fromEntries(await request.formData()) as Record<string, string>;
+    const parsed = waitlistSchema.safeParse(data);
     if (!parsed.success) {
       return fail(400, {
-        errors: parsed.error.issues.map((i) => ({
-          field: i.path[0]?.toString() ?? '',
-          message: i.message,
+        errors: parsed.error.issues.map((issue) => ({
+          field: issue.path[0]?.toString() ?? "",
+          message: issue.message,
         })),
-        values: { email: String(data.email ?? '') },
-      })
+        values: { email: String(data["email"] ?? "") },
+      });
     }
 
-    await db
-      .insert(waitlistEntry)
-      .values({
-        email: parsed.data.email.toLowerCase(),
-        ipAddress: ip,
-      })
-      .onConflictDoNothing({ target: [waitlistEntry.email] })
-
-    return { success: true }
+    joinWaitlist(locals.deps.db, { email: parsed.data.email, ipAddress: locals.clientAddress });
+    return { success: true };
   },
-}
+};

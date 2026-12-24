@@ -1,357 +1,218 @@
 <script lang="ts">
-  import { getContext } from 'svelte'
-  import type { AuthContext } from '$lib/auth.svelte'
-  import { goto } from '$app/navigation'
-  import { bio as bioValidator, displayName as displayNameValidator, onboardingSchema, timezone as timezoneValidator } from '$lib/validators/profile'
-  import { z } from 'zod/v4'
+  import { billing_pricing_get_started } from "#lib/paraglide/messages/billing_pricing_get_started.js";
+  import { common_back } from "#lib/paraglide/messages/common_back.js";
+  import { common_continue } from "#lib/paraglide/messages/common_continue.js";
+  import { common_generic_error } from "#lib/paraglide/messages/common_generic_error.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { common_not_set } from "#lib/paraglide/messages/common_not_set.js";
+  import { common_saving } from "#lib/paraglide/messages/common_saving.js";
+  import { nav_app_profile } from "#lib/paraglide/messages/nav_app_profile.js";
+  import { onboarding_bio_placeholder } from "#lib/paraglide/messages/onboarding_bio_placeholder.js";
+  import { onboarding_display_name_placeholder } from "#lib/paraglide/messages/onboarding_display_name_placeholder.js";
+  import { onboarding_done_intro } from "#lib/paraglide/messages/onboarding_done_intro.js";
+  import { onboarding_done_title } from "#lib/paraglide/messages/onboarding_done_title.js";
+  import { onboarding_go_dashboard } from "#lib/paraglide/messages/onboarding_go_dashboard.js";
+  import { onboarding_intro } from "#lib/paraglide/messages/onboarding_intro.js";
+  import { onboarding_next_items } from "#lib/paraglide/messages/onboarding_next_items.js";
+  import { onboarding_next_profile } from "#lib/paraglide/messages/onboarding_next_profile.js";
+  import { onboarding_next_two_factor } from "#lib/paraglide/messages/onboarding_next_two_factor.js";
+  import { onboarding_profile_intro } from "#lib/paraglide/messages/onboarding_profile_intro.js";
+  import { onboarding_progress } from "#lib/paraglide/messages/onboarding_progress.js";
+  import { onboarding_save_failed } from "#lib/paraglide/messages/onboarding_save_failed.js";
+  import { onboarding_skip } from "#lib/paraglide/messages/onboarding_skip.js";
+  import { onboarding_step_done } from "#lib/paraglide/messages/onboarding_step_done.js";
+  import { onboarding_step_welcome } from "#lib/paraglide/messages/onboarding_step_welcome.js";
+  import { onboarding_timezone_intro } from "#lib/paraglide/messages/onboarding_timezone_intro.js";
+  import { onboarding_timezone_search } from "#lib/paraglide/messages/onboarding_timezone_search.js";
+  import { onboarding_timezone_search_placeholder } from "#lib/paraglide/messages/onboarding_timezone_search_placeholder.js";
+  import { onboarding_welcome } from "#lib/paraglide/messages/onboarding_welcome.js";
+  import { onboarding_welcome_named } from "#lib/paraglide/messages/onboarding_welcome_named.js";
+  import { profile_bio } from "#lib/paraglide/messages/profile_bio.js";
+  import { profile_display_name } from "#lib/paraglide/messages/profile_display_name.js";
+  import { profile_timezone } from "#lib/paraglide/messages/profile_timezone.js";
+  import { profile_timezone_choose } from "#lib/paraglide/messages/profile_timezone_choose.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import { Textarea } from "@hmziqrs/brand-svelte/ui/textarea";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import { getContext } from "svelte";
+  import { z } from "zod/v4";
 
-  const onboardingProfileSchema = z.object({ bio: bioValidator, displayName: displayNameValidator })
-  const onboardingTimezoneSchema = z.object({ timezone: timezoneValidator })
+  import { goto } from "$app/navigation";
+  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import {
+    bio as bioValidator,
+    displayName as displayNameValidator,
+    onboardingSchema,
+    timezone as timezoneValidator,
+  } from "#lib/validators/profile.ts";
+  import { errorText, request } from "#src/routes/(app)/errors.ts";
+  import FieldSelect from "#src/routes/(app)/field-select.svelte";
 
-  const auth = getContext<AuthContext>('auth')
+  const onboardingProfileSchema = z.object({ bio: bioValidator, displayName: displayNameValidator });
+  const onboardingTimezoneSchema = z.object({ timezone: timezoneValidator });
 
-  const TOTAL_STEPS = 4
-  let currentStep = $state(0)
-  let saving = $state(false)
-  let error = $state('')
-  let displayName = $state(auth.user?.displayName ?? '')
-  let bio = $state(auth.user?.bio ?? '')
-  let timezone = $state(auth.user?.timezone ?? '')
+  const auth = getContext<AuthContext>("auth");
 
-  const timezones = Intl.supportedValuesOf('timeZone')
-  let tzSearch = $state('')
+  const TOTAL_STEPS = 4;
+  const MAX_TIMEZONES = 50;
+  let currentStep = $state(0);
+  let saving = $state(false);
+  let error = $state("");
 
-  const filteredTimezones = $derived(
-    tzSearch
-      ? timezones.filter((tz) => tz.toLowerCase().includes(tzSearch.toLowerCase()))
-      : timezones
-  )
+  let displayName = $state(auth.user?.displayName ?? "");
+  let bio = $state(auth.user?.bio ?? "");
+  let timezone = $state(auth.user?.timezone ?? "");
 
-  const progress = $derived(((currentStep + 1) / TOTAL_STEPS) * 100)
+  const timezones = Intl.supportedValuesOf("timeZone");
+  let tzSearch = $state("");
+  const timezoneOptions = $derived([
+    { value: "", label: common_not_set() },
+    ...timezones
+      .filter((tz) => tz.toLowerCase().includes(tzSearch.toLowerCase()))
+      .slice(0, MAX_TIMEZONES)
+      .map((tz) => ({ value: tz, label: tz })),
+  ]);
 
-  const stepTitles = ['Welcome', 'Profile', 'Timezone', 'All Set']
+  const stepTitles = $derived([
+    onboarding_step_welcome(),
+    nav_app_profile(),
+    profile_timezone(),
+    onboarding_step_done(),
+  ]);
 
-  async function saveStep(step: number) {
-    const parsed = onboardingSchema.safeParse({ step })
-    if (!parsed.success) throw new Error('Invalid step')
-    const res = await fetch('/api/user/onboarding', {
-      body: JSON.stringify(parsed.data),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-    if (!res.ok) throw new Error('Failed to save progress')
+  async function post(url: string, body: unknown) {
+    await request(url, onboarding_save_failed(), "POST", body);
   }
 
-  async function completeOnboarding() {
-    saving = true
-    error = ''
+  async function run(task: () => Promise<void>) {
+    saving = true;
+    error = "";
     try {
-      const parsed = onboardingSchema.safeParse({ completed: true })
-      if (!parsed.success) throw new Error('Invalid input')
-      const res = await fetch('/api/user/onboarding', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to complete onboarding')
-      await goto('/app/dashboard?onboarded=true')
-    } catch {
-      error = 'Something went wrong. Please try again.'
+      await task();
+    } catch (caught) {
+      error = errorText(caught, common_generic_error());
     } finally {
-      saving = false
+      saving = false;
     }
   }
 
-  async function skipOnboarding() {
-    saving = true
-    error = ''
-    try {
-      const parsed = onboardingSchema.safeParse({ completed: true })
-      if (!parsed.success) throw new Error('Invalid input')
-      const res = await fetch('/api/user/onboarding', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to skip onboarding')
-      await goto('/app/dashboard')
-    } catch {
-      error = 'Something went wrong. Please try again.'
-    } finally {
-      saving = false
-    }
+  const saveStep = (step: number) => post("/api/user/onboarding", onboardingSchema.parse({ step }));
+
+  function finish(target: string) {
+    return run(async () => {
+      await post("/api/user/onboarding", onboardingSchema.parse({ completed: true }));
+      await goto(target);
+    });
+  }
+
+  function start() {
+    return run(async () => {
+      await saveStep(0);
+      currentStep = 1;
+    });
   }
 
   async function saveProfileAndNext() {
-    error = ''
-    const parsed = onboardingProfileSchema.safeParse({
-      bio: bio || null,
-      displayName: displayName || null,
-    })
+    error = "";
+    const parsed = onboardingProfileSchema.safeParse({ bio: bio || null, displayName: displayName || null });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid input'
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    saving = true
-    try {
-      const res = await fetch('/api/auth/update-user', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to save profile')
-      await saveStep(1)
-      currentStep = 2
-    } catch {
-      error = 'Failed to save profile. Please try again.'
-    } finally {
-      saving = false
-    }
+    await run(async () => {
+      await post("/api/auth/update-user", parsed.data);
+      await saveStep(1);
+      currentStep = 2;
+    });
   }
 
   async function saveTimezoneAndNext() {
-    error = ''
-    const parsed = onboardingTimezoneSchema.safeParse({ timezone: timezone || null })
+    error = "";
+    const parsed = onboardingTimezoneSchema.safeParse({ timezone: timezone || null });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid timezone'
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    saving = true
-    try {
-      const res = await fetch('/api/auth/update-user', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to save timezone')
-      await saveStep(2)
-      currentStep = 3
-    } catch {
-      error = 'Failed to save timezone. Please try again.'
-    } finally {
-      saving = false
-    }
+    await run(async () => {
+      await post("/api/auth/update-user", parsed.data);
+      await saveStep(2);
+      currentStep = 3;
+    });
   }
 </script>
 
-<div class="flex min-h-[80vh] items-center justify-center">
-  <div class="w-full max-w-lg">
-    <!-- Progress -->
-    <div class="mb-8">
-      <div class="flex items-center justify-between text-[12px] text-text-subtle">
-        <span>Step {currentStep + 1} of {TOTAL_STEPS}</span>
-        <button
-          onclick={skipOnboarding}
-          disabled={saving}
-          class="text-text-muted transition-colors hover:text-text-primary disabled:opacity-50"
-        >
-          Skip for now
-        </button>
-      </div>
-      <div class="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
-        <div
-          class="h-full rounded-full bg-brand transition-all duration-300"
-          style="width: {progress}%"
-        ></div>
-      </div>
-      <p class="mt-3 text-[15px] font-medium text-text-primary">{stepTitles[currentStep]}</p>
-    </div>
-
-    <!-- Error -->
+<AppPage width="narrow">
+  <div class="flex flex-col gap-6">
     {#if error}
-      <p class="mb-4 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">
-        {error}
-      </p>
+      <Notice tone="destructive" title={error} />
     {/if}
 
-    <!-- Step 0: Welcome -->
-    {#if currentStep === 0}
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-8">
-        <div class="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-brand"
-          >
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
+    <Card.Root>
+      <Card.Content>
+        <div class="flex flex-col gap-4">
+          {#if currentStep === 0}
+            <h1 class="text-xl font-medium">
+              {auth.user?.name ? onboarding_welcome_named({ name: auth.user.name }) : onboarding_welcome()}
+            </h1>
+            <p class="text-sm text-muted-foreground">{onboarding_intro()}</p>
+            <div><Button onclick={start} disabled={saving}>{billing_pricing_get_started()}</Button></div>
+          {:else if currentStep === 1}
+            <h1 class="text-xl font-medium">{nav_app_profile()}</h1>
+            <p class="text-sm text-muted-foreground">{onboarding_profile_intro()}</p>
+            <FieldRow for="displayName" label={profile_display_name()}>
+              {#snippet control()}
+                <Input id="displayName" bind:value={displayName} placeholder={onboarding_display_name_placeholder()} maxlength={100} />
+              {/snippet}
+            </FieldRow>
+            <FieldRow for="bio" label={profile_bio()}>
+              {#snippet control()}
+                <Textarea id="bio" bind:value={bio} placeholder={onboarding_bio_placeholder()} rows={3} maxlength={500} />
+              {/snippet}
+            </FieldRow>
+            <p class="text-xs text-muted-foreground" dir="ltr">{bio.length}/500</p>
+            <div class="flex gap-3">
+              <Button variant="outline" onclick={() => (currentStep = 0)}>{common_back()}</Button>
+              <Button onclick={saveProfileAndNext} disabled={saving}>{saving ? common_saving() : common_continue()}</Button>
+            </div>
+          {:else if currentStep === 2}
+            <h1 class="text-xl font-medium">{profile_timezone()}</h1>
+            <p class="text-sm text-muted-foreground">{onboarding_timezone_intro()}</p>
+            <Input bind:value={tzSearch} placeholder={onboarding_timezone_search_placeholder()} aria-label={onboarding_timezone_search()} />
+            <FieldSelect bind:value={timezone} options={timezoneOptions} aria-label={profile_timezone_choose()} />
+            <div class="flex gap-3">
+              <Button variant="outline" onclick={() => (currentStep = 1)}>{common_back()}</Button>
+              <Button onclick={saveTimezoneAndNext} disabled={saving}>{saving ? common_saving() : common_continue()}</Button>
+            </div>
+          {:else}
+            <h1 class="text-xl font-medium">{onboarding_done_title()}</h1>
+            <p class="text-sm text-muted-foreground">{onboarding_done_intro()}</p>
+            <ul class="flex list-disc flex-col gap-2 ps-6 text-sm">
+              <li>{onboarding_next_items()}</li>
+              <li>{onboarding_next_profile()}</li>
+              <li>{onboarding_next_two_factor()}</li>
+            </ul>
+            <div>
+              <Button onclick={() => finish("/app/dashboard?onboarded=true")} disabled={saving}>
+                {onboarding_go_dashboard()}
+              </Button>
+            </div>
+          {/if}
         </div>
-        <h1 class="text-xl font-semibold text-text-primary">
-          Welcome to Vibekit{auth.user?.name ? `, ${auth.user.name}` : ''}!
-        </h1>
-        <p class="mt-2 text-[14px] leading-relaxed text-text-muted">
-          Let's set up your account in just a few steps. This will only take a minute and helps us
-          personalize your experience.
-        </p>
-        <button
-          onclick={async () => {
-            saving = true
-            try {
-              await saveStep(0)
-              currentStep = 1
-            } catch {
-              error = 'Something went wrong.'
-            } finally {
-              saving = false
-            }
-          }}
-          disabled={saving}
-          class="mt-6 w-full rounded-lg bg-brand px-4 py-2.5 text-[14px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-        >
-          Get Started
-        </button>
-      </div>
-    {/if}
+      </Card.Content>
+    </Card.Root>
 
-    <!-- Step 1: Profile -->
-    {#if currentStep === 1}
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-8">
-        <p class="mb-6 text-[14px] text-text-muted">
-          Tell us a bit about yourself. You can always change this later.
-        </p>
-
-        <div class="space-y-4">
-          <div>
-            <label for="displayName" class="mb-1.5 block text-[13px] font-medium text-text-secondary"
-              >Display Name</label
-            >
-            <input
-              id="displayName"
-              type="text"
-              bind:value={displayName}
-              placeholder="How should we display your name?"
-              maxlength="100"
-              class="w-full rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            />
-          </div>
-          <div>
-            <label for="bio" class="mb-1.5 block text-[13px] font-medium text-text-secondary"
-              >Bio</label
-            >
-            <textarea
-              id="bio"
-              bind:value={bio}
-              placeholder="A short bio about yourself..."
-              rows="3"
-              maxlength="500"
-              class="w-full resize-none rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            ></textarea>
-            <p class="mt-1 text-[11px] text-text-subtle">{bio.length}/500</p>
-          </div>
-        </div>
-
-        <div class="mt-6 flex gap-3">
-          <button
-            onclick={() => (currentStep = 0)}
-            class="rounded-lg border border-white/[0.06] px-4 py-2 text-[13px] font-medium text-text-muted transition-colors hover:bg-white/[0.04]"
-          >
-            Back
-          </button>
-          <button
-            onclick={saveProfileAndNext}
-            disabled={saving}
-            class="flex-1 rounded-lg bg-brand px-4 py-2 text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Continue'}
-          </button>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Step 2: Timezone -->
-    {#if currentStep === 2}
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-8">
-        <p class="mb-6 text-[14px] text-text-muted">
-          Select your timezone so we can show dates and times correctly.
-        </p>
-
-        <div>
-          <input
-            type="text"
-            bind:value={tzSearch}
-            placeholder="Search timezones..."
-            aria-label="Search timezones"
-            class="mb-3 w-full rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          />
-          <select
-            aria-label="Select timezone"
-            bind:value={timezone}
-            size="6"
-            class="w-full rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          >
-            <option value="">Not set</option>
-            {#each filteredTimezones.slice(0, 50) as tz (tz)}
-              <option value={tz}>{tz}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="mt-6 flex gap-3">
-          <button
-            onclick={() => (currentStep = 1)}
-            class="rounded-lg border border-white/[0.06] px-4 py-2 text-[13px] font-medium text-text-muted transition-colors hover:bg-white/[0.04]"
-          >
-            Back
-          </button>
-          <button
-            onclick={saveTimezoneAndNext}
-            disabled={saving}
-            class="flex-1 rounded-lg bg-brand px-4 py-2 text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Continue'}
-          </button>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Step 3: Done -->
-    {#if currentStep === 3}
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-8 text-center">
-        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-success"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        </div>
-        <h2 class="text-xl font-semibold text-text-primary">You're all set!</h2>
-        <p class="mt-2 text-[14px] text-text-muted">
-          Your account is ready. Here's what you can do next:
-        </p>
-        <ul class="mt-4 space-y-2 text-start text-[13px] text-text-secondary">
-          <li class="flex items-center gap-2">
-            <span class="text-brand">→</span> Create and manage items from the dashboard
-          </li>
-          <li class="flex items-center gap-2">
-            <span class="text-brand">→</span> Edit your profile anytime from Settings
-          </li>
-          <li class="flex items-center gap-2">
-            <span class="text-brand">→</span> Enable two-factor authentication for extra security
-          </li>
-        </ul>
-        <button
-          onclick={completeOnboarding}
-          disabled={saving}
-          class="mt-6 w-full rounded-lg bg-brand px-4 py-2.5 text-[14px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-        >
-          Go to Dashboard
-        </button>
-      </div>
-    {/if}
+    <div class="flex items-center justify-between gap-3">
+      <span class="text-sm text-muted-foreground">
+        {onboarding_progress({ step: currentStep + 1, total: TOTAL_STEPS })} · {stepTitles[currentStep]}
+      </span>
+      <Button variant="ghost" size="sm" onclick={() => finish("/app/dashboard")} disabled={saving}>
+        {onboarding_skip()}
+      </Button>
+    </div>
+    <progress class="h-1 w-full accent-brand" max={TOTAL_STEPS} value={currentStep + 1} aria-label={stepTitles[currentStep]}></progress>
   </div>
-</div>
+</AppPage>

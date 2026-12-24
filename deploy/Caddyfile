@@ -1,0 +1,41 @@
+{
+	admin off
+}
+
+vibekit.link {
+	encode zstd gzip
+	request_body {
+		max_size 54525952
+	}
+	header {
+		-Server
+		>Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		>X-Frame-Options "DENY"
+	}
+
+	@unsubscribe {
+		method POST
+		path /api/newsletter/unsubscribe
+	}
+	request_header @unsubscribe Origin https://vibekit.link
+
+	@immutable path /_app/immutable/* *.woff2
+	header @immutable >Cache-Control "public, max-age=31536000, immutable"
+	header *.woff2 >Access-Control-Allow-Origin "*"
+	@images {
+		path *.png *.jpg *.webp *.svg
+		not path /api/* /cdn/*
+	}
+	header @images ?Cache-Control "public, max-age=86400, stale-while-revalidate=3600"
+	header /blog/feed.xml ?Cache-Control "public, max-age=300, stale-while-revalidate=60"
+	@sitemaps path /sitemap-index.xml /sitemap-0.xml /sitemap-blog.xml
+	header @sitemaps ?Cache-Control "public, max-age=3600"
+	header /openapi.yaml ?Cache-Control "public, max-age=3600"
+	header /sw.js >Cache-Control "no-cache"
+
+	reverse_proxy 127.0.0.1:3000 {
+		# why: with no trusted_proxies, Caddy replaces the client's X-Forwarded-For with the peer address, and the app trusts that value.
+		header_up -X-Real-IP
+		header_up -Forwarded
+	}
+}

@@ -1,101 +1,111 @@
-import { describe, expect, it } from 'vitest'
+import { createUser, deps, ORIGIN, send, sessionCookie } from "#root/tests/http/gateway-harness.ts";
+import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
 
-describe('transfer ownership API', () => {
-  it('requires authentication', async () => {
-    const response = await fetch('http://localhost:5173/api/orgs/test-org/transfer-ownership', {
-      body: JSON.stringify({ newOwnerId: 'user-2' }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-    // May return 401/403 or skip if server not available
-    if (![401, 403].includes(response.status)) return
-    expect([401, 403]).toContain(response.status)
-  })
+import { createOrganization } from "#lib/domains/orgs/service.server.ts";
+import { organization, organizationInvitation, organizationMember } from "#lib/server/db/tables/index.ts";
+import { transferOwnershipSchema } from "#lib/validators/organization.ts";
 
-  it('validates newOwnerId is required', async () => {
-    const schema = (await import('$lib/validators/organization')).transferOwnershipSchema
-    const result = schema.safeParse({})
-    expect(result.success).toBe(false)
-  })
+function call(userId: string | null, method: string, path: string, body?: unknown) {
+  const text = body === undefined ? "" : JSON.stringify(body);
+  return send(path, {
+    method,
+    ...(text ? { body: text } : {}),
+    headers: {
+      origin: ORIGIN,
+      ...(userId ? { cookie: sessionCookie(userId) } : {}),
+      ...(method === "GET" ? {} : { "content-length": String(Buffer.byteLength(text)) }),
+      ...(text ? { "content-type": "application/json" } : {}),
+    },
+  });
+}
 
-  it('validates newOwnerId is non-empty', async () => {
-    const schema = (await import('$lib/validators/organization')).transferOwnershipSchema
-    const result = schema.safeParse({ newOwnerId: '' })
-    expect(result.success).toBe(false)
-  })
+async function team() {
+  const owner = createUser();
+  const member = createUser();
+  const org = await createOrganization(deps.db, owner, { name: Bun.randomUUIDv7() });
+  deps.db.insert(organizationMember).values({ organizationId: org.id, userId: member, role: "member" }).run();
+  return { owner, member, org, base: `/api/orgs/${org.id}` };
+}
 
-  it('accepts valid newOwnerId', async () => {
-    const schema = (await import('$lib/validators/organization')).transferOwnershipSchema
-    const result = schema.safeParse({ newOwnerId: 'user-123' })
-    expect(result.success).toBe(true)
-    if (result.success) {
-      expect(result.data.newOwnerId).toBe('user-123')
-    }
-  })
-})
+const ownerOf = (id: string) => deps.db.select().from(organization).where(eq(organization.id, id)).get()?.ownerId;
 
-describe('org invitations API', () => {
-  it('list invitations requires auth', async () => {
-    const response = await fetch('http://localhost:5173/api/orgs/test-org/invitations')
-    if (![401, 403].includes(response.status)) return
-    expect([401, 403]).toContain(response.status)
-  })
+function invite(organizationId: string, invitedBy: string, email: string): string {
+  const id = Bun.randomUUIDv7();
+  const expiresAt = new Date(Date.now() + 86_400_000);
+  deps.db.insert(organizationInvitation).values({ id, organizationId, invitedBy, email, token: id, expiresAt }).run();
+  return id;
+}
 
-  it('revoke invitation requires auth', async () => {
-    const response = await fetch('http://localhost:5173/api/orgs/test-org/invitations/inv-1', {
-      method: 'DELETE',
-    })
-    if (![401, 403].includes(response.status)) return
-    expect([401, 403]).toContain(response.status)
-  })
-})
+describe("transfer ownership API", () => {
+  it("requires authentication", async () => {
+    const { member, base } = await team();
 
-describe('transfer ownership UI logic', () => {
-  it('only owner can see transfer section', () => {
-    const ownerRole = 'owner' as string
-    const memberRole = 'member' as string
-    expect(ownerRole === 'owner').toBe(true)
-    expect(memberRole === 'owner').toBe(false)
-  })
+    expect((await call(null, "POST", `${base}/transfer-ownership`, { newOwnerId: member })).status).toBe(401);
+  });
 
-  it('owner cannot transfer to self', () => {
-    const currentUserId = 'user-1'
-    const targetId = 'user-1'
-    expect(targetId === currentUserId).toBe(true)
-  })
+  it("validates newOwnerId is required", () => {
+    expect(transferOwnershipSchema.safeParse({}).success).toBe(false);
+  });
 
-  it('filters out owner from transferable members', () => {
-    const members = [
-      { userId: 'u1', role: 'owner', name: 'Owner', email: 'o@test.com' },
-      { userId: 'u2', role: 'admin', name: 'Admin', email: 'a@test.com' },
-      { userId: 'u3', role: 'member', name: 'Member', email: 'm@test.com' },
-    ]
-    const transferable = members.filter((m) => m.role !== 'owner')
-    expect(transferable).toHaveLength(2)
-    expect(transferable.every((m) => m.role !== 'owner')).toBe(true)
-  })
-})
+  it("validates newOwnerId is non-empty", () => {
+    expect(transferOwnershipSchema.safeParse({ newOwnerId: "" }).success).toBe(false);
+  });
 
-describe('invitation revoke logic', () => {
-  it('revoked invitation disappears from list', async () => {
-    const invitations = [
-      {
-        id: 'inv-1',
-        email: 'a@test.com',
-        role: 'member',
-        createdAt: '2024-01-01',
-        expiresAt: '2024-02-01',
-      },
-      {
-        id: 'inv-2',
-        email: 'b@test.com',
-        role: 'admin',
-        createdAt: '2024-01-02',
-        expiresAt: '2024-02-02',
-      },
-    ]
-    const remaining = invitations.filter((i) => i.id !== 'inv-1')
-    expect(remaining).toHaveLength(1)
-    expect(remaining[0].id).toBe('inv-2')
-  })
-})
+  it("accepts valid newOwnerId", () => {
+    const result = transferOwnershipSchema.safeParse({ newOwnerId: "user-123" });
+
+    expect(result.success && result.data.newOwnerId).toBe("user-123");
+  });
+});
+
+describe("org invitations API", () => {
+  it("list invitations requires auth", async () => {
+    const { base } = await team();
+
+    expect((await call(null, "GET", `${base}/invitations`)).status).toBe(401);
+  });
+
+  it("revoke invitation requires auth", async () => {
+    const { owner, org, base } = await team();
+    const id = invite(org.id, owner, "a@example.test");
+
+    expect((await call(null, "DELETE", `${base}/invitations/${id}`)).status).toBe(401);
+  });
+});
+
+describe("transfer ownership rules", () => {
+  it("only the owner can transfer", async () => {
+    const { member, base } = await team();
+
+    expect((await call(member, "POST", `${base}/transfer-ownership`, { newOwnerId: member })).status).toBe(403);
+  });
+
+  it("refuses a transfer to oneself", async () => {
+    const { owner, org, base } = await team();
+
+    expect((await call(owner, "POST", `${base}/transfer-ownership`, { newOwnerId: owner })).status).toBe(400);
+    expect(ownerOf(org.id)).toBe(owner);
+  });
+
+  it("moves ownership to another member", async () => {
+    const { owner, member, org, base } = await team();
+
+    expect((await call(owner, "POST", `${base}/transfer-ownership`, { newOwnerId: member })).status).toBe(200);
+    expect(ownerOf(org.id)).toBe(member);
+  });
+});
+
+describe("invitation revoke", () => {
+  it("removes a revoked invitation from the list", async () => {
+    const { owner, org, base } = await team();
+    const revoked = invite(org.id, owner, "a@example.test");
+    const kept = invite(org.id, owner, "b@example.test");
+
+    expect((await call(owner, "DELETE", `${base}/invitations/${revoked}`)).status).toBe(200);
+
+    const listed = await (await call(owner, "GET", `${base}/invitations`)).text();
+    expect(listed).toContain(kept);
+    expect(listed).not.toContain(revoked);
+  });
+});

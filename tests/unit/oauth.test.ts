@@ -1,267 +1,231 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
-vi.mock('arctic', () => ({
-  generateCodeVerifier: vi.fn().mockReturnValue('mock-code-verifier'),
-  generateState: vi.fn().mockReturnValue('mock-state-value'),
-}))
+import { user } from "#lib/server/db/tables/index.ts";
+import { stubGlobal, unstubAllGlobals } from "#root/tests/helpers/bun-compat.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-function createMockDb() {
-  const store = new Map<string, { createdAt: Date; data: Record<string, unknown> }>()
-  let idCounter = 0
+await mock.module("arctic", () => ({
+  generateCodeVerifier: mock().mockReturnValue("mock-code-verifier"),
+  generateState: mock().mockReturnValue("mock-state-value"),
+}));
 
-  return {
-    insert: vi.fn().mockImplementation((_table: unknown) => ({
-      values: vi.fn().mockImplementation((data: { data: Record<string, unknown>; id: string }) => {
-        store.set(data.id, { createdAt: new Date(), data: data.data })
-        idCounter++
-        return { returning: vi.fn() }
-      }),
-    })),
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockImplementation((condition: unknown) => {
-          if (typeof condition === 'object' && condition !== null) {
-            const entries = [...store.entries()]
-            if (entries.length > 0) {
-              return [entries[0][1] as unknown]
-            }
-          }
-          return []
-        }),
-      }),
-    }),
-    delete: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({ meta: { changes: 1 } }),
-    }),
-    _store: store,
-  }
-}
+const database = temporaryDatabase();
+database.db.insert(user).values({ id: "user-1", name: "Ada", email: "ada@example.com" }).run();
 
-describe('oauth module', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+afterAll(() => {
+  database.remove();
+});
 
-  it('exports all required functions', async () => {
-    const mod = await import('$lib/server/integrations/oauth')
-    expect(typeof mod.generateOAuthState).toBe('function')
-    expect(typeof mod.consumeOAuthState).toBe('function')
-    expect(typeof mod.getAuthorizationUrl).toBe('function')
-    expect(typeof mod.exchangeCodeForTokens).toBe('function')
-    expect(typeof mod.generateOAuthParams).toBe('function')
-    expect(typeof mod.cleanupExpiredOAuthStates).toBe('function')
-  })
-})
+describe("oauth module", () => {
+  it("exports all required functions", async () => {
+    const mod = await import("#lib/server/integrations/oauth.ts");
+    expect(typeof mod.generateOAuthState).toBe("function");
+    expect(typeof mod.consumeOAuthState).toBe("function");
+    expect(typeof mod.getAuthorizationUrl).toBe("function");
+    expect(typeof mod.exchangeCodeForTokens).toBe("function");
+    expect(typeof mod.generateOAuthParams).toBe("function");
+    expect(typeof mod.cleanupExpiredOAuthStates).toBe("function");
+  });
+});
 
-describe('generateOAuthState', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+describe("generateOAuthState", () => {
+  it("stores state data and returns state string", async () => {
+    const { consumeOAuthState, generateOAuthState } = await import("#lib/server/integrations/oauth.ts");
 
-  it('stores state data and returns state string', async () => {
-    const { generateOAuthState } = await import('$lib/server/integrations/oauth')
-    const db = createMockDb() as unknown as Parameters<typeof generateOAuthState>[0]
+    const state = await generateOAuthState(database.db, {
+      codeVerifier: "verifier-123",
+      provider: "github",
+      redirectUrl: "/settings",
+      userId: "user-1",
+    });
 
-    const state = await generateOAuthState(db, {
-      codeVerifier: 'verifier-123',
-      provider: 'github',
-      redirectUrl: '/settings',
-      userId: 'user-1',
-    })
+    expect(state).toBe("mock-state-value");
+    expect(await consumeOAuthState(database.db, state)).toEqual({
+      codeVerifier: "verifier-123",
+      provider: "github",
+      redirectUrl: "/settings",
+      userId: "user-1",
+    });
+    expect(await consumeOAuthState(database.db, state)).toBeNull();
+  });
+});
 
-    expect(state).toBe('mock-state-value')
-    expect(db.insert).toHaveBeenCalled()
-  })
-})
+describe("consumeOAuthState", () => {
+  it("returns null for unknown state", async () => {
+    const { consumeOAuthState } = await import("#lib/server/integrations/oauth.ts");
 
-describe('consumeOAuthState', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+    const data = await consumeOAuthState(database.db, "nonexistent-state");
+    expect(data).toBeNull();
+  });
+});
 
-  it('returns null for unknown state', async () => {
-    const { consumeOAuthState } = await import('$lib/server/integrations/oauth')
-    const db = createMockDb() as unknown as Parameters<typeof consumeOAuthState>[0]
+describe("getAuthorizationUrl", () => {
+  it("throws for unknown provider", async () => {
+    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
 
-    const data = await consumeOAuthState(db, 'nonexistent-state')
-    expect(data).toBeNull()
-  })
-})
+    expect(() => getAuthorizationUrl("unknown-provider", "state-123", "verifier", {}, "https://app.com")).toThrow(
+      "Unknown provider",
+    );
+  });
 
-describe('getAuthorizationUrl', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+  it("throws for missing client ID", async () => {
+    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
 
-  it('throws for unknown provider', async () => {
-    const { getAuthorizationUrl } = await import('$lib/server/integrations/oauth')
+    expect(() => getAuthorizationUrl("github", "state-123", "verifier", {}, "https://app.com")).toThrow(
+      "Missing client ID",
+    );
+  });
 
-    expect(() =>
-      getAuthorizationUrl('unknown-provider', 'state-123', 'verifier', {}, 'https://app.com')
-    ).toThrow('Unknown provider')
-  })
-
-  it('throws for missing client ID', async () => {
-    const { getAuthorizationUrl } = await import('$lib/server/integrations/oauth')
-
-    expect(() =>
-      getAuthorizationUrl('github', 'state-123', 'verifier', {}, 'https://app.com')
-    ).toThrow('Missing client ID')
-  })
-
-  it('builds correct authorization URL', async () => {
-    const { getAuthorizationUrl } = await import('$lib/server/integrations/oauth')
+  it("builds correct authorization URL", async () => {
+    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
 
     const url = getAuthorizationUrl(
-      'github',
-      'test-state',
-      'test-verifier',
-      { GITHUB_CLIENT_ID: 'client-123' },
-      'https://app.com'
-    )
+      "github",
+      "test-state",
+      "test-verifier",
+      { GITHUB_CLIENT_ID: "client-123" },
+      "https://app.com",
+    );
 
-    expect(url.toString()).toContain('https://github.com/login/oauth/authorize')
-    expect(url.searchParams.get('client_id')).toBe('client-123')
-    expect(url.searchParams.get('state')).toBe('test-state')
-    expect(url.searchParams.get('code_challenge')).toBe('test-verifier')
-    expect(url.searchParams.get('response_type')).toBe('code')
-    expect(url.searchParams.get('redirect_uri')).toBe(
-      'https://app.com/api/integrations/callback/github'
-    )
-  })
+    expect(url.toString()).toContain("https://github.com/login/oauth/authorize");
+    expect(url.searchParams.get("client_id")).toBe("client-123");
+    expect(url.searchParams.get("state")).toBe("test-state");
+    const challenge = new Bun.CryptoHasher("sha256").update("test-verifier").digest("base64url");
+    expect(url.searchParams.get("code_challenge")).toBe(challenge);
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("response_type")).toBe("code");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://app.com/api/integrations/callback/github");
+  });
 
-  it('includes scopes from provider', async () => {
-    const { getAuthorizationUrl } = await import('$lib/server/integrations/oauth')
+  it("includes scopes from provider", async () => {
+    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
 
     const url = getAuthorizationUrl(
-      'github',
-      'state',
-      'verifier',
-      { GITHUB_CLIENT_ID: 'client-123' },
-      'https://app.com'
-    )
+      "github",
+      "state",
+      "verifier",
+      { GITHUB_CLIENT_ID: "client-123" },
+      "https://app.com",
+    );
 
-    expect(url.searchParams.get('scope')).toBe('repo read:org user:email')
-  })
-})
+    expect(url.searchParams.get("scope")).toBe("repo read:org user:email");
+  });
+});
 
-describe('exchangeCodeForTokens', () => {
+describe("exchangeCodeForTokens", () => {
   beforeEach(() => {
-    vi.resetModules()
-    vi.restoreAllMocks()
-  })
+    mock.restore();
+  });
+  afterEach(() => {
+    unstubAllGlobals();
+  });
 
-  it('throws for unknown provider', async () => {
-    const { exchangeCodeForTokens } = await import('$lib/server/integrations/oauth')
+  it("throws for unknown provider", async () => {
+    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
 
-    await expect(
-      exchangeCodeForTokens('unknown', 'code', 'verifier', {}, 'https://app.com')
-    ).rejects.toThrow('Unknown provider')
-  })
+    await expect(exchangeCodeForTokens("unknown", "code", "verifier", {}, "https://app.com")).rejects.toThrow(
+      "Unknown provider",
+    );
+  });
 
-  it('throws for missing credentials', async () => {
-    const { exchangeCodeForTokens } = await import('$lib/server/integrations/oauth')
+  it("throws for missing credentials", async () => {
+    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
 
-    await expect(
-      exchangeCodeForTokens('github', 'code', 'verifier', {}, 'https://app.com')
-    ).rejects.toThrow('Missing credentials')
-  })
+    await expect(exchangeCodeForTokens("github", "code", "verifier", {}, "https://app.com")).rejects.toThrow(
+      "Missing credentials",
+    );
+  });
 
-  it('throws on non-ok response from token endpoint', async () => {
-    const { exchangeCodeForTokens } = await import('$lib/server/integrations/oauth')
+  it("throws on non-ok response from token endpoint", async () => {
+    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
+    stubGlobal(
+      "fetch",
+      mock().mockResolvedValue({
         ok: false,
         status: 400,
-        text: async () => 'invalid_grant',
-      })
-    )
+        text: () => Promise.resolve("invalid_grant"),
+      }),
+    );
 
     await expect(
       exchangeCodeForTokens(
-        'github',
-        'bad-code',
-        'verifier',
-        { GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'secret' },
-        'https://app.com'
-      )
-    ).rejects.toThrow('Token exchange failed')
-  })
+        "github",
+        "bad-code",
+        "verifier",
+        { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" },
+        "https://app.com",
+      ),
+    ).rejects.toThrow("Token exchange failed");
+  });
 
-  it('returns tokens on success', async () => {
-    const { exchangeCodeForTokens } = await import('$lib/server/integrations/oauth')
+  it("returns tokens on success", async () => {
+    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
 
     const mockTokens = {
-      access_token: 'ghu_123',
+      access_token: "ghu_123",
       expires_in: 3600,
-      refresh_token: 'ghr_456',
-      scope: 'repo',
-      token_type: 'bearer',
-    }
+      refresh_token: "ghr_456",
+      scope: "repo",
+      token_type: "bearer",
+    };
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        json: async () => mockTokens,
+    stubGlobal(
+      "fetch",
+      mock().mockResolvedValue({
+        json: () => Promise.resolve(mockTokens),
         ok: true,
-      })
-    )
+      }),
+    );
 
-    const result = (await exchangeCodeForTokens(
-      'github',
-      'valid-code',
-      'verifier',
-      { GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'secret' },
-      'https://app.com'
-    )) as Record<string, unknown>
+    const result = await exchangeCodeForTokens(
+      "github",
+      "valid-code",
+      "verifier",
+      { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" },
+      "https://app.com",
+    );
 
-    // Function casts JSON response but doesn't transform keys
-    expect(result.access_token).toBe('ghu_123')
-    expect(result.expires_in).toBe(3600)
-    expect(result.refresh_token).toBe('ghr_456')
-    expect(result.scope).toBe('repo')
-  })
+    expect(result.accessToken).toBe("ghu_123");
+    expect(result.expiresIn).toBe(3600);
+    expect(result.refreshToken).toBe("ghr_456");
+    expect(result.scope).toBe("repo");
+  });
 
-  it('sends correct request body', async () => {
-    const { exchangeCodeForTokens } = await import('$lib/server/integrations/oauth')
-    const mockFetch = vi.fn().mockResolvedValue({
-      json: async () => ({ access_token: 'token' }),
+  it("sends correct request body", async () => {
+    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const mockFetch = mock().mockResolvedValue({
+      json: () => Promise.resolve({ access_token: "token" }),
       ok: true,
-    })
-    vi.stubGlobal('fetch', mockFetch)
+    });
+    stubGlobal("fetch", mockFetch);
 
     await exchangeCodeForTokens(
-      'github',
-      'auth-code',
-      'verifier-xyz',
-      { GITHUB_CLIENT_ID: 'my-id', GITHUB_CLIENT_SECRET: 'my-secret' },
-      'https://app.com'
-    )
+      "github",
+      "auth-code",
+      "verifier-xyz",
+      { GITHUB_CLIENT_ID: "my-id", GITHUB_CLIENT_SECRET: "my-secret" },
+      "https://app.com",
+    );
 
-    const [url, options] = mockFetch.mock.calls[0]
-    expect(url).toBe('https://github.com/login/oauth/access_token')
-    expect(options.method).toBe('POST')
-    const body = options.body as URLSearchParams
-    expect(body.get('client_id')).toBe('my-id')
-    expect(body.get('client_secret')).toBe('my-secret')
-    expect(body.get('code')).toBe('auth-code')
-    expect(body.get('code_verifier')).toBe('verifier-xyz')
-    expect(body.get('grant_type')).toBe('authorization_code')
-  })
-})
+    const [url, options] = mockFetch.mock.calls[0] ?? [];
+    expect(url).toBe("https://github.com/login/oauth/access_token");
+    expect(options.method).toBe("POST");
+    const body = options.body as URLSearchParams;
+    expect(body.get("client_id")).toBe("my-id");
+    expect(body.get("client_secret")).toBe("my-secret");
+    expect(body.get("code")).toBe("auth-code");
+    expect(body.get("code_verifier")).toBe("verifier-xyz");
+    expect(body.get("grant_type")).toBe("authorization_code");
+  });
+});
 
-describe('generateOAuthParams', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+describe("generateOAuthParams", () => {
+  it("returns codeVerifier and state", async () => {
+    const { generateOAuthParams } = await import("#lib/server/integrations/oauth.ts");
 
-  it('returns codeVerifier and state', async () => {
-    const { generateOAuthParams } = await import('$lib/server/integrations/oauth')
-
-    const params = generateOAuthParams()
-    expect(params.codeVerifier).toBe('mock-code-verifier')
-    expect(params.state).toBe('mock-state-value')
-  })
-})
+    const params = generateOAuthParams();
+    expect(params.codeVerifier).toBe("mock-code-verifier");
+    expect(params.state).toBe("mock-state-value");
+  });
+});

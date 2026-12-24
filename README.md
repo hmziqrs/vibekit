@@ -1,42 +1,114 @@
-# sv
+# vibekit
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+vibekit is a SaaS starter built with SvelteKit, Hyper and SQLite. It has accounts, organizations, billing, a blog and an admin area, in English and Urdu. One Bun process serves the pages, the API and the background jobs. https://vibekit.link
 
-## Creating a project
+## Quick start
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+You need Bun 1.5.0.
 
 ```sh
-# recreate this project
-bun x sv@0.15.1 create --template minimal --types ts --add tailwindcss="plugins:forms,typography" sveltekit-adapter="adapter:cloudflare+cfTarget:workers" drizzle="database:d1" better-auth="demo:password" paraglide="languageTags:en, ur+demo:yes" --install bun vibekit
+bun install
+cp .env.example .env
 ```
 
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Set `ORIGIN` and `BETTER_AUTH_SECRET` in `.env`, then:
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+bun run db:migrate
+bun run dev
 ```
 
-## Building
+The database is `data/vibekit.db`. With `SMTP_URL` empty, emails print to the terminal. `bun run db:seed` adds sample blog posts.
 
-To create a production version of your app:
+## Commands
+
+| Command               | Does                                   |
+| --------------------- | -------------------------------------- |
+| `bun run dev`         | Start the dev server                   |
+| `bun run build`       | Build icons and the production server  |
+| `bun run lint`        | Lint                                   |
+| `bun run check`       | Compile messages and type-check        |
+| `bun run test`        | Unit and HTTP tests                    |
+| `bun run test:e2e`    | Browser tests against a build          |
+| `bun run db:generate` | Write a migration from the table files |
+| `bun run db:migrate`  | Apply migrations                       |
+
+`bun run gate` runs every check. It also needs Java 21 and `tla2tools.jar` in the repository root.
+
+## Optional services
+
+Each one is off until its variables in `.env.example` are set.
+
+- Stripe: to receive test webhooks locally, run `stripe listen --forward-to localhost:5173/api/billing/webhooks/stripe` and put the printed secret in `STRIPE_WEBHOOK_SECRET`.
+- S3 storage: `docker compose -f docker-compose.s3.yml up -d` starts a local server. Set `S3_ENDPOINT=http://localhost:9000`, `S3_BUCKET=vibekit-media` and the keys from that file.
+
+## Deploy
+
+One Linux VPS with systemd, Caddy, curl, git and Bun 1.5.0 at `/usr/local/bin/bun`. Run these steps as root.
+
+### First install
+
+1. Create the user and put the repository in `/opt/vibekit`:
+
+   ```sh
+   useradd --system --create-home --home-dir /home/vibekit vibekit
+   git clone <repository-url> /opt/vibekit
+   chown -R vibekit:vibekit /opt/vibekit
+   install -d -o vibekit -g vibekit -m 0750 /var/lib/vibekit /var/lib/vibekit/uploads /var/lib/vibekit/chunks
+   install -d -o vibekit -g vibekit -m 0700 /var/lib/vibekit/backups
+   ```
+
+2. Write `/etc/vibekit/env`, owned by root with mode 0600, one `NAME=value` per line. The server refuses to start without `ORIGIN`, `BETTER_AUTH_SECRET`, `VISITOR_HASH_KEY`, `SMTP_URL` and `EMAIL_FROM`. Use `ORIGIN=https://vibekit.link`, and make each secret with `openssl rand -hex 32`.
+
+3. Install the proxy and the units:
+
+   ```sh
+   cd /opt/vibekit
+   cp deploy/Caddyfile /etc/caddy/Caddyfile
+   cp deploy/vibekit.service deploy/vibekit-backup.service deploy/vibekit-backup.timer /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl restart caddy
+   deploy/deploy.sh
+   systemctl enable vibekit.service
+   systemctl enable --now vibekit-backup.timer
+   ```
+
+For another domain, change it in `deploy/Caddyfile` (two places), `ORIGIN` and `src/lib/site.ts`. The Caddyfile turns off Caddy's admin API, so apply changes with `systemctl restart caddy`.
+
+### Update
 
 ```sh
-npm run build
+/opt/vibekit/deploy/deploy.sh
 ```
 
-You can preview the production build with `npm run preview`.
+The script pulls, stops the service, installs, builds, backs up the database, migrates, starts and checks `/api/health`. The site is down while it installs and builds. If a step fails after the stop, it restores the database, the previous commit and the previous build, then starts the service again. The first run has nothing to return to, so a failure leaves the service stopped. Backups made by the script are in `/var/lib/vibekit/backups/deploy/`; the newest seven are kept.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+If you copy the code with rsync, leave out `.git` and `build`. The script then skips the pull, and a rollback restores the build and database but not the source or `node_modules`.
+
+### First admin
+
+Register on the site and verify the email address, then run:
+
+```sh
+cd /opt/vibekit
+runuser -u vibekit -- bun -e 'import { Database } from "bun:sqlite"; new Database("/var/lib/vibekit/vibekit.db").run("UPDATE user SET role = ? WHERE email = ?", ["admin", process.argv.at(-1)])' you@example.com
+```
+
+Admin pages need two-factor authentication, which you turn on in the account settings.
+
+### Backup and restore
+
+A timer writes `/var/lib/vibekit/backups/<date>.db` each night and keeps seven. These are on the same disk as the database, and uploads in `/var/lib/vibekit/uploads` are not included.
+
+To restore, replace `<date>` and run:
+
+```sh
+systemctl stop vibekit
+rm -f /var/lib/vibekit/vibekit.db-wal /var/lib/vibekit/vibekit.db-shm
+install -o vibekit -g vibekit -m 0640 /var/lib/vibekit/backups/<date>.db /var/lib/vibekit/vibekit.db
+systemctl start vibekit
+```
+
+## Licence and credits
+
+The Hyper code in `src/lib/server/vendor/hyper/` is MIT licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,2 @@
+export const ACTIVITY_DEFAULT_LIMIT = 20;
+export const ACTIVITY_MAX_LIMIT = 100;

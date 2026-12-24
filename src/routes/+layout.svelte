@@ -1,53 +1,75 @@
 <script lang="ts">
-	import { setContext } from 'svelte'
-	import { page } from '$app/state';
-	import { goto, invalidate } from '$app/navigation';
-	import { browser } from '$app/environment';
-	import { signOut, useSession } from '$lib/auth-client';
-	import type { AuthContext } from '$lib/auth.svelte';
-	import { QueryClientProvider } from '@tanstack/svelte-query';
-	import { createQueryClient } from '$lib/query-client';
-	import { locales, localizeHref } from '$lib/paraglide/runtime';
-	import './layout.css';
-	import favicon from '$lib/assets/favicon.svg';
-	import ConsentBanner from '$lib/components/consent-banner.svelte';
-	import SkipLink from '$lib/components/skip-link.svelte';
+  import Toaster from "@hmziqrs/brand-svelte/blocks/app/actions/toaster.svelte";
+  import ConsentBanner from "@hmziqrs/brand-svelte/components/consent-banner.svelte";
+  import ThemeInit from "@hmziqrs/brand-svelte/components/theme-init.svelte";
+  import { setBrandSite } from "@hmziqrs/brand-svelte/site";
+  import { QueryClientProvider } from "@tanstack/svelte-query";
+  import { setContext } from "svelte";
 
-	const { children } = $props();
-	const queryClient = createQueryClient();
+  import { browser } from "$app/env";
+  import { PUBLIC_FIREBASE_CONFIG } from "$app/env/public";
+  import { goto, invalidate } from "$app/navigation";
+  import { page } from "$app/state";
+  import { signOut, useSession } from "#lib/auth-client.ts";
+  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { CHOICES_KEY, acceptConsent, declineConsent, initConsent } from "#lib/consent.svelte.ts";
+  import { locales, localizeHref } from "#lib/paraglide/runtime.js";
+  import { createQueryClient } from "#lib/query-client.ts";
+  import site from "#lib/site.ts";
+  import { useAnalytics } from "#lib/use-analytics.svelte.ts";
+  import "#src/app.css";
 
-	const session = useSession();
-	const user = $derived(page.data.user ?? $session.data?.user ?? null);
-	const isPending = $derived(browser && $session.isPending && !page.data.user);
-	const isAdmin = $derived(user?.role === 'admin');
+  const { children } = $props();
 
-	async function logout(redirectTo = '/') {
-		await signOut();
-		await invalidate('app:auth');
-		await goto(redirectTo);
-	}
+  setBrandSite(site);
+  if (browser) initConsent();
 
-	setContext('auth', {
-		get isAdmin() { return isAdmin },
-		get isPending() { return isPending },
-		logout,
-		get user() { return user },
-	} satisfies AuthContext);
+  const queryClient = createQueryClient();
+  const session = useSession();
+  const user = $derived(page.data.user ?? $session.data?.user ?? null);
+  const isPending = $derived(browser && $session.isPending && !page.data.user);
+  const isAdmin = $derived(user?.role === "admin");
+
+  async function logout(redirectTo = "/") {
+    await signOut();
+    await invalidate("app:auth");
+    await goto(redirectTo);
+  }
+
+  function saveConsent(allowed: string[]) {
+    if (!allowed.includes("analytics")) {
+      declineConsent();
+      return;
+    }
+    acceptConsent();
+    useAnalytics(PUBLIC_FIREBASE_CONFIG);
+  }
+
+  setContext("auth", {
+    get isAdmin() {
+      return isAdmin;
+    },
+    get isPending() {
+      return isPending;
+    },
+    logout,
+    get user() {
+      return user;
+    },
+  } satisfies AuthContext);
 </script>
 
-<svelte:head><link rel="icon" href={favicon} /></svelte:head>
-<SkipLink />
+<ThemeInit />
 <QueryClientProvider client={queryClient}>
-	<main id="main">
-		{@render children()}
-	</main>
+  {@render children()}
 </QueryClientProvider>
-<ConsentBanner />
+{#if PUBLIC_FIREBASE_CONFIG}
+  <ConsentBanner policy="/privacy" storageKey={CHOICES_KEY} onsave={saveConsent} />
+{/if}
+<Toaster />
 
-<div style="display:none">
-	{#each locales as locale (locale)}
-		<a
-			href={localizeHref(page.url.pathname, { locale })}
-		>{locale}</a>
-	{/each}
+<div class="hidden">
+  {#each locales as locale (locale)}
+    <a href={localizeHref(page.url.pathname, { locale })}>{locale}</a>
+  {/each}
 </div>

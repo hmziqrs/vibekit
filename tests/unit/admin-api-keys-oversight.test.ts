@@ -1,175 +1,166 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
 
-describe('Admin API keys endpoints', () => {
-  it('should have apiKey and apiKeyUsageLog in schema', async () => {
-    const mod = await import('$lib/server/db/schema')
-    expect(mod.apiKey).toBeDefined()
-    expect(mod.apiKeyUsageLog).toBeDefined()
-  })
+import { listAllApiKeys, revokeAnyApiKey } from "#lib/domains/api-keys/service.server.ts";
+import { listPaymentMethods, setDefaultPaymentMethod, type Billing } from "#lib/domains/billing/service.server.ts";
+import { paymentMethodIdSchema } from "#lib/validators/billing.ts";
+import * as tables from "#lib/server/db/tables/index.ts";
+import { parsePagination } from "#lib/server/http/pagination.server.ts";
+import { serverRenderer, type ServerRender } from "#root/tests/helpers/ssr.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-  it('apiKey table should have correct fields', async () => {
-    const { apiKey } = await import('$lib/server/db/schema')
-    const columns = Object.keys(apiKey)
-    expect(columns).toContain('id')
-    expect(columns).toContain('userId')
-    expect(columns).toContain('name')
-    expect(columns).toContain('keyHash')
-    expect(columns).toContain('keyPrefix')
-    expect(columns).toContain('scopes')
-    expect(columns).toContain('rateLimit')
-    expect(columns).toContain('requestCount')
-    expect(columns).toContain('expiresAt')
-    expect(columns).toContain('revokedAt')
-    expect(columns).toContain('lastUsedAt')
-    expect(columns).toContain('createdAt')
-  })
+function addUser(db: Billing["db"], id: string) {
+  db.insert(tables.user)
+    .values({ id, name: id, email: `${id}@example.com` })
+    .run();
+  return id;
+}
 
-  it('should filter by status: active means no revokedAt', () => {
-    const isNull = (val: unknown): boolean => val === null || val === undefined
-    expect(isNull(null)).toBe(true)
-    expect(isNull(undefined)).toBe(true)
-    expect(isNull(new Date())).toBe(false)
-  })
+function addKey(db: Billing["db"], id: string, fields: Partial<typeof tables.apiKey.$inferInsert> = {}) {
+  db.insert(tables.apiKey)
+    .values({
+      id,
+      userId: "owner",
+      name: id,
+      keyHash: `hash-${id}`,
+      keyPrefix: "vk_live_abcd",
+      scopes: ["read"],
+      ...fields,
+    })
+    .run();
+}
 
-  it('should filter by status: revoked means revokedAt is set', () => {
-    const isNotNull = (val: unknown): boolean => val !== null && val !== undefined
-    expect(isNotNull(null)).toBe(false)
-    expect(isNotNull(new Date())).toBe(true)
-  })
+function keys() {
+  const db = createTestDb();
+  addUser(db, "owner");
+  addKey(db, "live");
+  addKey(db, "gone", { revokedAt: new Date() });
+  return db;
+}
 
-  it('should paginate correctly', () => {
-    const page = 1
-    const limit = 20
-    const offset = (page - 1) * limit
-    expect(offset).toBe(0)
+const everything = { limit: 100, offset: 0 };
 
-    const page2Offset = (2 - 1) * limit
-    expect(page2Offset).toBe(20)
-  })
+describe("admin API key listing", () => {
+  it("shows each key with its owner", () => {
+    const [first] = listAllApiKeys(keys(), { ...everything, search: "live" }).keys;
+    expect(first).toMatchObject({ userEmail: "owner@example.com", userName: "owner", keyPrefix: "vk_live_abcd" });
+  });
 
-  it('should calculate totalPages correctly', () => {
-    const total = 45
-    const limit = 20
-    const totalPages = Math.ceil(total / limit)
-    expect(totalPages).toBe(3)
-  })
-
-  it('should clamp limit between 1 and 100', () => {
-    expect(Math.min(100, Math.max(1, 0))).toBe(1)
-    expect(Math.min(100, Math.max(1, 200))).toBe(100)
-    expect(Math.min(100, Math.max(1, 50))).toBe(50)
-  })
-
-  it('should clamp page to minimum 1', () => {
-    expect(Math.max(1, 0)).toBe(1)
-    expect(Math.max(1, -1)).toBe(1)
-    expect(Math.max(1, 3)).toBe(3)
-  })
-})
-
-describe('Payment method endpoints', () => {
-  it('should have paymentMethod in schema', async () => {
-    const mod = await import('$lib/server/db/schema')
-    expect(mod.paymentMethod).toBeDefined()
-  })
-
-  it('paymentMethod table should have correct fields', async () => {
-    const { paymentMethod } = await import('$lib/server/db/schema')
-    const columns = Object.keys(paymentMethod)
-    expect(columns).toContain('id')
-    expect(columns).toContain('userId')
-    expect(columns).toContain('stripePaymentMethodId')
-    expect(columns).toContain('type')
-    expect(columns).toContain('brand')
-    expect(columns).toContain('last4')
-    expect(columns).toContain('expiryMonth')
-    expect(columns).toContain('expiryYear')
-    expect(columns).toContain('isDefault')
-  })
-
-  it('set-default should unset current default before setting new', () => {
-    const methods = [
-      { id: '1', isDefault: true },
-      { id: '2', isDefault: false },
-      { id: '3', isDefault: false },
-    ]
-    // Simulate the operation
-    for (const m of methods) {
-      m.isDefault = false
+  it("exposes the usage and lifetime fields but never the hash", () => {
+    const [first] = listAllApiKeys(keys(), everything).keys;
+    const columns = Object.keys(first ?? {});
+    for (const column of ["id", "name", "scopes", "rateLimit", "requestCount", "expiresAt", "revokedAt"]) {
+      expect(columns).toContain(column);
     }
-    methods.find((m) => m.id === '3')!.isDefault = true
-    expect(methods.find((m) => m.id === '1')!.isDefault).toBe(false)
-    expect(methods.find((m) => m.id === '2')!.isDefault).toBe(false)
-    expect(methods.find((m) => m.id === '3')!.isDefault).toBe(true)
-  })
+    expect(columns).toContain("lastUsedAt");
+    expect(columns).toContain("createdAt");
+    expect(columns).not.toContain("keyHash");
+  });
 
-  it('should validate paymentMethodId is required', () => {
-    const body = {} as { paymentMethodId?: string }
-    expect(body.paymentMethodId).toBeUndefined()
-    const body2 = { paymentMethodId: 'pm_123' }
-    expect(body2.paymentMethodId).toBe('pm_123')
-  })
+  it("lists keys without a revocation date as active", () => {
+    expect(listAllApiKeys(keys(), { ...everything, status: "active" }).keys.map((key) => key.id)).toEqual(["live"]);
+  });
 
-  it('card brand formatting', () => {
-    function formatCardBrand(brand: string | null): string {
-      if (!brand) return 'Card'
-      return brand.charAt(0).toUpperCase() + brand.slice(1)
-    }
-    expect(formatCardBrand('visa')).toBe('Visa')
-    expect(formatCardBrand('mastercard')).toBe('Mastercard')
-    expect(formatCardBrand(null)).toBe('Card')
-    expect(formatCardBrand('amex')).toBe('Amex')
-  })
+  it("lists keys with a revocation date as revoked", () => {
+    const db = keys();
+    revokeAnyApiKey(db, "live");
+    expect(listAllApiKeys(db, { ...everything, status: "revoked" }).total).toBe(2);
+  });
 
-  it('listPaymentMethods exists in stripe service', async () => {
-    const mod = await import('$lib/server/billing/stripe')
-    expect(typeof mod.listPaymentMethods).toBe('function')
-  })
-})
+  it("returns a page at the requested offset", () => {
+    const db = keys();
+    expect(parsePagination({ page: "1" }).offset).toBe(0);
+    expect(parsePagination({ page: "2" }).offset).toBe(20);
+    const second = listAllApiKeys(db, { limit: 1, offset: 1 });
+    expect(second.keys).toHaveLength(1);
+    expect(second.total).toBe(2);
+  });
 
-describe('Email queue D1 persistence', () => {
-  it('should have emailQueue in schema', async () => {
-    const mod = await import('$lib/server/db/schema')
-    expect(mod.emailQueue).toBeDefined()
-  })
+  it("counts every match, so the page count is right", () => {
+    const db = keys();
+    for (let index = 0; index < 43; index++) addKey(db, `extra-${index}`);
+    const { total } = listAllApiKeys(db, { limit: 20, offset: 0 });
+    expect(Math.ceil(total / parsePagination({}).limit)).toBe(3);
+  });
 
-  it('emailQueue table should have correct fields', async () => {
-    const { emailQueue } = await import('$lib/server/db/schema')
-    const columns = Object.keys(emailQueue)
-    expect(columns).toContain('id')
-    expect(columns).toContain('status')
-    expect(columns).toContain('message')
-    expect(columns).toContain('attempts')
-    expect(columns).toContain('maxRetries')
-    expect(columns).toContain('errorMessage')
-    expect(columns).toContain('nextRetryAt')
-    expect(columns).toContain('lastAttemptAt')
-    expect(columns).toContain('processedAt')
-    expect(columns).toContain('createdAt')
-  })
+  it("clamps the page size between 1 and 100", () => {
+    expect(parsePagination({ limit: "0" }).limit).toBe(1);
+    expect(parsePagination({ limit: "200" }).limit).toBe(100);
+    expect(parsePagination({ limit: "50" }).limit).toBe(50);
+  });
 
-  it('retry delay should be exponential with 1-minute base', () => {
-    const base = 60_000
-    expect(base * 2 ** 0).toBe(60_000) // 1 min
-    expect(base * 2 ** 1).toBe(120_000) // 2 min
-    expect(base * 2 ** 2).toBe(240_000) // 4 min
-    expect(base * 2 ** 3).toBe(480_000) // 8 min
-  })
+  it("clamps the page to at least 1", () => {
+    expect(parsePagination({ page: "0" }).page).toBe(1);
+    expect(parsePagination({ page: "-1" }).page).toBe(1);
+    expect(parsePagination({ page: "3" }).page).toBe(3);
+  });
+});
 
-  it('retry delay should be capped at 15 minutes', () => {
-    const delay = Math.min(60_000 * 2 ** 5, 15 * 60_000)
-    expect(delay).toBe(15 * 60_000)
-  })
+function methods() {
+  const db = createTestDb();
+  addUser(db, "owner");
+  addUser(db, "other");
+  for (const [id, userId, isDefault] of [
+    ["1", "owner", true],
+    ["2", "owner", false],
+    ["3", "owner", false],
+    ["4", "other", true],
+  ] as const) {
+    db.insert(tables.paymentMethod)
+      .values({ id, userId, isDefault, stripePaymentMethodId: `pm_${id}`, type: "card", brand: "visa", last4: "4242" })
+      .run();
+  }
+  return db;
+}
 
-  it('should default to 3 max retries', () => {
-    const defaults = { maxRetries: 3 }
-    expect(defaults.maxRetries).toBe(3)
-  })
+describe("payment methods", () => {
+  let billingPage: ServerRender;
 
-  it('EmailService accepts optional db parameter', async () => {
-    const { createEmailService } = await import('$lib/server/email/index')
-    const mockClient = { send: vi.fn().mockResolvedValue({ ok: true }) }
-    const service = createEmailService(mockClient)
-    expect(service).toBeDefined()
-  })
-})
+  beforeAll(async () => {
+    billingPage = await serverRenderer("#src/routes/(app)/app/settings/billing/+page.svelte");
+  }, 60_000);
+
+  it("stores one row per method, owned by a user", () => {
+    const rows = methods().select().from(tables.paymentMethod).where(eq(tables.paymentMethod.userId, "owner")).all();
+    expect(rows).toHaveLength(3);
+  });
+
+  it("returns the card details and default flag", () => {
+    const [first] = listPaymentMethods(methods(), "owner");
+    expect(first).toMatchObject({ brand: "visa", last4: "4242", expiryMonth: null, expiryYear: null });
+    expect(Object.keys(first ?? {})).toContain("isDefault");
+  });
+
+  it("unsets the current default when another is chosen", async () => {
+    const db = methods();
+    await setDefaultPaymentMethod(
+      { db, env: { origin: "http://localhost:3000", STRIPE_SECRET_KEY: undefined } },
+      "owner",
+      "3",
+    );
+    const defaults = db.select().from(tables.paymentMethod).where(eq(tables.paymentMethod.isDefault, true)).all();
+    expect(defaults.map((row) => row.id).toSorted()).toEqual(["3", "4"]);
+  });
+
+  it("requires a payment method id", () => {
+    expect(paymentMethodIdSchema.safeParse({}).success).toBe(false);
+    expect(paymentMethodIdSchema.safeParse({ paymentMethodId: "pm_123" }).success).toBe(true);
+  });
+
+  it("shows the card brand capitalised, or a generic card label", () => {
+    const rows = ["visa", "mastercard", null, "amex"].map((brand, index) => ({
+      id: String(index),
+      brand,
+      last4: "4242",
+      isDefault: false,
+      expiryMonth: null,
+      expiryYear: null,
+    }));
+    const html = billingPage({ queries: [[["billing", "payment-methods"], rows]] });
+    for (const label of ["Visa", "Mastercard", "Card", "Amex"]) expect(html).toContain(`>${label}</span>`);
+  });
+
+  it("lists only the signed-in user's methods", () => {
+    expect(listPaymentMethods(methods(), "other").map((row) => row.id)).toEqual(["4"]);
+  });
+});

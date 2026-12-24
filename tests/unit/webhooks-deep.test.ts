@@ -1,427 +1,256 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { eq } from "drizzle-orm";
 
-import { createMockDb } from '../helpers/mock-db'
+import { job, user, webhookDelivery, webhookEndpoint } from "#lib/server/db/tables/index.ts";
+import type { SafeFetchInit } from "#lib/server/http/safe-fetch.server.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-type MockDb = ReturnType<typeof createMockDb>['db'] & {
-  _insertFn: Mock
-  _setFn: Mock
-}
+const safeFetch = mock<(url: string, init: SafeFetchInit) => Promise<Response>>();
 
-vi.mock('$lib/server/db/schema', () => ({
-  webhookDelivery: {
-    attemptCount: 'attemptCount',
-    createdAt: 'createdAt',
-    endpointId: 'endpointId',
-    eventType: 'eventType',
-    id: 'id',
-    nextRetryAt: 'nextRetryAt',
-    payload: 'payload',
-    responseBody: 'responseBody',
-    status: 'status',
-    statusCode: 'statusCode',
-    updatedAt: 'updatedAt',
-  },
-  webhookEndpoint: {
-    active: 'active',
-    createdAt: 'createdAt',
-    description: 'description',
-    events: 'events',
-    id: 'id',
-    secret: 'secret',
-    updatedAt: 'updatedAt',
-    url: 'url',
-    userId: 'userId',
-  },
-}))
+await mock.module("#lib/server/http/safe-fetch.server.ts", () => ({ safeFetch }));
 
-vi.mock('$lib/server/uuid', () => ({
-  uuid: () => 'test-uuid-wh',
-}))
+const {
+  createWebhookEndpoint,
+  deleteWebhookEndpoint,
+  deliverWebhook,
+  dispatchWebhooksForEvent,
+  generateSecret,
+  getWebhookEndpoint,
+  hmacSign,
+  listAllDeliveries,
+  listWebhookDeliveries,
+  listWebhookEndpoints,
+  retryWebhookDelivery,
+  sendTestWebhook,
+  updateWebhookEndpoint,
+} = await import("#lib/server/webhooks.ts");
 
-describe('webhooks', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+const database = temporaryDatabase();
+const { db } = database;
 
-  function createMockDbWebhooks(endpoints: Record<string, unknown>[] = []): MockDb {
-    const { db, mocks } = createMockDb({ allResult: endpoints })
-    return {
-      ...db,
-      _insertFn: mocks.insertFn,
-      _setFn: mocks.setFn,
-    } as unknown as MockDb
+const url = "https://example.com/hook";
+const item = { itemId: "123" };
+const add = (userId = "user-1", events = ["item.created"]) => createWebhookEndpoint(db, userId, { events, url });
+const deliveries = () => db.select().from(webhookDelivery).all();
+const stored = (id: string) => db.select().from(webhookEndpoint).where(eq(webhookEndpoint.id, id)).get();
+const respond = (status: number) =>
+  safeFetch.mockImplementation(() => Promise.resolve(new Response("body", { status })));
+
+beforeEach(() => {
+  db.delete(user).run();
+  db.delete(job).run();
+  for (const id of ["user-1", "user-2"]) {
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.com` })
+      .run();
+  }
+  safeFetch.mockReset();
+  respond(200);
+});
+
+afterAll(() => {
+  database.remove();
+});
+
+describe("webhook endpoints", () => {
+  it("creates an endpoint with a generated secret", async () => {
+    const result = await add();
+
+    expect(result.url).toBe(url);
+    expect(result.secret).toMatch(/^whsec_/);
+    expect(stored(result.id)).toMatchObject({ active: true, secret: result.secret, userId: "user-1" });
+  });
+
+  it("stores the optional description", async () => {
+    const { id } = await createWebhookEndpoint(db, "user-1", { description: "My webhook", events: ["*"], url });
+
+    expect(stored(id)?.description).toBe("My webhook");
+  });
+
+  it("lists the endpoints of one user without their secrets", async () => {
+    await add();
+    await add();
+    await add("user-2");
+
+    const result = await listWebhookEndpoints(db, "user-1");
+
+    expect(result).toHaveLength(2);
+    expect(Object.keys(result[0] ?? {})).not.toContain("secret");
+  });
+
+  it("updates and returns the endpoint id", async () => {
+    const { id } = await add();
+
+    expect(await updateWebhookEndpoint(db, id, "user-1", { url: "https://new.example.com/hook" })).toEqual({ id });
+    expect(stored(id)?.url).toBe("https://new.example.com/hook");
+  });
+
+  it("answers null and changes nothing for another user's endpoint", async () => {
+    const { id } = await add();
+
+    expect(await updateWebhookEndpoint(db, id, "user-2", { url: "https://new.url" })).toBeNull();
+    expect(stored(id)?.url).toBe(url);
+  });
+
+  it("deletes only the owner's endpoint", async () => {
+    const { id } = await add();
+
+    await deleteWebhookEndpoint(db, id, "user-2");
+    expect(stored(id)).toBeDefined();
+    await deleteWebhookEndpoint(db, id, "user-1");
+    expect(stored(id)).toBeUndefined();
+  });
+
+  it("returns an endpoint to its owner", async () => {
+    const { id } = await add();
+
+    expect(await getWebhookEndpoint(db, id, "user-1")).toMatchObject({ id });
+  });
+
+  it("returns null when the endpoint does not exist", async () => {
+    expect(await getWebhookEndpoint(db, "missing", "user-1")).toBeNull();
+  });
+});
+
+describe("deliverWebhook", () => {
+  async function deliver() {
+    const endpoint = await add();
+    return deliverWebhook(db, endpoint, "item.created", item);
   }
 
-  function makeEndpoint(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return {
-      active: true,
-      description: null,
-      events: ['item.created'],
-      id: 'ep-1',
-      secret: 'whsec_testsecret',
-      url: 'https://example.com/webhook',
-      userId: 'user-1',
-      ...overrides,
-    }
+  it("succeeds on a 2xx response", async () => {
+    const result = await deliver();
+
+    expect(result.status).toBe("success");
+    expect(deliveries()[0]).toMatchObject({ id: result.id, status: "success", statusCode: 200, nextRetryAt: null });
+  });
+
+  it("posts signed JSON with the delivery headers", async () => {
+    const result = await deliver();
+    const [target, init] = safeFetch.mock.calls[0] ?? [];
+
+    expect(target).toBe(url);
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toMatchObject({ "Content-Type": "application/json", "X-Webhook-ID": result.id });
+    expect(init?.headers?.["X-Webhook-Signature"]).toMatch(/^sha256=[0-9a-f]{64}$/);
+  });
+
+  it("schedules a retry on a non-2xx response", async () => {
+    respond(500);
+
+    expect((await deliver()).status).toBe("retrying");
+    expect(deliveries()[0]?.nextRetryAt).toBeInstanceOf(Date);
+  });
+
+  it("schedules a retry on a network error", async () => {
+    safeFetch.mockImplementation(() => Promise.reject(new Error("Network error")));
+
+    expect((await deliver()).status).toBe("retrying");
+  });
+
+  it("records the delivery with its payload", async () => {
+    await deliver();
+
+    expect(deliveries()).toHaveLength(1);
+    expect(deliveries()[0]).toMatchObject({ eventType: "item.created", attemptCount: 1 });
+  });
+});
+
+describe("dispatchWebhooksForEvent", () => {
+  const event = { eventType: "item.created", data: item };
+
+  it("queues one job for each matching endpoint", async () => {
+    const match = await add();
+    await add("user-1", ["item.updated"]);
+
+    expect(await dispatchWebhooksForEvent(db, event)).toBe(1);
+    expect(db.select().from(job).all()[0]?.payload["endpointId"]).toBe(match.id);
+  });
+
+  it("matches wildcard subscriptions", async () => {
+    await add("user-1", ["*"]);
+    await add("user-1", ["item.updated"]);
+
+    expect(await dispatchWebhooksForEvent(db, event)).toBe(1);
+  });
+});
+
+describe("retryWebhookDelivery", () => {
+  async function failOnce() {
+    const endpoint = await add();
+    respond(500);
+    return deliverWebhook(db, endpoint, "item.created", item);
   }
 
-  describe('createWebhookEndpoint', () => {
-    it('creates endpoint with generated secret', async () => {
-      const { createWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks()
-      const result = await createWebhookEndpoint(db, 'user-1', {
-        events: ['item.created'],
-        url: 'https://example.com/hook',
-      })
-      expect(result.id).toBe('test-uuid-wh')
-      expect(result.secret).toMatch(/^whsec_/)
-      expect(result.url).toBe('https://example.com/hook')
-      expect(db.insert).toHaveBeenCalled()
-    })
+  it("retries a delivery that has not succeeded", async () => {
+    const { id } = await failOnce();
+    respond(200);
 
-    it('stores optional description', async () => {
-      const { createWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks()
-      await createWebhookEndpoint(db, 'user-1', {
-        description: 'My webhook',
-        events: ['item.created'],
-        url: 'https://example.com/hook',
-      })
-      expect(db.insert).toHaveBeenCalled()
-    })
-  })
+    expect((await retryWebhookDelivery(db, id))?.status).toBe("success");
+    expect(deliveries()[0]?.attemptCount).toBe(2);
+  });
 
-  describe('listWebhookEndpoints', () => {
-    it('returns endpoints for user', async () => {
-      const { listWebhookEndpoints } = await import('$lib/server/webhooks')
-      const endpoints = [makeEndpoint(), makeEndpoint({ id: 'ep-2' })]
-      const setFn = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
-      const db = {
-        insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              orderBy: vi.fn().mockResolvedValue(endpoints),
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({ set: setFn }),
-        delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-      } as never
-      const result = await listWebhookEndpoints(db, 'user-1')
-      expect(result).toHaveLength(2)
-    })
-  })
+  it("returns null for a successful delivery", async () => {
+    const endpoint = await add();
+    const { id } = await deliverWebhook(db, endpoint, "item.created", item);
 
-  describe('updateWebhookEndpoint', () => {
-    it('updates and returns endpoint id', async () => {
-      const { updateWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks([makeEndpoint()])
-      const result = await updateWebhookEndpoint(db, 'ep-1', 'user-1', {
-        url: 'https://new.example.com/hook',
-      })
-      expect(result).toEqual({ id: 'ep-1' })
-      expect(db._setFn).toHaveBeenCalled()
-    })
+    expect(await retryWebhookDelivery(db, id)).toBeNull();
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
 
-    it('returns null when endpoint not found', async () => {
-      const { updateWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks([])
-      expect(
-        await updateWebhookEndpoint(db, 'missing', 'user-1', { url: 'https://new.url' })
-      ).toBeNull()
-    })
-  })
+  it("returns null when the delivery does not exist", async () => {
+    expect(await retryWebhookDelivery(db, "missing")).toBeNull();
+  });
+});
 
-  describe('deleteWebhookEndpoint', () => {
-    it('deletes endpoint', async () => {
-      const { deleteWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks()
-      await deleteWebhookEndpoint(db, 'ep-1', 'user-1')
-      expect(db.delete).toHaveBeenCalled()
-    })
-  })
+describe("delivery lists", () => {
+  it("lists the deliveries of one endpoint", async () => {
+    const first = await add();
+    const second = await add();
+    await deliverWebhook(db, first, "item.created", item);
+    await deliverWebhook(db, first, "item.created", item);
+    await deliverWebhook(db, second, "item.created", item);
 
-  describe('getWebhookEndpoint', () => {
-    it('returns endpoint when found', async () => {
-      const { getWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks([makeEndpoint()])
-      const result = await getWebhookEndpoint(db, 'ep-1', 'user-1')
-      expect(result).not.toBeNull()
-      expect(result?.id).toBe('ep-1')
-    })
+    expect(await listWebhookDeliveries(db, first.id)).toHaveLength(2);
+  });
 
-    it('returns null when not found', async () => {
-      const { getWebhookEndpoint } = await import('$lib/server/webhooks')
-      const db = createMockDbWebhooks([])
-      expect(await getWebhookEndpoint(db, 'missing', 'user-1')).toBeNull()
-    })
-  })
+  it("filters all deliveries by status", async () => {
+    const endpoint = await add();
+    await deliverWebhook(db, endpoint, "item.created", item);
+    respond(500);
+    await deliverWebhook(db, endpoint, "item.created", item);
 
-  describe('deliverWebhook', () => {
-    it('returns success on 2xx response', async () => {
-      const { deliverWebhook } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const db = createMockDbWebhooks()
-      const result = await deliverWebhook(
-        db,
-        { id: 'ep-1', secret: 'whsec_testsecret', url: 'https://example.com/hook' },
-        'item.created',
-        { itemId: '123' }
-      )
-      expect(result.status).toBe('success')
-      expect(result.id).toBe('test-uuid-wh')
-    })
+    expect(await listAllDeliveries(db, { status: "success" })).toHaveLength(1);
+  });
+});
 
-    it('sends correct headers', async () => {
-      const { deliverWebhook } = await import('$lib/server/webhooks')
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockResolvedValue(new Response('OK', { status: 200 }))
-      const db = createMockDbWebhooks()
-      await deliverWebhook(
-        db,
-        { id: 'ep-1', secret: 'whsec_testsecret', url: 'https://example.com/hook' },
-        'item.created',
-        { itemId: '123' }
-      )
-      expect(fetchSpy).toHaveBeenCalledWith(
-        'https://example.com/hook',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            'X-Webhook-ID': 'test-uuid-wh',
-          }),
-        })
-      )
-    })
+describe("sendTestWebhook", () => {
+  it("sends a webhook.test event", async () => {
+    const endpoint = await add();
 
-    it('schedules retry on non-2xx response', async () => {
-      const { deliverWebhook } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response('Internal Server Error', { status: 500 })
-      )
-      const db = createMockDbWebhooks()
-      const result = await deliverWebhook(
-        db,
-        { id: 'ep-1', secret: 'whsec_testsecret', url: 'https://example.com/hook' },
-        'item.created',
-        { itemId: '123' }
-      )
-      expect(result.status).toBe('retrying')
-    })
+    expect((await sendTestWebhook(db, endpoint)).status).toBe("success");
+    expect(deliveries()[0]?.eventType).toBe("webhook.test");
+  });
+});
 
-    it('schedules retry on network error', async () => {
-      const { deliverWebhook } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'))
-      const db = createMockDbWebhooks()
-      const result = await deliverWebhook(
-        db,
-        { id: 'ep-1', secret: 'whsec_testsecret', url: 'https://example.com/hook' },
-        'item.created',
-        { itemId: '123' }
-      )
-      expect(result.status).toBe('retrying')
-    })
+describe("signing", () => {
+  it("produces a consistent signature", async () => {
+    const first = await hmacSign("test-payload", "whsec_testsecret", 12_345);
 
-    it('creates delivery record in database', async () => {
-      const { deliverWebhook } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const db = createMockDbWebhooks()
-      await deliverWebhook(
-        db,
-        { id: 'ep-1', secret: 'whsec_testsecret', url: 'https://example.com/hook' },
-        'item.created',
-        { itemId: '123' }
-      )
-      expect(db.insert).toHaveBeenCalled()
-    })
-  })
+    expect(await hmacSign("test-payload", "whsec_testsecret", 12_345)).toBe(first);
+  });
 
-  describe('dispatchWebhooksForEvent', () => {
-    it('dispatches to matching endpoints', async () => {
-      const { dispatchWebhooksForEvent } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const endpoints = [
-        makeEndpoint({ events: ['item.created'] }),
-        makeEndpoint({ id: 'ep-2', events: ['item.updated'] }),
-      ]
-      const db = createMockDbWebhooks(endpoints)
-      const count = await dispatchWebhooksForEvent(db, {
-        eventType: 'item.created',
-        data: { itemId: '123' },
-      })
-      expect(count).toBe(1) // Only one endpoint matches
-    })
+  it("produces different signatures for different payloads", async () => {
+    const first = await hmacSign("payload-1", "whsec_testsecret", 12_345);
 
-    it('matches wildcard subscriptions', async () => {
-      const { dispatchWebhooksForEvent } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const endpoints = [
-        makeEndpoint({ events: ['*'] }),
-        makeEndpoint({ id: 'ep-2', events: ['item.updated'] }),
-      ]
-      const db = createMockDbWebhooks(endpoints)
-      const count = await dispatchWebhooksForEvent(db, {
-        eventType: 'item.created',
-        data: { itemId: '123' },
-      })
-      expect(count).toBe(1) // Only wildcard matches
-    })
-  })
+    expect(await hmacSign("payload-2", "whsec_testsecret", 12_345)).not.toBe(first);
+  });
 
-  describe('retryWebhookDelivery', () => {
-    it('retries a failed delivery', async () => {
-      const { retryWebhookDelivery } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const delivery = {
-        attemptCount: 1,
-        endpointId: 'ep-1',
-        eventType: 'item.created',
-        id: 'del-1',
-        payload: { itemId: '123' },
-        status: 'retrying',
-      }
-      const endpoint = makeEndpoint()
-      let selectCount = 0
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockImplementation(() => {
-              selectCount++
-              return selectCount === 1 ? Promise.resolve([delivery]) : Promise.resolve([endpoint])
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({
-          set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-        }),
-      } as never
-      const result = await retryWebhookDelivery(db, 'del-1')
-      expect(result).not.toBeNull()
-      expect(result?.status).toBe('success')
-    })
+  it("generates unique prefixed secrets", () => {
+    const [first, second] = [generateSecret(), generateSecret()];
 
-    it('returns null for successful delivery', async () => {
-      const { retryWebhookDelivery } = await import('$lib/server/webhooks')
-      const delivery = {
-        attemptCount: 1,
-        endpointId: 'ep-1',
-        eventType: 'item.created',
-        id: 'del-1',
-        payload: {},
-        status: 'success',
-      }
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([delivery]) }),
-        }),
-        update: vi.fn().mockReturnValue({
-          set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-        }),
-      } as never
-      expect(await retryWebhookDelivery(db, 'del-1')).toBeNull()
-    })
-
-    it('returns null when delivery not found', async () => {
-      const { retryWebhookDelivery } = await import('$lib/server/webhooks')
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
-        }),
-        update: vi.fn().mockReturnValue({
-          set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
-        }),
-      } as never
-      expect(await retryWebhookDelivery(db, 'missing')).toBeNull()
-    })
-  })
-
-  describe('listWebhookDeliveries', () => {
-    it('returns deliveries for endpoint', async () => {
-      const { listWebhookDeliveries } = await import('$lib/server/webhooks')
-      const deliveries = [
-        { id: 'del-1', status: 'success' },
-        { id: 'del-2', status: 'failed' },
-      ]
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              orderBy: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue(deliveries),
-              }),
-            }),
-          }),
-        }),
-      } as never
-      const result = await listWebhookDeliveries(db, 'ep-1')
-      expect(result).toHaveLength(2)
-    })
-  })
-
-  describe('listAllDeliveries', () => {
-    it('returns deliveries with filters', async () => {
-      const { listAllDeliveries } = await import('$lib/server/webhooks')
-      const deliveries = [{ id: 'del-1', status: 'success' }]
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue(deliveries),
-            }),
-            where: vi.fn().mockReturnValue({
-              orderBy: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue(deliveries),
-              }),
-            }),
-          }),
-        }),
-      } as never
-      const result = await listAllDeliveries(db, { status: 'success' })
-      expect(result).toHaveLength(1)
-    })
-  })
-
-  describe('sendTestWebhook', () => {
-    it('sends test event via deliverWebhook', async () => {
-      const { sendTestWebhook } = await import('$lib/server/webhooks')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('OK', { status: 200 }))
-      const db = createMockDbWebhooks()
-      const result = await sendTestWebhook(db, {
-        id: 'ep-1',
-        secret: 'whsec_testsecret',
-        url: 'https://example.com/hook',
-      })
-      expect(result.status).toBe('success')
-    })
-  })
-
-  describe('hmacSign', () => {
-    it('produces consistent signature', async () => {
-      const { hmacSign } = await import('$lib/server/webhooks')
-      const sig1 = await hmacSign('test-payload', 'whsec_testsecret', 12345)
-      const sig2 = await hmacSign('test-payload', 'whsec_testsecret', 12345)
-      expect(sig1).toBe(sig2)
-    })
-
-    it('produces different signatures for different payloads', async () => {
-      const { hmacSign } = await import('$lib/server/webhooks')
-      const sig1 = await hmacSign('payload-1', 'whsec_testsecret', 12345)
-      const sig2 = await hmacSign('payload-2', 'whsec_testsecret', 12345)
-      expect(sig1).not.toBe(sig2)
-    })
-  })
-
-  describe('generateSecret', () => {
-    it('generates unique secrets', async () => {
-      const { generateSecret } = await import('$lib/server/webhooks')
-      const s1 = generateSecret()
-      const s2 = generateSecret()
-      expect(s1).toMatch(/^whsec_/)
-      expect(s2).toMatch(/^whsec_/)
-      expect(s1).not.toBe(s2)
-    })
-  })
-})
+    expect(first).toMatch(/^whsec_/);
+    expect(second).toMatch(/^whsec_/);
+    expect(first).not.toBe(second);
+  });
+});

@@ -1,218 +1,171 @@
 <script lang="ts">
-  import ConfirmDialog from '$lib/components/confirm-dialog.svelte'
-  import DataTable from '$lib/components/data-table.svelte'
-  import Pagination from '$lib/components/pagination.svelte'
-  import { formatDate } from '$lib/i18n.svelte'
-  import { createQuery } from '@tanstack/svelte-query'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { nav_admin_blog } from "#lib/paraglide/messages/nav_admin_blog.js";
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
+  import { admin_common_name } from "#lib/paraglide/messages/admin_common_name.js";
+  import { admin_common_pending } from "#lib/paraglide/messages/admin_common_pending.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_newsletter_bounced } from "#lib/paraglide/messages/admin_newsletter_bounced.js";
+  import { admin_newsletter_confirmed } from "#lib/paraglide/messages/admin_newsletter_confirmed.js";
+  import { admin_newsletter_delete_body } from "#lib/paraglide/messages/admin_newsletter_delete_body.js";
+  import { admin_newsletter_delete_failed } from "#lib/paraglide/messages/admin_newsletter_delete_failed.js";
+  import { admin_newsletter_delete_title } from "#lib/paraglide/messages/admin_newsletter_delete_title.js";
+  import { admin_newsletter_email } from "#lib/paraglide/messages/admin_newsletter_email.js";
+  import { admin_newsletter_empty } from "#lib/paraglide/messages/admin_newsletter_empty.js";
+  import { admin_newsletter_load_failed } from "#lib/paraglide/messages/admin_newsletter_load_failed.js";
+  import { admin_newsletter_source } from "#lib/paraglide/messages/admin_newsletter_source.js";
+  import { admin_newsletter_subscribed } from "#lib/paraglide/messages/admin_newsletter_subscribed.js";
+  import { admin_newsletter_title } from "#lib/paraglide/messages/admin_newsletter_title.js";
+  import { admin_newsletter_unsubscribed } from "#lib/paraglide/messages/admin_newsletter_unsubscribed.js";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { hrefWith, pageParam, param, setQuery } from "#src/routes/(admin)/_admin/query.ts";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
 
   interface SubscriberRow {
-    confirmedAt: Date | null
-    createdAt: Date
-    email: string
-    id: string
-    name: string | null
-    source: string | null
-    status: string
+    createdAt: string;
+    email: string;
+    id: string;
+    name: string | null;
+    source: string | null;
+    status: string;
   }
 
-  let statusFilter = $state<string>('confirmed')
-  let currentPage = $state(1)
-  let selectedIds = $state<Set<string>>(new Set())
-  let deleteTarget = $state<SubscriberRow | null>(null)
-  let showConfirmDialog = $state(false)
-  let stats = $state({ bounced: 0, confirmed: 0, pending: 0, unsubscribed: 0 })
-  let mutationError = $state('')
-  const PAGE_SIZE = 25
+  interface Stats {
+    bounced: number;
+    confirmed: number;
+    pending: number;
+    unsubscribed: number;
+  }
 
-  const subscribersQuery = createQuery(() => ({
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if (statusFilter) params.set('status', statusFilter)
-      params.set('page', String(currentPage))
-      params.set('limit', String(PAGE_SIZE))
-      const res = await fetch(`/api/admin/newsletter/subscribers?${params}`)
-      if (!res.ok) throw new Error('Failed to fetch subscribers')
-      return (await res.json()) as { page: number; subscribers: SubscriberRow[]; total: number }
-    },
-    queryKey: ['admin', 'newsletter', 'subscribers', { page: currentPage, status: statusFilter }],
-    retry: 1,
-  }))
+  const PAGE_SIZE = 25;
+
+  let deleteTarget = $state<SubscriberRow | null>(null);
+  let showDelete = $state(false);
+
+  const statusFilter = $derived(param("status", "confirmed"));
+  const pageNum = $derived(pageParam());
+
+  const subscribersQuery = createQuery(() => {
+    const params = new URLSearchParams({ status: statusFilter, page: String(pageNum), limit: String(PAGE_SIZE) });
+    return {
+      queryFn: () =>
+        getJson<{ subscribers: SubscriberRow[]; total: number }>(
+          `/api/admin/newsletter/subscribers?${params}`,
+          admin_newsletter_load_failed(),
+        ),
+      queryKey: ["admin", "newsletter", "subscribers", { page: pageNum, status: statusFilter }],
+      retry: 1,
+    };
+  });
 
   const statsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/admin/newsletter/stats')
-      if (!res.ok) throw new Error('Failed to fetch stats')
-      return (await res.json()) as typeof stats
-    },
-    queryKey: ['admin', 'newsletter', 'stats'],
+    queryFn: () => getJson<Stats>("/api/admin/newsletter/stats", admin_newsletter_load_failed()),
+    queryKey: ["admin", "newsletter", "stats"],
     retry: 1,
-  }))
+  }));
 
-  $effect(() => {
-    if (statsQuery.data) stats = statsQuery.data
-  })
-
-  const columns = [
-    { class: 'min-w-[200px]', key: 'email', label: 'Email', sortable: true },
-    { class: 'min-w-[120px]', key: 'name', label: 'Name' },
-    { class: 'w-[100px]', key: 'status', label: 'Status', sortable: true },
-    { class: 'w-[100px]', key: 'source', label: 'Source' },
-    { class: 'min-w-[140px]', key: 'createdAt', label: 'Subscribed', sortable: true },
-    { class: 'w-[80px]', key: 'actions', label: '' },
-  ]
-
-  function statusColor(s: string): string {
-    switch (s) {
-      case 'confirmed': {
-        return 'text-success bg-success/10'
-      }
-      case 'pending': {
-        return 'text-warning bg-warning/10'
-      }
-      case 'unsubscribed': {
-        return 'text-text-muted bg-muted'
-      }
-      case 'bounced': {
-        return 'text-destructive bg-destructive/10'
-      }
-      default: {
-        return 'text-text-muted bg-muted'
-      }
-    }
+  function deleteSubscriber() {
+    return confirmed(async () => {
+      await send(`/api/admin/newsletter/subscribers/${deleteTarget?.id}`, "DELETE", admin_newsletter_delete_failed());
+      await Promise.all([subscribersQuery.refetch(), statsQuery.refetch()]);
+    });
   }
 
-  async function deleteSubscriber() {
-    if (!deleteTarget) return
-    try {
-      mutationError = ''
-      const res = await fetch(`/api/admin/newsletter/subscribers/${deleteTarget.id}`, { method: 'DELETE' })
-      if (res.ok) {
-        deleteTarget = null
-        showConfirmDialog = false
-        subscribersQuery.refetch()
-        statsQuery.refetch()
-      } else {
-        mutationError = 'Failed to delete subscriber. Please try again.'
-      }
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to delete subscriber.'
-    }
-  }
+  const columns = $derived([
+    { key: "email", label: admin_newsletter_email() },
+    { key: "name", label: admin_common_name() },
+    { key: "status", label: admin_common_status() },
+    { key: "source", label: admin_newsletter_source() },
+    { key: "createdAt", label: admin_newsletter_subscribed() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 
-  function handleFilterChange(filter: string) {
-    statusFilter = filter
-    currentPage = 1
-  }
-
-  const totalPages = $derived(Math.ceil((subscribersQuery.data?.total ?? 0) / PAGE_SIZE))
-
-  function handleSort(_key: string, _dir: 'asc' | 'desc') {
-    // Server-side sorting handled by query
-  }
+  const stats = $derived([
+    { status: "pending", label: admin_common_pending() },
+    { status: "confirmed", label: admin_newsletter_confirmed() },
+    { status: "unsubscribed", label: admin_newsletter_unsubscribed() },
+    { status: "bounced", label: admin_newsletter_bounced() },
+  ] as const);
 </script>
 
-<ConfirmDialog
-  bind:open={showConfirmDialog}
-  title="Delete Subscriber"
-  message="Permanently delete this subscriber? This cannot be undone."
-  confirmLabel="Delete"
-  variant="danger"
+<ConfirmAction
+  bind:open={showDelete}
+  title={admin_newsletter_delete_title()}
+  description={admin_newsletter_delete_body()}
+  confirmLabel={admin_common_delete()}
   onConfirm={deleteSubscriber}
 />
 
-{#if mutationError}
-  <p class="mb-4 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
-{/if}
-
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-bold text-text-primary">Newsletter</h1>
-  <a href="/admin/blog" class="text-[13px] text-text-muted hover:text-text-primary">
-    Back to blog
-  </a>
-</div>
-
-<!-- Stats -->
-<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-  <button
-    onclick={() => handleFilterChange('pending')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'pending' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Pending</div>
-    <div class="text-xl font-semibold text-warning">{stats.pending}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('confirmed')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'confirmed' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Confirmed</div>
-    <div class="text-xl font-semibold text-success">{stats.confirmed}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('unsubscribed')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'unsubscribed' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Unsubscribed</div>
-    <div class="text-xl font-semibold text-text-muted">{stats.unsubscribed}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('bounced')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'bounced' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Bounced</div>
-    <div class="text-xl font-semibold text-destructive">{stats.bounced}</div>
-  </button>
-</div>
-
-<div class="mt-4">
-  <DataTable
-    {columns}
-    rows={subscribersQuery.data?.subscribers ?? []}
-    loading={subscribersQuery.isPending}
-    {selectedIds}
-    onSelectionChange={(ids) => (selectedIds = ids)}
-    sortKey="createdAt"
-    sortDir="desc"
-    onSort={handleSort}
-    error={subscribersQuery.error ? 'Failed to load subscribers.' : ''}
-    onRetry={() => subscribersQuery.refetch()}
-    emptyMessage="No subscribers matching this filter."
-  >
-    {#snippet children({ row, columnKey })}
-      {#if columnKey === 'email'}
-        <span class="font-medium text-text-primary">{row.email}</span>
-      {:else if columnKey === 'name'}
-        <span class="text-text-muted">{row.name ?? '—'}</span>
-      {:else if columnKey === 'status'}
-        <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium {statusColor(row.status)}">
-          {row.status}
-        </span>
-      {:else if columnKey === 'source'}
-        <span class="text-text-muted">{row.source ?? 'blog'}</span>
-      {:else if columnKey === 'createdAt'}
-        <span class="text-text-muted">{row.createdAt ? formatDate(row.createdAt, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
-      {:else if columnKey === 'actions'}
-        <button
-          class="rounded-lg px-2 py-1 text-[11px] font-medium text-destructive hover:bg-destructive/10"
-          onclick={() => {
-            deleteTarget = row
-            showConfirmDialog = true
-          }}
-        >
-          Delete
-        </button>
-      {/if}
-    {/snippet}
-  </DataTable>
-
-  {#if totalPages > 1}
-    <div class="mt-4">
-      <Pagination
-        {currentPage}
-        totalPages={totalPages}
-        totalItems={subscribersQuery.data?.total ?? 0}
-        pageSize={PAGE_SIZE}
-        onPageChange={(p) => (currentPage = p)}
-      />
-    </div>
+{#snippet cell(row: SubscriberRow, key: string)}
+  {#if key === "email"}
+    <span class="font-medium">{row.email}</span>
+  {:else if key === "name"}
+    <span class="text-muted-foreground">{row.name ?? "—"}</span>
+  {:else if key === "status"}
+    <StatusTag status={row.status} />
+  {:else if key === "source"}
+    <span class="text-muted-foreground">{row.source ?? "blog"}</span>
+  {:else if key === "createdAt"}
+    <span class="text-muted-foreground">
+      {row.createdAt ? formatDate(row.createdAt, { day: "numeric", month: "short", year: "numeric" }) : "—"}
+    </span>
+  {:else}
+    <Button
+      variant="destructive"
+      size="xs"
+      onclick={() => {
+        deleteTarget = row;
+        showDelete = true;
+      }}
+    >
+      {admin_common_delete()}
+    </Button>
   {/if}
-</div>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_newsletter_title()} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_newsletter_title() }]} />
+    <StatGrid columns={4}>
+      {#each stats as stat (stat.status)}
+        <StatCard
+          label={stat.label}
+          value={String(statsQuery.data?.[stat.status] ?? 0)}
+          href={hrefWith({ status: stat.status, page: "" })}
+          aria-current={stat.status === statusFilter ? "true" : undefined}
+          class={stat.status === statusFilter ? "border-brand bg-muted" : ""}
+        />
+      {/each}
+    </StatGrid>
+    <ListTable
+      {columns}
+      {cell}
+      rows={subscribersQuery.data?.subscribers ?? []}
+      status={subscribersQuery.status}
+      errorTitle={admin_newsletter_load_failed()}
+      onRetry={() => subscribersQuery.refetch()}
+      emptyText={admin_newsletter_empty()}
+    />
+    {#if subscribersQuery.data && subscribersQuery.data.total > PAGE_SIZE}
+      <TablePagination
+        page={pageNum}
+        pageSize={PAGE_SIZE}
+        total={subscribersQuery.data.total}
+        onPage={(next: number) => setQuery({ page: next })}
+      />
+    {/if}
+  </div>
+</AppPage>

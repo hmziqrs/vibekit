@@ -1,29 +1,27 @@
-import { writeAuditLog } from '$lib/server/audit'
-import { createLogger } from '$lib/server/logger'
-import type { DrizzleDb } from '$lib/server/services/types'
-import { dispatchWebhooksForEvent } from '$lib/server/webhooks'
+import { writeAuditLog } from "#lib/server/audit.ts";
+import { createLogger } from "#lib/server/logger.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { dispatchWebhooksForEvent } from "#lib/server/webhooks.ts";
 
-const logger = createLogger('events')
+const logger = createLogger("events");
 
 export interface EmitEventInput {
-  action: string
-  entityId: string
-  entityType: string
-  metadata?: Record<string, unknown>
-  userId: string
+  action: string;
+  entityId: string;
+  entityType: string;
+  metadata?: Record<string, unknown>;
+  userId: string;
 }
 
-export async function emitEvent(db: DrizzleDb, input: EmitEventInput): Promise<void> {
-  // Always write audit log
+export async function emitEvent(db: Db, input: EmitEventInput): Promise<void> {
   await writeAuditLog(db, {
     action: input.action,
     entityId: input.entityId,
     entityType: input.entityType,
     metadata: input.metadata,
     userId: input.userId,
-  })
+  });
 
-  // Dispatch to webhook endpoints owned by this user (true fire-and-forget)
   dispatchWebhooksForEvent(
     db,
     {
@@ -34,12 +32,12 @@ export async function emitEvent(db: DrizzleDb, input: EmitEventInput): Promise<v
       },
       eventType: input.action,
     },
-    input.userId
+    input.userId,
   ).catch((error) => {
-    logger.error('Webhook dispatch failed', {
+    logger.error("Webhook dispatch failed", {
       action: input.action,
       entityId: input.entityId,
       error,
-    })
-  })
+    });
+  });
 }

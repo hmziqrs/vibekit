@@ -1,146 +1,138 @@
 <script lang="ts">
-  import SeoHead from '$lib/components/seo-head.svelte'
-  import Footer from '$lib/components/footer.svelte'
-  import { enhance } from '$app/forms'
-  import { contactSchema } from '$lib/validators/contact'
+  import ContactPage from "@hmziqrs/brand-svelte/blocks/content/contact-page.svelte";
+  import Section from "@hmziqrs/brand-svelte/blocks/site/section.svelte";
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import { Alert, AlertDescription } from "@hmziqrs/brand-svelte/ui/alert";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { Field, FieldError, FieldLabel } from "@hmziqrs/brand-svelte/ui/field";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import { Textarea } from "@hmziqrs/brand-svelte/ui/textarea";
+  import { type } from "@hmziqrs/brand-core/recipes";
+  
+  import { enhance, type SubmitFunction } from "$app/forms";
+  import { contactPage } from "#lib/pages.ts";
+  import { contact_email } from "#lib/paraglide/messages/contact_email.js";
+  import { contact_email_placeholder } from "#lib/paraglide/messages/contact_email_placeholder.js";
+  import { contact_form_title } from "#lib/paraglide/messages/contact_form_title.js";
+  import { contact_lede } from "#lib/paraglide/messages/contact_lede.js";
+  import { contact_message } from "#lib/paraglide/messages/contact_message.js";
+  import { contact_message_placeholder } from "#lib/paraglide/messages/contact_message_placeholder.js";
+  import { contact_name } from "#lib/paraglide/messages/contact_name.js";
+  import { contact_name_placeholder } from "#lib/paraglide/messages/contact_name_placeholder.js";
+  import { contact_send } from "#lib/paraglide/messages/contact_send.js";
+  import { contact_sending } from "#lib/paraglide/messages/contact_sending.js";
+  import { contact_subject } from "#lib/paraglide/messages/contact_subject.js";
+  import { contact_subject_placeholder } from "#lib/paraglide/messages/contact_subject_placeholder.js";
+  import { contact_success_body } from "#lib/paraglide/messages/contact_success_body.js";
+  import { contact_success_title } from "#lib/paraglide/messages/contact_success_title.js";
+  import { contactSchema } from "#lib/validators/contact.ts";
 
-  const { form } = $props()
+  const { form } = $props();
 
-  let clientErrors = $state<Record<string, string>>({})
+  let clientErrors = $state<Record<string, string>>({});
+  let submitting = $state(false);
   const serverErrors = $derived<Record<string, string>>(
-    Object.fromEntries((form?.errors ?? []).map((e: { field: string; message: string }) => [e.field, e.message])),
-  )
-  const errors = $derived<Record<string, string>>({ ...serverErrors, ...clientErrors })
-  const generalError = $derived(errors[''] ?? '')
-  const values = $derived<Record<string, string>>(form?.values ?? {})
-  const success = $derived(form?.success ?? false)
-  let submitting = $state(false)
+    Object.fromEntries((form?.errors ?? []).map((error) => [error.field, error.message])),
+  );
+  const errors = $derived<Record<string, string>>({ ...serverErrors, ...clientErrors });
+  const generalError = $derived(errors[""] ?? "");
+  const values = $derived<Record<string, string>>(form?.values ?? {});
+  const success = $derived(form?.success ?? false);
 
-  function handleEnhance({
-    cancel,
-    formElement,
-  }: {
-    cancel: () => void
-    formElement: HTMLFormElement
-  }) {
-    clientErrors = {}
-    const formData = new FormData(formElement)
-    const data = Object.fromEntries(formData)
-
-    const result = contactSchema.safeParse(data)
+  const submit: SubmitFunction = ({ cancel, formData }) => {
+    clientErrors = {};
+    const result = contactSchema.safeParse(Object.fromEntries(formData));
     if (!result.success) {
-      clientErrors = Object.fromEntries(
-        result.error.issues.map((i) => [i.path[0] as string, i.message]),
-      )
-      cancel()
-      return
+      clientErrors = Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
+      cancel();
+      return;
     }
+    submitting = true;
+    return async ({ update }) => {
+      try {
+        await update();
+      } finally {
+        submitting = false;
+      }
+    };
+  };
 
-    submitting = true
-    return async ({ update }: { update: (opts?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void> }) => {
-      await update()
-      submitting = false
-    }
-  }
+  const page = $derived({ ...contactPage(), paragraphs: [contact_lede()] });
 </script>
 
-<SeoHead
-  description="Get in touch with the Vibekit team."
-  title="Contact"
-/>
-
-<div class="animate-fade-in-up mx-auto max-w-2xl px-6 py-24">
-  <h1 class="mb-2 text-3xl font-bold text-text-primary">Contact us</h1>
-  <p class="mb-10 text-text-muted">Send us a message and we'll get back to you soon.</p>
-
-  {#if success}
-    <div class="rounded-xl border border-brand/30 bg-brand/5 p-6 text-center">
-      <h2 class="mb-2 text-lg font-semibold text-text-primary">Message sent!</h2>
-      <p class="text-text-muted">Thank you for reaching out. We'll respond within 24 hours.</p>
-    </div>
-  {:else}
-    {#if generalError}
-      <div class="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
-        {generalError}
-      </div>
-    {/if}
-    <form method="POST" use:enhance={handleEnhance} class="space-y-6" novalidate>
-      <div>
-        <label for="name" class="mb-2 block text-sm font-medium text-text-secondary">Name</label>
-        <input
-          type="text"
-          id="name"
-          name="name"
-          value={values.name ?? ''}
-          aria-invalid={errors.name ? 'true' : 'false'}
-          aria-describedby={errors.name ? 'name-error' : undefined}
-          class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          placeholder="Your name"
-        />
-        {#if errors.name}
-          <p id="name-error" class="mt-1 text-[12px] text-destructive">{errors.name}</p>
+<ContactPage data={page}>
+  {#snippet after()}
+    <Section width="narrow" class="pb-16">
+      <h2 class={type.title}>{contact_form_title()}</h2>
+      {#if success}
+        <div role="status">
+          <StatusPanel as="h3" tone="success" title={contact_success_title()} lede={contact_success_body()} />
+        </div>
+      {:else}
+        {#if generalError}
+          <Alert variant="destructive"><AlertDescription>{generalError}</AlertDescription></Alert>
         {/if}
-      </div>
-
-      <div>
-        <label for="email" class="mb-2 block text-sm font-medium text-text-secondary">Email</label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          value={values.email ?? ''}
-          aria-invalid={errors.email ? 'true' : 'false'}
-          aria-describedby={errors.email ? 'email-error' : undefined}
-          class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          placeholder="you@example.com"
-        />
-        {#if errors.email}
-          <p id="email-error" class="mt-1 text-[12px] text-destructive">{errors.email}</p>
-        {/if}
-      </div>
-
-      <div>
-        <label for="subject" class="mb-2 block text-sm font-medium text-text-secondary">Subject</label>
-        <input
-          type="text"
-          id="subject"
-          name="subject"
-          value={values.subject ?? ''}
-          aria-invalid={errors.subject ? 'true' : 'false'}
-          aria-describedby={errors.subject ? 'subject-error' : undefined}
-          class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          placeholder="How can we help?"
-        />
-        {#if errors.subject}
-          <p id="subject-error" class="mt-1 text-[12px] text-destructive">{errors.subject}</p>
-        {/if}
-      </div>
-
-      <div>
-        <label for="message" class="mb-2 block text-sm font-medium text-text-secondary">Message</label>
-        <textarea
-          id="message"
-          name="message"
-          rows="5"
-          aria-invalid={errors.message ? 'true' : 'false'}
-          aria-describedby={errors.message ? 'message-error' : undefined}
-          class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          placeholder="Tell us more..."
-        >{values.message ?? ''}</textarea>
-        {#if errors.message}
-          <p id="message-error" class="mt-1 text-[12px] text-destructive">{errors.message}</p>
-        {/if}
-      </div>
-
-      <button
-        type="submit"
-        disabled={submitting}
-        class="rounded-xl bg-brand px-7 py-3 text-[14px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover disabled:opacity-50"
-      >
-        {submitting ? 'Sending...' : 'Send message'}
-      </button>
-    </form>
-  {/if}
-</div>
-
-<Footer />
+        <form method="POST" {@attach enhance(submit)} class="flex flex-col gap-6" novalidate>
+        <Field>
+          <FieldLabel for="name">{contact_name()}</FieldLabel>
+          <Input
+            type="text"
+            id="name"
+            name="name"
+            required
+            value={values["name"] ?? ""}
+            placeholder={contact_name_placeholder()}
+            aria-invalid={Boolean(errors["name"])}
+            aria-describedby={errors["name"] ? "name-error" : undefined}
+          />
+          {#if errors["name"]}<FieldError id="name-error">{errors["name"]}</FieldError>{/if}
+        </Field>
+        <Field>
+          <FieldLabel for="email">{contact_email()}</FieldLabel>
+          <Input
+            type="email"
+            id="email"
+            name="email"
+            required
+            value={values["email"] ?? ""}
+            placeholder={contact_email_placeholder()}
+            aria-invalid={Boolean(errors["email"])}
+            aria-describedby={errors["email"] ? "email-error" : undefined}
+          />
+          {#if errors["email"]}<FieldError id="email-error">{errors["email"]}</FieldError>{/if}
+        </Field>
+        <Field>
+          <FieldLabel for="subject">{contact_subject()}</FieldLabel>
+          <Input
+            type="text"
+            id="subject"
+            name="subject"
+            required
+            value={values["subject"] ?? ""}
+            placeholder={contact_subject_placeholder()}
+            aria-invalid={Boolean(errors["subject"])}
+            aria-describedby={errors["subject"] ? "subject-error" : undefined}
+          />
+          {#if errors["subject"]}<FieldError id="subject-error">{errors["subject"]}</FieldError>{/if}
+        </Field>
+        <Field>
+          <FieldLabel for="message">{contact_message()}</FieldLabel>
+          <Textarea
+            id="message"
+            name="message"
+            rows={5}
+            value={values["message"] ?? ""}
+            placeholder={contact_message_placeholder()}
+            aria-invalid={Boolean(errors["message"])}
+            aria-describedby={errors["message"] ? "message-error" : undefined}
+          />
+          {#if errors["message"]}<FieldError id="message-error">{errors["message"]}</FieldError>{/if}
+        </Field>
+          <Button type="submit" class="self-start" disabled={submitting}>
+            {submitting ? contact_sending() : contact_send()}
+          </Button>
+        </form>
+      {/if}
+    </Section>
+  {/snippet}
+</ContactPage>

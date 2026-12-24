@@ -1,29 +1,32 @@
-import { eq } from 'drizzle-orm'
-import webpush from 'web-push'
+import { eq } from "drizzle-orm";
+import webpush from "web-push";
 
-import { pushSubscription } from './db/schema'
-import type { AppDb } from './services/types'
-import { uuid } from './uuid'
+import { pushSubscription } from "./db/tables/mail.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { uuid } from "./uuid.ts";
 
-export function configureWebPush(
-  vapidPublicKey: string,
-  vapidPrivateKey: string,
-  vapidSubject: string
-) {
-  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey)
+let configured = false;
+
+export function configureWebPush(vapidPublicKey: string, vapidPrivateKey: string, vapidSubject: string) {
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  configured = true;
+}
+
+export function isWebPushConfigured(): boolean {
+  return configured;
 }
 
 export async function subscribeToPush(
-  db: AppDb,
+  db: Db,
   input: {
-    auth: string
-    endpoint: string
-    p256dh: string
-    userAgent?: string
-    userId: string
-  }
+    auth: string;
+    endpoint: string;
+    p256dh: string;
+    userAgent?: string;
+    userId: string;
+  },
 ) {
-  const id = uuid()
+  const id = uuid();
   await db
     .insert(pushSubscription)
     .values({
@@ -35,32 +38,32 @@ export async function subscribeToPush(
       userId: input.userId,
     })
     .onConflictDoUpdate({
-      set: { auth: input.auth, p256dh: input.p256dh, userAgent: input.userAgent ?? null },
+      set: { auth: input.auth, p256dh: input.p256dh, userAgent: input.userAgent ?? null, userId: input.userId },
       target: [pushSubscription.endpoint],
-    })
+    });
 
-  return { id }
+  return { id };
 }
 
-export async function unsubscribeFromPush(db: AppDb, endpoint: string) {
-  await db.delete(pushSubscription).where(eq(pushSubscription.endpoint, endpoint))
+export async function unsubscribeFromPush(db: Db, endpoint: string) {
+  await db.delete(pushSubscription).where(eq(pushSubscription.endpoint, endpoint));
 }
 
-export async function getUserPushSubscriptions(db: AppDb, userId: string) {
-  return db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId)).limit(50)
+export async function getUserPushSubscriptions(db: Db, userId: string) {
+  return db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId)).limit(50);
 }
 
 export async function sendPushNotification(
-  db: AppDb,
+  db: Db,
   userId: string,
   payload: {
-    body?: string
-    data?: Record<string, unknown>
-    icon?: string
-    title: string
-  }
+    body?: string;
+    data?: Record<string, unknown>;
+    icon?: string;
+    title: string;
+  },
 ) {
-  const subs = await getUserPushSubscriptions(db, userId)
+  const subs = await getUserPushSubscriptions(db, userId);
   const results = await Promise.allSettled(
     subs.map((sub) =>
       webpush.sendNotification(
@@ -68,34 +71,31 @@ export async function sendPushNotification(
           endpoint: sub.endpoint,
           keys: { auth: sub.auth, p256dh: sub.p256dh },
         },
-        JSON.stringify(payload)
-      )
-    )
-  )
+        JSON.stringify(payload),
+      ),
+    ),
+  );
 
-  // Remove invalid subscriptions (410 Gone or 404 Not Found)
   const invalidSubs = results
     .map((result, index) => {
-      if (result.status === 'rejected') {
-        const error = result.reason as { statusCode?: number }
+      if (result.status === "rejected") {
+        const error = result.reason as { statusCode?: number };
         if (error.statusCode === 410 || error.statusCode === 404) {
-          return subs[index]
+          return subs[index];
         }
       }
-      return null
+      return null;
     })
-    .filter((s): s is (typeof subs)[0] => s !== null)
+    .filter((s): s is (typeof subs)[0] => s !== null);
 
   if (invalidSubs.length > 0) {
     await Promise.all(
-      invalidSubs.map((sub) =>
-        db.delete(pushSubscription).where(eq(pushSubscription.endpoint, sub.endpoint))
-      )
-    )
+      invalidSubs.map((sub) => db.delete(pushSubscription).where(eq(pushSubscription.endpoint, sub.endpoint))),
+    );
   }
 
   return {
-    sent: results.filter((r) => r.status === 'fulfilled').length,
+    sent: results.filter((r) => r.status === "fulfilled").length,
     total: subs.length,
-  }
+  };
 }

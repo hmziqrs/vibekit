@@ -1,171 +1,150 @@
 <script lang="ts">
-  import { createMutation, createQuery } from '@tanstack/svelte-query'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_created } from "#lib/paraglide/messages/admin_common_created.js";
+  import { admin_common_pending } from "#lib/paraglide/messages/admin_common_pending.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_webhooks_all_statuses } from "#lib/paraglide/messages/admin_webhooks_all_statuses.js";
+  import { admin_webhooks_attempts } from "#lib/paraglide/messages/admin_webhooks_attempts.js";
+  import { admin_webhooks_empty } from "#lib/paraglide/messages/admin_webhooks_empty.js";
+  import { admin_webhooks_event } from "#lib/paraglide/messages/admin_webhooks_event.js";
+  import { admin_webhooks_event_filter } from "#lib/paraglide/messages/admin_webhooks_event_filter.js";
+  import { admin_webhooks_event_placeholder } from "#lib/paraglide/messages/admin_webhooks_event_placeholder.js";
+  import { admin_webhooks_failed } from "#lib/paraglide/messages/admin_webhooks_failed.js";
+  import { admin_webhooks_http_code } from "#lib/paraglide/messages/admin_webhooks_http_code.js";
+  import { admin_webhooks_load_failed } from "#lib/paraglide/messages/admin_webhooks_load_failed.js";
+  import { admin_webhooks_next_retry } from "#lib/paraglide/messages/admin_webhooks_next_retry.js";
+  import { admin_webhooks_refresh } from "#lib/paraglide/messages/admin_webhooks_refresh.js";
+  import { admin_webhooks_retry } from "#lib/paraglide/messages/admin_webhooks_retry.js";
+  import { admin_webhooks_retry_failed } from "#lib/paraglide/messages/admin_webhooks_retry_failed.js";
+  import { admin_webhooks_retrying } from "#lib/paraglide/messages/admin_webhooks_retrying.js";
+  import { admin_webhooks_status_filter } from "#lib/paraglide/messages/admin_webhooks_status_filter.js";
+  import { admin_webhooks_subtitle } from "#lib/paraglide/messages/admin_webhooks_subtitle.js";
+  import { admin_webhooks_success } from "#lib/paraglide/messages/admin_webhooks_success.js";
+  import { admin_webhooks_title } from "#lib/paraglide/messages/admin_webhooks_title.js";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createMutation, createQuery } from "@tanstack/svelte-query";
 
-  const { isSuccess, isPending, error, data, refetch } = createQuery(() => ({
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if ($state.snapshot(statusFilter)) params.set('status', statusFilter)
-      if ($state.snapshot(eventTypeFilter)) params.set('eventType', eventTypeFilter)
-      const res = await fetch(`/api/admin/webhooks/deliveries?${params.toString()}`)
-      if (!res.ok) throw new Error('Failed to fetch deliveries')
-      return (await res.json()) as {
-        deliveries: {
-          attemptCount: number
-          createdAt: string
-          endpointId: string
-          eventType: string
-          id: string
-          nextRetryAt: string | null
-          responseBody: string | null
-          statusCode: number | null
-          status: string
-        }[]
-      }
-    },
-    queryKey: ['admin-webhook-deliveries'],
-  }))
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { param, setQuery } from "#src/routes/(admin)/_admin/query.ts";
+  import SelectField from "#src/routes/(admin)/_admin/select-field.svelte";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
+  import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
 
-  let statusFilter = $state('')
-  let eventTypeFilter = $state('')
+  interface Delivery {
+    attemptCount: number;
+    createdAt: string;
+    eventType: string;
+    id: string;
+    nextRetryAt: string | null;
+    statusCode: number | null;
+    status: string;
+  }
+
+  const statusFilter = $derived(param("status"));
+  const eventTypeFilter = $derived(param("eventType"));
+  let eventTypeDraft = $derived(eventTypeFilter);
+
+  const deliveriesQuery = createQuery(() => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.set("status", statusFilter);
+    if (eventTypeFilter) params.set("eventType", eventTypeFilter);
+    return {
+      queryFn: () =>
+        getJson<{ deliveries: Delivery[] }>(`/api/admin/webhooks/deliveries?${params}`, admin_webhooks_load_failed()),
+      queryKey: ["admin-webhook-deliveries", statusFilter, eventTypeFilter],
+    };
+  });
 
   const retryMutation = createMutation(() => ({
-    mutationFn: async (deliveryId: string) => {
-      const res = await fetch(`/api/admin/webhooks/${deliveryId}/retry`, { method: 'POST' })
-      if (!res.ok) throw new Error('Retry failed')
-      return await res.json()
-    },
-    onSuccess: () => refetch(),
-  }))
+    mutationFn: (id: string) => send(`/api/admin/webhooks/${id}/retry`, "POST", admin_webhooks_retry_failed()),
+    onSuccess: () => deliveriesQuery.refetch(),
+  }));
 
-  const statusColors: Record<string, string> = {
-    failed: 'bg-destructive/15 text-destructive',
-    pending: 'bg-warning/15 text-warning',
-    retrying: 'bg-warning/15 text-warning',
-    success: 'bg-success/15 text-success',
+  function refresh(event: SubmitEvent) {
+    event.preventDefault();
+    if (eventTypeDraft === eventTypeFilter) void deliveriesQuery.refetch();
+    else setQuery({ eventType: eventTypeDraft });
   }
+
+  function stamp(value: string): string {
+    return formatDate(value, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  const statusOptions = $derived([
+    { value: "", label: admin_webhooks_all_statuses() },
+    { value: "success", label: admin_webhooks_success() },
+    { value: "failed", label: admin_webhooks_failed() },
+    { value: "retrying", label: admin_webhooks_retrying() },
+    { value: "pending", label: admin_common_pending() },
+  ]);
+
+  const columns = $derived([
+    { key: "event", label: admin_webhooks_event() },
+    { key: "status", label: admin_common_status() },
+    { key: "code", label: admin_webhooks_http_code() },
+    { key: "attempts", label: admin_webhooks_attempts() },
+    { key: "next", label: admin_webhooks_next_retry() },
+    { key: "created", label: admin_common_created() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 </script>
 
-<div class="space-y-6">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-xl font-semibold text-text-primary">Webhook Deliveries</h1>
-      <p class="mt-1 text-sm text-text-muted">Monitor all webhook delivery attempts across the platform</p>
-    </div>
-  </div>
-
-  <!-- Filters -->
-  <div class="flex flex-wrap items-center gap-3">
-    <select
-      aria-label="Filter by delivery status"
-      bind:value={statusFilter}
-      class="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary"
-      onchange={() => refetch()}
-    >
-      <option value="">All Statuses</option>
-      <option value="success">Success</option>
-      <option value="failed">Failed</option>
-      <option value="retrying">Retrying</option>
-      <option value="pending">Pending</option>
-    </select>
-
-    <input
-      type="text"
-      placeholder="Filter by event type..."
-      bind:value={eventTypeFilter}
-      aria-label="Filter by event type"
-      class="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary"
-      onkeydown={(e) => e.key === 'Enter' && refetch()}
-    />
-
-    <button
-      onclick={() => refetch()}
-      class="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand-hover"
-    >
-      Refresh
-    </button>
-  </div>
-
-  {#if retryMutation.isError}
-    <p class="rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{retryMutation.error?.message ?? 'Retry failed'}</p>
+{#snippet cell(row: Delivery, key: string)}
+  {#if key === "event"}
+    <code dir="ltr" class="text-xs">{row.eventType}</code>
+  {:else if key === "status"}
+    <StatusTag status={row.status} />
+  {:else if key === "code"}
+    {row.statusCode ?? "-"}
+  {:else if key === "attempts"}
+    {row.attemptCount}
+  {:else if key === "next"}
+    {row.nextRetryAt ? stamp(row.nextRetryAt) : "-"}
+  {:else if key === "created"}
+    {stamp(row.createdAt)}
+  {:else if row.status !== "success"}
+    <Button variant="outline" size="xs" disabled={retryMutation.isPending} onclick={() => retryMutation.mutate(row.id)}>
+      {admin_webhooks_retry()}
+    </Button>
   {/if}
+{/snippet}
 
-  {#if isPending}
-    <div class="flex items-center justify-center py-12">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent"></div>
-    </div>
-  {:else if error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load webhook deliveries.</p>
-      <button
-        onclick={() => refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if isSuccess && data}
-    {#if data.deliveries.length === 0}
-      <div class="rounded-lg border border-border bg-surface p-8 text-center">
-        <p class="text-sm text-text-muted">No webhook deliveries found</p>
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_webhooks_title()} description={admin_webhooks_subtitle()} />
+    <form onsubmit={refresh} class="flex flex-wrap items-end gap-3">
+      <SelectField
+        label={admin_webhooks_status_filter()}
+        hideLabel
+        value={statusFilter}
+        options={statusOptions}
+        onChange={(value) => setQuery({ status: value })}
+      />
+      <div class="[&_label]:sr-only">
+        <TextField
+          label={admin_webhooks_event_filter()}
+          placeholder={admin_webhooks_event_placeholder()}
+          bind:value={eventTypeDraft}
+        />
       </div>
-    {:else}
-      <div class="overflow-hidden rounded-lg border border-border">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="border-b border-border bg-surface-deep">
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Event</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Status</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">HTTP Code</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Attempts</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Next Retry</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Created</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            {#each data.deliveries as delivery (delivery.id)}
-              <tr class="bg-surface hover:bg-surface-deep/50">
-                <td class="px-4 py-3">
-                  <code class="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-text-secondary"
-                    >{delivery.eventType}</code
-                  >
-                </td>
-                <td class="px-4 py-3">
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {statusColors[delivery.status] ?? 'bg-white/[0.06] text-text-muted'}"
-                  >
-                    {delivery.status}
-                  </span>
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {delivery.statusCode ?? '-'}
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {delivery.attemptCount}
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {delivery.nextRetryAt ? formatDate(delivery.nextRetryAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {formatDate(delivery.createdAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                </td>
-                <td class="px-4 py-3">
-                  {#if delivery.status !== 'success'}
-                    <button
-                      onclick={() => retryMutation.mutate(delivery.id)}
-                      disabled={retryMutation.isPending}
-                      class="rounded px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10 disabled:opacity-50"
-                    >
-                      Retry
-                    </button>
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <Button type="submit">{admin_webhooks_refresh()}</Button>
+    </form>
+    {#if retryMutation.isError}
+      <Notice tone="destructive" title={retryMutation.error.message} />
     {/if}
-  {/if}
-</div>
+    <ListTable
+      {columns}
+      {cell}
+      rows={deliveriesQuery.data?.deliveries ?? []}
+      status={deliveriesQuery.status}
+      errorTitle={admin_webhooks_load_failed()}
+      onRetry={() => deliveriesQuery.refetch()}
+      emptyText={admin_webhooks_empty()}
+    />
+  </div>
+</AppPage>

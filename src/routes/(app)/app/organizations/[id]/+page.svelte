@@ -1,424 +1,355 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { page } from '$app/state'
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_email } from "#lib/paraglide/messages/common_email.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { common_joined } from "#lib/paraglide/messages/common_joined.js";
+  import { common_name } from "#lib/paraglide/messages/common_name.js";
+  import { common_remove } from "#lib/paraglide/messages/common_remove.js";
+  import { common_revoke } from "#lib/paraglide/messages/common_revoke.js";
+  import { common_revoking } from "#lib/paraglide/messages/common_revoking.js";
+  import { common_role } from "#lib/paraglide/messages/common_role.js";
+  import { common_sending } from "#lib/paraglide/messages/common_sending.js";
+  import { invitations_load_failed } from "#lib/paraglide/messages/invitations_load_failed.js";
+  import { members_change_role } from "#lib/paraglide/messages/members_change_role.js";
+  import { members_email_placeholder } from "#lib/paraglide/messages/members_email_placeholder.js";
+  import { members_invite } from "#lib/paraglide/messages/members_invite.js";
+  import { members_invite_failed } from "#lib/paraglide/messages/members_invite_failed.js";
+  import { members_invite_heading } from "#lib/paraglide/messages/members_invite_heading.js";
+  import { members_invite_sent } from "#lib/paraglide/messages/members_invite_sent.js";
+  import { members_invited } from "#lib/paraglide/messages/members_invited.js";
+  import { members_load_failed } from "#lib/paraglide/messages/members_load_failed.js";
+  import { members_pending_title } from "#lib/paraglide/messages/members_pending_title.js";
+  import { members_remove_description } from "#lib/paraglide/messages/members_remove_description.js";
+  import { members_remove_failed } from "#lib/paraglide/messages/members_remove_failed.js";
+  import { members_remove_title } from "#lib/paraglide/messages/members_remove_title.js";
+  import { members_revoke_failed } from "#lib/paraglide/messages/members_revoke_failed.js";
+  import { members_role_failed } from "#lib/paraglide/messages/members_role_failed.js";
+  import { members_title } from "#lib/paraglide/messages/members_title.js";
+  import { nav_app_organizations } from "#lib/paraglide/messages/nav_app_organizations.js";
+  import { nav_app_settings } from "#lib/paraglide/messages/nav_app_settings.js";
+  import { orgs_created_on } from "#lib/paraglide/messages/orgs_created_on.js";
+  import { orgs_leave } from "#lib/paraglide/messages/orgs_leave.js";
+  import { orgs_leave_description } from "#lib/paraglide/messages/orgs_leave_description.js";
+  import { orgs_leave_failed } from "#lib/paraglide/messages/orgs_leave_failed.js";
+  import { orgs_leave_title } from "#lib/paraglide/messages/orgs_leave_title.js";
+  import { orgs_load_one_failed } from "#lib/paraglide/messages/orgs_load_one_failed.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
-  import { hasPermission, type OrgRole } from '$lib/permissions'
-  import { getRoleBadgeColor } from '$lib/utils'
-  import { inviteMemberSchema } from '$lib/validators/organization'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { hasPermission, type OrgRole } from "#lib/permissions.ts";
+  import { inviteMemberSchema } from "#lib/validators/organization.ts";
+  import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
+  import FieldSelect from "#src/routes/(app)/field-select.svelte";
+  import { roleLabel } from "#src/routes/(app)/labels.ts";
 
   interface OrgDetail {
-    membership: { id: string; joinedAt: string; role: string }
-    organization: {
-      createdAt: string
-      description: string | null
-      id: string
-      name: string
-      ownerId: string
-      slug: string
-      updatedAt: string
-    }
+    membership: { role: string };
+    organization: { createdAt: string; description: string | null; id: string; name: string; slug: string };
   }
 
   interface OrgMember {
-    email: string
-    id: string
-    image: string | null
-    joinedAt: string
-    name: string
-    role: string
-    userId: string
+    email: string;
+    id: string;
+    joinedAt: string;
+    name: string;
+    role: string;
   }
 
-  let inviteEmail = $state('')
-  let inviteRole = $state('member')
-  let inviting = $state(false)
-  let inviteError = $state('')
-  let inviteSuccess = $state('')
-  let removingMemberId = $state('')
-  let changingRoleId = $state('')
-  let mutationError = $state('')
-  let leaving = $state(false)
-  let showLeaveDialog = $state(false)
+  interface Invitation {
+    createdAt: string;
+    email: string;
+    id: string;
+    role: string;
+  }
 
-  const orgId = $derived(page.params.id)
-  const queryClient = useQueryClient()
+  let inviteEmail = $state("");
+  let inviteRole = $state("member");
+  let inviting = $state(false);
+  let inviteError = $state("");
+  let inviteSuccess = $state("");
+  let changingRoleId = $state("");
+  let revokingId = $state("");
+  let mutationError = $state("");
+  let leaveOpen = $state(false);
+  let removeOpen = $state(false);
+  let removeTarget = $state<OrgMember | null>(null);
+
+  const orgId = $derived(page.params["id"]);
+  const queryClient = useQueryClient();
 
   const orgQuery = createQuery(() => ({
-    queryFn: async (): Promise<OrgDetail> => {
-      const res = await fetch(`/api/orgs/${orgId}`)
-      if (!res.ok) throw new Error('Failed to fetch organization')
-      return (await res.json()) as OrgDetail
-    },
-    queryKey: ['organization', orgId],
-  }))
+    queryFn: () => request<OrgDetail>(`/api/orgs/${orgId}`, orgs_load_one_failed()),
+    queryKey: ["organization", orgId],
+  }));
 
   const membersQuery = createQuery(() => ({
     enabled: Boolean(orgQuery.data),
-    queryFn: async (): Promise<OrgMember[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/members`)
-      if (!res.ok) throw new Error('Failed to fetch members')
-      const data = (await res.json()) as { members: OrgMember[] }
-      return data.members
-    },
-    queryKey: ['organization-members', orgId],
-  }))
+    queryFn: async () =>
+      (await request<{ members: OrgMember[] }>(`/api/orgs/${orgId}/members`, members_load_failed())).members,
+    queryKey: ["organization-members", orgId],
+  }));
 
-  const canInvite = $derived(
-    Boolean(orgQuery.data && hasPermission(orgQuery.data.membership.role as OrgRole, 'org.members.invite'))
-  )
-  const canManageMembers = $derived(
-    Boolean(orgQuery.data && hasPermission(orgQuery.data.membership.role as OrgRole, 'org.members.manage'))
-  )
+  const role = $derived(orgQuery.data?.membership.role as OrgRole | undefined);
+  const canInvite = $derived(role ? hasPermission(role, "org.members.invite") : false);
+  const canManageMembers = $derived(role ? hasPermission(role, "org.members.manage") : false);
 
   const invitationsQuery = createQuery(() => ({
-    enabled: Boolean(orgQuery.data && canInvite),
-    queryFn: async (): Promise<{ id: string; email: string; role: string; createdAt: string; expiresAt: string }[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/invitations`)
-      if (!res.ok) return []
-      const data = (await res.json()) as { invitations: { id: string; email: string; role: string; createdAt: string; expiresAt: string }[] }
-      return data.invitations
-    },
-    queryKey: ['organization-invitations', orgId],
-  }))
+    enabled: canInvite,
+    queryFn: async () =>
+      (await request<{ invitations: Invitation[] }>(`/api/orgs/${orgId}/invitations`, invitations_load_failed()))
+        .invitations,
+    queryKey: ["organization-invitations", orgId],
+  }));
 
-  let revokingId = $state('')
+  const inviteRoles = $derived(["member", "admin", "viewer"].map((value) => ({ value, label: roleLabel(value) })));
+  const memberRoles = $derived(["admin", "member", "viewer"].map((value) => ({ value, label: roleLabel(value) })));
 
   async function revokeInvitation(invitationId: string) {
-    revokingId = invitationId
+    revokingId = invitationId;
     try {
-      const res = await fetch(`/api/orgs/${orgId}/invitations/${invitationId}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to revoke invitation')
-      await queryClient.invalidateQueries({ queryKey: ['organization-invitations', orgId] })
-    } catch {
-      mutationError = 'Failed to revoke invitation'
+      await request(`/api/orgs/${orgId}/invitations/${invitationId}`, members_revoke_failed(), "DELETE");
+      await queryClient.invalidateQueries({ queryKey: ["organization-invitations", orgId] });
+    } catch (error) {
+      mutationError = errorText(error, members_revoke_failed());
     } finally {
-      revokingId = ''
+      revokingId = "";
     }
   }
 
-  async function inviteMember() {
-    inviteError = ''
-    inviteSuccess = ''
-    const parsed = inviteMemberSchema.safeParse({ email: inviteEmail, role: inviteRole })
+  async function inviteMember(event: SubmitEvent) {
+    event.preventDefault();
+    inviteError = "";
+    inviteSuccess = "";
+    const parsed = inviteMemberSchema.safeParse({ email: inviteEmail, role: inviteRole });
     if (!parsed.success) {
-      inviteError = parsed.error.issues[0]?.message ?? 'Invalid input'
-      return
+      inviteError = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    inviting = true
-
+    inviting = true;
     try {
-      const res = await fetch(`/api/orgs/${orgId}/members/invite`, {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: { message?: string } }
-        inviteError = data.error?.message ?? 'Failed to send invitation'
-        return
-      }
-
-      inviteSuccess = `Invitation sent to ${inviteEmail}`
-      inviteEmail = ''
-      inviteRole = 'member'
-    } catch {
-      inviteError = 'Failed to send invitation'
+      await request(`/api/orgs/${orgId}/members/invite`, members_invite_failed(), "POST", parsed.data);
+      inviteSuccess = members_invite_sent({ email: inviteEmail });
+      inviteEmail = "";
+      inviteRole = "member";
+      await queryClient.invalidateQueries({ queryKey: ["organization-invitations", orgId] });
+    } catch (error) {
+      inviteError = errorText(error, members_invite_failed());
     } finally {
-      inviting = false
+      inviting = false;
     }
   }
 
-  async function removeMember(memberId: string, memberName: string) {
-    if (!confirm(`Remove ${memberName} from this organization?`)) return
-    mutationError = ''
-    removingMemberId = memberId
-    try {
-      const res = await fetch(`/api/orgs/${orgId}/members/${memberId}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to remove member')
-      await queryClient.invalidateQueries({ queryKey: ['organization-members', orgId] })
-    } catch {
-      mutationError = 'Failed to remove member'
-    } finally {
-      removingMemberId = ''
-    }
+  function removeMember() {
+    return attempt(async () => {
+      await request(`/api/orgs/${orgId}/members/${removeTarget?.id}`, members_remove_failed(), "DELETE");
+      await queryClient.invalidateQueries({ queryKey: ["organization-members", orgId] });
+    }, members_remove_failed());
   }
 
   async function changeRole(memberId: string, newRole: string) {
-    if (changingRoleId) return
-    changingRoleId = memberId
-    mutationError = ''
+    if (changingRoleId) return;
+    changingRoleId = memberId;
+    mutationError = "";
     try {
-      const res = await fetch(`/api/orgs/${orgId}/members/${memberId}`, {
-        body: JSON.stringify({ role: newRole }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      if (!res.ok) throw new Error('Failed to change role')
-      await queryClient.invalidateQueries({ queryKey: ['organization-members', orgId] })
-    } catch {
-      mutationError = 'Failed to change role'
-    } finally {
-      changingRoleId = ''
-    }
-  }
-
-  async function leaveOrganization() {
-    leaving = true
-    mutationError = ''
-    try {
-      const res = await fetch(`/api/orgs/${orgId}/leave`, { method: 'POST' })
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: { message?: string } }
-        throw new Error(data.error?.message ?? 'Failed to leave organization')
-      }
-      await queryClient.invalidateQueries({ queryKey: ['organization', orgId] })
-      goto('/app/organizations')
+      await request(`/api/orgs/${orgId}/members/${memberId}`, members_role_failed(), "PATCH", { role: newRole });
+      await queryClient.invalidateQueries({ queryKey: ["organization-members", orgId] });
     } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to leave organization'
-      showLeaveDialog = false
-      leaving = false
+      mutationError = errorText(error, members_role_failed());
+    } finally {
+      changingRoleId = "";
     }
   }
 
+  function leaveOrganization() {
+    return attempt(async () => {
+      await request(`/api/orgs/${orgId}/leave`, orgs_leave_failed(), "POST");
+      await queryClient.invalidateQueries({ queryKey: ["organization", orgId] });
+      await goto("/app/organizations");
+    }, orgs_leave_failed());
+  }
 </script>
 
-<div class="space-y-6">
+<AppPage>
   {#if orgQuery.isPending}
-    <div class="animate-pulse space-y-4">
-      <div class="h-8 w-64 rounded bg-white/[0.06]"></div>
-      <div class="h-4 w-96 rounded bg-white/[0.06]"></div>
-    </div>
+    <Skeleton shape="details" />
   {:else if orgQuery.isError}
-    <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center text-sm text-destructive">
-      Failed to load organization
-    </div>
+    <ErrorState size="compact" title={orgs_load_one_failed()} retry onRetry={() => void orgQuery.refetch()} />
   {:else if orgQuery.data}
-    {@const org = orgQuery.data.organization}
-    {@const membership = orgQuery.data.membership}
+    {const org = $derived(orgQuery.data.organization)}
+    {const membership = $derived(orgQuery.data.membership)}
+    <ConfirmAction
+      bind:open={leaveOpen}
+      title={orgs_leave_title()}
+      description={orgs_leave_description({ name: org.name })}
+      confirmLabel={orgs_leave_title()}
+      onConfirm={leaveOrganization}
+    />
+    <ConfirmAction
+      bind:open={removeOpen}
+      title={members_remove_title()}
+      description={members_remove_description({ name: removeTarget?.name ?? "" })}
+      confirmLabel={common_remove()}
+      onConfirm={removeMember}
+    />
 
-    <!-- Header -->
-    <div class="flex items-start justify-between">
-      <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl font-bold text-text-primary">{org.name}</h1>
-          <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {getRoleBadgeColor(membership.role)}">
-            {membership.role}
-          </span>
-        </div>
-        {#if org.description}
-          <p class="mt-1 text-sm text-text-muted">{org.description}</p>
+    <div class="flex flex-col gap-6">
+      {#snippet actions()}
+        <Tag>{roleLabel(membership.role)}</Tag>
+        {#if hasPermission(membership.role as OrgRole, "org.settings.read")}
+          <Button href="/app/organizations/{org.id}/settings" variant="outline">{nav_app_settings()}</Button>
         {/if}
-        <p class="mt-1 text-xs text-text-subtle">/{org.slug} &middot; Created {formatDate(org.createdAt)}</p>
-      </div>
-      <div class="flex gap-2">
-        {#if hasPermission(membership.role as OrgRole, 'org.settings.read')}
-          <a
-            href="/app/organizations/{org.id}/settings"
-            class="rounded-lg border border-white/[0.06] px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-white/[0.04]"
-          >
-            Settings
-          </a>
+        {#if membership.role !== "owner"}
+          <Button variant="destructive" onclick={() => (leaveOpen = true)}>{orgs_leave()}</Button>
         {/if}
-        {#if membership.role !== 'owner'}
-          <button
-            onclick={() => (showLeaveDialog = true)}
-            class="rounded-lg border border-destructive/30 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-          >
-            Leave
-          </button>
-        {/if}
-      </div>
-    </div>
-
-    <!-- Members Section -->
-    <div class="rounded-lg border border-white/[0.06] bg-surface">
-      <div class="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
-        <h2 class="text-base font-semibold text-text-primary">Members</h2>
-      </div>
+      {/snippet}
+      <AppPageHeader
+        title={org.name}
+        description={org.description || undefined} 
+        {actions}
+      />
+      <PageTrail crumbs={[{ label: nav_app_organizations(), href: "/app/organizations" }, { label: org.name }]} />
+      <p class="text-sm text-muted-foreground">
+        <bdi dir="ltr">/{org.slug}</bdi> · {orgs_created_on({ date: formatDate(org.createdAt) })}
+      </p>
 
       {#if mutationError}
-        <p class="mx-6 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
+        <Notice tone="destructive" title={mutationError} />
       {/if}
 
-      <!-- Invite Form -->
       {#if canInvite}
-        <form
-          class="border-b border-white/[0.06] px-6 py-4"
-          onsubmit={(e) => { e.preventDefault(); inviteMember() }}
-        >
-          <div class="flex items-end gap-3">
-            <div class="flex-1">
-              <label for="invite-email" class="mb-1.5 block text-xs font-medium text-text-secondary">Email</label>
-              <input
-                id="invite-email"
-                type="email"
-                bind:value={inviteEmail}
-                class="w-full rounded-lg border border-white/[0.06] bg-surface-base px-3 py-2 text-sm text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                placeholder="user@example.com"
-                required
-              />
-            </div>
-            <div>
-              <label for="invite-role" class="mb-1.5 block text-xs font-medium text-text-secondary">Role</label>
-              <select
-                id="invite-role"
-                bind:value={inviteRole}
-                class="rounded-lg border border-white/[0.06] bg-surface-base px-3 py-2 text-sm text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              >
-                <option value="member">Member</option>
-                <option value="admin">Admin</option>
-                <option value="viewer">Viewer</option>
-              </select>
-            </div>
-            <button
-              type="submit"
-              disabled={inviting || !inviteEmail.trim()}
-              class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-            >
-              {inviting ? 'Sending...' : 'Invite'}
-            </button>
+        <SettingsSection title={members_invite_heading()}>
+          <div class="p-4">
+            <form onsubmit={inviteMember} class="flex flex-col gap-4">
+              <FieldRow for="invite-email" label={common_email()}>
+                {#snippet control()}
+                  <Input id="invite-email" type="email" bind:value={inviteEmail} placeholder={members_email_placeholder()} required />
+                {/snippet}
+              </FieldRow>
+              <FieldRow for="invite-role" label={common_role()}>
+                {#snippet control()}
+                  <FieldSelect id="invite-role" bind:value={inviteRole} options={inviteRoles} />
+                {/snippet}
+              </FieldRow>
+              <div>
+                <Button type="submit" disabled={inviting || !inviteEmail.trim()}>
+                  {inviting ? common_sending() : members_invite()}
+                </Button>
+              </div>
+              {#if inviteError}
+                <Notice tone="destructive" title={inviteError} />
+              {/if}
+              {#if inviteSuccess}
+                <Notice tone="success" title={inviteSuccess} />
+              {/if}
+            </form>
           </div>
-          {#if inviteError}
-            <p class="mt-2 text-xs text-destructive">{inviteError}</p>
-          {/if}
-          {#if inviteSuccess}
-            <p class="mt-2 text-xs text-success">{inviteSuccess}</p>
-          {/if}
-        </form>
+        </SettingsSection>
       {/if}
 
-      <!-- Members List -->
+      <h2 class="text-lg font-medium">{members_title()}</h2>
       {#if membersQuery.isPending}
-        <div class="space-y-0 p-6">
-          {#each Array(3) as _}
-            <div class="flex items-center gap-3 py-3">
-              <div class="h-8 w-8 animate-pulse rounded-full bg-white/[0.06]"></div>
-              <div class="h-4 w-32 animate-pulse rounded bg-white/[0.06]"></div>
-            </div>
-          {/each}
-        </div>
+        <Skeleton shape="table-rows" rows={3} />
       {:else if membersQuery.error}
-        <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-          <p class="text-[14px] text-destructive">Failed to load members.</p>
-          <button
-            onclick={() => membersQuery.refetch()}
-            class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-          >
-            Try again
-          </button>
-        </div>
+        <ErrorState size="compact" title={members_load_failed()} retry onRetry={() => void membersQuery.refetch()} />
       {:else}
-        <div class="divide-y divide-white/[0.04]">
-          {#each membersQuery.data ?? [] as member (member.id)}
-            <div class="flex items-center justify-between px-6 py-3">
-              <div class="flex items-center gap-3">
-                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[12px] font-medium text-text-secondary">
-                  {member.name?.charAt(0)?.toUpperCase() || '?'}
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-text-primary">{member.name}</p>
-                  <p class="text-xs text-text-subtle">{member.email}</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-3">
-                {#if member.role !== 'owner' && canManageMembers}
-                  <select
-                    aria-label="Change role"
-                    value={member.role}
-                    disabled={changingRoleId === member.id}
-                    onchange={(e) => changeRole(member.id, (e.target as HTMLSelectElement).value)}
-                    class="rounded border border-white/[0.06] bg-surface-base px-2 py-1 text-xs text-text-secondary focus:border-brand focus:outline-none disabled:opacity-50"
-                  >
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
-                    <option value="viewer">Viewer</option>
-                  </select>
-                  <button
-                    onclick={() => removeMember(member.id, member.name)}
-                    disabled={removingMemberId === member.id}
-                    class="rounded px-2 py-1 text-xs text-text-subtle transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                  >
-                    Remove
-                  </button>
-                {:else}
-                  <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {getRoleBadgeColor(member.role)}">
-                    {member.role}
-                  </span>
-                {/if}
-                <span class="text-[11px] text-text-faint">Joined {formatDate(member.joinedAt)}</span>
-              </div>
-            </div>
-          {/each}
-        </div>
+        <AppTableFrame>
+          <Table.Root>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>{common_name()}</Table.Head>
+                <Table.Head>{common_role()}</Table.Head>
+                <Table.Head>{common_joined()}</Table.Head>
+                <Table.Head class="text-end">{common_actions()}</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each membersQuery.data ?? [] as member (member.id)}
+                {const manageable = $derived(member.role !== "owner" && canManageMembers)}
+                <Table.Row>
+                  <Table.Cell>
+                    <span class="block font-medium"><bdi>{member.name}</bdi></span>
+                    <span class="block text-sm text-muted-foreground"><bdi>{member.email}</bdi></span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    {#if manageable}
+                      <FieldSelect
+                        aria-label={members_change_role()}
+                        value={member.role}
+                        disabled={changingRoleId === member.id}
+                        options={memberRoles}
+                        onchange={(event) => changeRole(member.id, event.currentTarget.value)}
+                      />
+                    {:else}
+                      <Tag>{roleLabel(member.role)}</Tag>
+                    {/if}
+                  </Table.Cell>
+                  <Table.Cell>{formatDate(member.joinedAt)}</Table.Cell>
+                  <Table.Cell class="text-end">
+                    {#if manageable}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onclick={() => {
+                          removeTarget = member;
+                          removeOpen = true;
+                        }}
+                      >
+                        {common_remove()}
+                      </Button>
+                    {/if}
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </AppTableFrame>
+      {/if}
+
+      {#if canInvite && invitationsQuery.data && invitationsQuery.data.length > 0}
+        <h2 class="text-lg font-medium">{members_pending_title()}</h2>
+        <AppTableFrame>
+          <Table.Root>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>{common_email()}</Table.Head>
+                <Table.Head>{common_role()}</Table.Head>
+                <Table.Head>{members_invited()}</Table.Head>
+                <Table.Head class="text-end">{common_actions()}</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each invitationsQuery.data as invitation (invitation.id)}
+                <Table.Row>
+                  <Table.Cell><bdi>{invitation.email}</bdi></Table.Cell>
+                  <Table.Cell>{roleLabel(invitation.role)}</Table.Cell>
+                  <Table.Cell>{formatDate(invitation.createdAt)}</Table.Cell>
+                  <Table.Cell class="text-end">
+                    <Button variant="ghost" size="sm" disabled={revokingId === invitation.id} onclick={() => revokeInvitation(invitation.id)}>
+                      {revokingId === invitation.id ? common_revoking() : common_revoke()}
+                    </Button>
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </AppTableFrame>
       {/if}
     </div>
-
-    <!-- Pending Invitations -->
-    {#if canInvite && invitationsQuery.data && invitationsQuery.data.length > 0}
-      <div class="rounded-lg border border-white/[0.06] bg-surface">
-        <div class="border-b border-white/[0.06] px-6 py-4">
-          <h2 class="text-base font-semibold text-text-primary">Pending Invitations</h2>
-        </div>
-        <div class="divide-y divide-white/[0.04]">
-          {#each invitationsQuery.data as inv (inv.id)}
-            <div class="flex items-center justify-between px-6 py-3">
-              <div>
-                <p class="text-sm font-medium text-text-primary">{inv.email}</p>
-                <p class="text-[11px] text-text-subtle">{inv.role} &middot; Invited {formatDate(inv.createdAt)}</p>
-              </div>
-              <button
-                onclick={() => revokeInvitation(inv.id)}
-                disabled={revokingId === inv.id}
-                class="rounded px-2 py-1 text-xs text-text-subtle transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-              >
-                {revokingId === inv.id ? 'Revoking...' : 'Revoke'}
-              </button>
-            </div>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    <!-- Leave Organization Dialog -->
-    {#if showLeaveDialog}
-      <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Leave organization"
-      >
-        <div class="w-full max-w-md rounded-xl border border-white/[0.06] bg-surface p-6 shadow-xl">
-          <h2 class="text-lg font-semibold text-text-primary">Leave Organization</h2>
-          <p class="mt-2 text-[13px] text-text-muted">
-            Are you sure you want to leave <span class="font-medium text-text-secondary">{org.name}</span>?
-            You will lose access to all organization resources.
-          </p>
-
-          {#if mutationError}
-            <p class="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">{mutationError}</p>
-          {/if}
-
-          <div class="mt-5 flex justify-end gap-3">
-            <button
-              class="rounded-lg border border-white/[0.06] px-4 py-2 text-[13px] font-medium text-text-secondary transition-colors hover:bg-white/[0.04]"
-              onclick={() => { showLeaveDialog = false; mutationError = '' }}
-              disabled={leaving}
-            >
-              Cancel
-            </button>
-            <button
-              class="rounded-lg bg-destructive px-4 py-2 text-[13px] font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50"
-              onclick={leaveOrganization}
-              disabled={leaving}
-            >
-              {leaving ? 'Leaving...' : 'Leave Organization'}
-            </button>
-          </div>
-        </div>
-      </div>
-    {/if}
   {/if}
-</div>
+</AppPage>

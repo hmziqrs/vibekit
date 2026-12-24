@@ -1,22 +1,15 @@
 export interface SeoProps {
-  title: string
-  description: string
-  canonical?: string
-  image?: string
-  type?: 'website' | 'article'
-  publishedTime?: string
+  title: string;
+  description: string;
+  canonical?: string;
+  image?: string;
+  type?: "website" | "article";
+  publishedTime?: string;
 }
 
-export function seo({
-  title,
-  description,
-  canonical,
-  image,
-  type = 'website',
-  publishedTime,
-}: SeoProps) {
-  const siteName = 'Vibekit'
-  const fullTitle = title === siteName ? title : `${title} — ${siteName}`
+export function seo({ title, description, canonical, image, type = "website", publishedTime }: SeoProps) {
+  const siteName = "Vibekit";
+  const fullTitle = title === siteName ? title : `${title} — ${siteName}`;
 
   return {
     canonical,
@@ -31,10 +24,10 @@ export function seo({
     },
     title: fullTitle,
     twitter: {
-      card: image ? 'summary_large_image' : 'summary',
+      card: image ? "summary_large_image" : "summary",
       description,
       image,
       title: fullTitle,
     },
-  }
+  };
 }

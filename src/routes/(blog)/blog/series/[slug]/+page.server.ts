@@ -1,67 +1,39 @@
-import type { getDb } from '$lib/server/db'
-import { blogPost, blogPostSeries, blogSeries } from '$lib/server/db/schema'
-import { redirect } from '@sveltejs/kit'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { error } from "@sveltejs/kit";
+import { and, asc, eq } from "drizzle-orm";
 
-import type { PageServerLoad } from './$types'
+import { blog_series_meta_description } from "#lib/paraglide/messages/blog_series_meta_description.js";
+import { blog_series_meta_title } from "#lib/paraglide/messages/blog_series_meta_title.js";
+import { blogPost, blogPostSeries, blogSeries } from "#lib/server/db/tables/index.ts";
+import { pageHead } from "#src/routes/(public)/head.ts";
+import { published, withReadingTime } from "#src/routes/(blog)/blog/queries.server.ts";
 
-// Narrow AppDb union to a single type so .select() overload resolution works.
-type Db = ReturnType<typeof getDb>
+import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
-  setHeaders({
-    'CDN-Cache-Control': 'public, max-age=3600',
-    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=60',
-  })
-  const db = locals.services.db as Db
-  const { slug } = params
+export const load: PageServerLoad = ({ locals, params }) => {
+  const { db } = locals.deps;
+  const series = db.select().from(blogSeries).where(eq(blogSeries.slug, params.slug)).get();
+  if (!series) error(404);
 
-  const seriesRows = await db.select().from(blogSeries).where(eq(blogSeries.slug, slug)).limit(1)
-
-  const [series] = seriesRows
-  if (!series) {
-    throw redirect(302, '/blog')
-  }
-
-  const rows = await db
+  const rows = db
     .select({
+      contentBody: blogPost.contentBody,
       coverImageUrl: blogPost.coverImageUrl,
+      createdAt: blogPost.createdAt,
       excerpt: blogPost.excerpt,
-      id: blogPost.id,
       publishedAt: blogPost.publishedAt,
       slug: blogPost.slug,
-      sortOrder: blogPostSeries.sortOrder,
       title: blogPost.title,
     })
     .from(blogPostSeries)
     .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
-    .where(
-      and(
-        eq(blogPostSeries.seriesId, series.id),
-        eq(blogPost.status, 'published'),
-        isNull(blogPost.deletedAt)
-      )
-    )
+    .where(and(eq(blogPostSeries.seriesId, series.id), published))
     .orderBy(asc(blogPostSeries.sortOrder))
+    .all();
 
-  const posts = rows as unknown as {
-    coverImageUrl: string | null
-    excerpt: string | null
-    id: string
-    publishedAt: number | null
-    slug: string
-    sortOrder: number
-    title: string
-  }[]
-
+  const description = series.description ?? blog_series_meta_description({ name: series.name });
   return {
-    posts,
-    series: {
-      coverImageUrl: series.coverImageUrl,
-      description: series.description,
-      id: series.id,
-      name: series.name,
-      slug: series.slug,
-    },
-  }
-}
+    posts: withReadingTime(rows),
+    series: { coverImageUrl: series.coverImageUrl, description: series.description, name: series.name },
+    head: pageHead(blog_series_meta_title({ name: series.name }), description, "/blog"),
+  };
+};

@@ -1,45 +1,50 @@
-import type { getDb } from '$lib/server/db'
-import { user } from '$lib/server/db/auth.schema'
-import { blogPost, blogPostTag, blogTag } from '$lib/server/db/schema'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull } from "drizzle-orm";
 
-import type { RequestHandler } from './$types'
+import { blog_description } from "#lib/paraglide/messages/blog_description.js";
+import { blog_site_title } from "#lib/paraglide/messages/blog_site_title.js";
+import { getLocale } from "#lib/paraglide/runtime.js";
+import { serveBlogCached } from "#lib/server/blog-cache.server.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { blogPost, blogPostTag, blogTag } from "#lib/server/db/tables/index.ts";
 
-// Narrow AppDb union to a single type so .select() overload resolution works.
-type Db = ReturnType<typeof getDb>
+import type { RequestHandler } from "./$types";
 
-function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
-interface FeedPost {
-  authorName: string | null
-  contentBody: string | null
-  excerpt: string | null
-  id: string
-  publishedAt: number | null
-  slug: string
-  title: string
+function feedItem(
+  db: Db,
+  origin: string,
+  post: { id: string; slug: string; title: string; excerpt: string | null; publishedAt: Date | null },
+): string {
+  const categories = db
+    .select({ name: blogTag.name })
+    .from(blogPostTag)
+    .innerJoin(blogTag, eq(blogPostTag.tagId, blogTag.id))
+    .where(eq(blogPostTag.postId, post.id))
+    .all()
+    .map((tag) => `    <category>${escapeXml(tag.name)}</category>`)
+    .join("\n");
+  const link = `${origin}/blog/${escapeXml(post.slug)}`;
+  return `  <item>
+    <title>${escapeXml(post.title)}</title>
+    <link>${link}</link>
+    <guid isPermaLink="true">${link}</guid>
+    <pubDate>${(post.publishedAt ?? new Date()).toUTCString()}</pubDate>
+    <description>${escapeXml(post.excerpt ?? "")}</description>
+${categories}
+  </item>`;
 }
 
-export const GET: RequestHandler = async ({ locals, setHeaders, url }) => {
-  const { origin } = url
-  setHeaders({
-    'Cache-Control': 'public, max-age=300, s-maxage=3600',
-    'Content-Type': 'application/xml; charset=utf-8',
-  })
-
-  const db = locals.services.db as Db
-
-  const rows = await db
+function renderFeed(db: Db, origin: string): Response {
+  const posts = db
     .select({
-      authorName: user.displayName,
-      contentBody: blogPost.contentBody,
       excerpt: blogPost.excerpt,
       id: blogPost.id,
       publishedAt: blogPost.publishedAt,
@@ -47,52 +52,31 @@ export const GET: RequestHandler = async ({ locals, setHeaders, url }) => {
       title: blogPost.title,
     })
     .from(blogPost)
-    .leftJoin(user, eq(blogPost.authorId, user.id))
-    .where(and(eq(blogPost.status, 'published'), isNull(blogPost.deletedAt)))
+    .where(and(eq(blogPost.status, "published"), isNull(blogPost.deletedAt)))
     .orderBy(desc(blogPost.publishedAt))
     .limit(25)
-
-  const posts = rows as unknown as FeedPost[]
-
-  const items = await Promise.all(
-    posts.map(async (post) => {
-      const tagRows = await db
-        .select({ name: blogTag.name })
-        .from(blogPostTag)
-        .innerJoin(blogTag, eq(blogPostTag.tagId, blogTag.id))
-        .where(eq(blogPostTag.postId, post.id))
-      const tags = tagRows as unknown as { name: string }[]
-
-      const pubDate = post.publishedAt
-        ? new Date(post.publishedAt).toUTCString()
-        : new Date().toUTCString()
-      const link = `${origin}/blog/${post.slug}`
-      const description = post.excerpt ?? ''
-      const categories = tags.map((t) => `    <category>${escapeXml(t.name)}</category>`).join('\n')
-
-      return `  <item>
-    <title>${escapeXml(post.title)}</title>
-    <link>${link}</link>
-    <guid isPermaLink="true">${link}</guid>
-    <pubDate>${pubDate}</pubDate>
-    <description>${escapeXml(description)}</description>
-${categories}
-  </item>`
-    })
-  )
+    .all();
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Vibekit Blog</title>
+    <title>${escapeXml(blog_site_title({}, { locale: "en" }))}</title>
     <link>${origin}/blog</link>
-    <description>Articles about SvelteKit, Cloudflare, and building SaaS products.</description>
+    <description>${escapeXml(blog_description({}, { locale: "en" }))}</description>
     <language>en</language>
     <atom:link href="${origin}/blog/feed.xml" rel="self" type="application/rss+xml" />
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-${items.join('\n')}
+${posts.map((post) => feedItem(db, origin, post)).join("\n")}
   </channel>
-</rss>`
+</rss>`;
 
-  return new Response(xml)
+  return new Response(xml, {
+    headers: {
+      "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
+      "Content-Type": "application/xml; charset=utf-8",
+    },
+  });
 }
+
+export const GET: RequestHandler = ({ locals, request, url }) =>
+  serveBlogCached(request, getLocale(), () => Promise.resolve(renderFeed(locals.deps.db, url.origin)));

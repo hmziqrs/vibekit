@@ -1,15 +1,15 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export interface TeamInviteData {
-  expiresAt: string
-  inviteUrl: string
-  inviterName: string
-  organizationName: string
-  role: string
+  expiresAt: string;
+  inviteUrl: string;
+  inviterName: string;
+  organizationName: string;
+  role: string;
 }
 
 export function renderTeamInvite(data: TeamInviteData): { html: string; text: string } {
-  const subject = `${escapeHtml(data.inviterName)} invited you to join ${escapeHtml(data.organizationName)}`
+  const subject = `${escapeHtml(data.inviterName)} invited you to join ${escapeHtml(data.organizationName)}`;
 
   const bodyHtml = `
     <p style="${textStyles.paragraph}">
@@ -31,7 +31,7 @@ export function renderTeamInvite(data: TeamInviteData): { html: string; text: st
     <p style="${textStyles.muted}">
       If you don't want to join this organization, you can ignore this email.
     </p>
-  `
+  `;
 
   const bodyText = `${data.inviterName} has invited you to join ${data.organizationName} as a ${data.role}.
 
@@ -39,10 +39,10 @@ This invitation expires on ${data.expiresAt}.
 
 Accept the invitation: ${data.inviteUrl}
 
-If you don't want to join this organization, you can ignore this email.`
+If you don't want to join this organization, you can ignore this email.`;
 
   return {
     html: renderEmail(subject, bodyHtml),
     text: bodyText,
-  }
+  };
 }

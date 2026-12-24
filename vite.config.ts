@@ -1,45 +1,61 @@
-/// <reference types="vitest/config" />
-import { paraglideVitePlugin } from '@inlang/paraglide-js'
-import { sveltekit } from '@sveltejs/kit/vite'
-import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
-
-const adapter = process.env.ADAPTER ?? 'node'
+import adapter from "@sveltejs/adapter-bun";
+import { sveltekit } from "@sveltejs/kit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { brandI18n, brandLucide, brandTextures } from "@hmziqrs/brand-core/vite";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  define: {
-    __ADAPTER__: JSON.stringify(adapter),
-  },
-  optimizeDeps: {
-    exclude: ['better-auth', '@better-auth/core', '@better-auth/svelte'],
-  },
+  optimizeDeps: { exclude: ["better-auth", "@better-auth/core"] },
   build: {
+    // why: below Chrome 120, Lightning CSS rewrites :dir(rtl) to :lang(), which also matches dir="ltr" elements on Urdu pages.
+    cssTarget: ["chrome120", "safari16.4", "firefox120"],
     rolldownOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('@tanstack/svelte-query') || id.includes('@tanstack/svelte-form')) {
-            return 'vendor-tanstack'
-          }
-          if (
-            id.includes('@tiptap/core') ||
-            id.includes('@tiptap/starter-kit') ||
-            id.includes('@tiptap/extension-image')
-          ) {
-            return 'vendor-tiptap'
-          }
-          if (id.includes('hono')) {
-            return 'vendor-hono'
-          }
+          if (/@tanstack\/svelte-(query|form)/.test(id)) return "vendor-tanstack";
+          if (/@tiptap\/(core|starter-kit|extension-image)/.test(id)) return "vendor-tiptap";
+          return undefined;
         },
       },
     },
   },
-  plugins: [
-    tailwindcss(),
-    sveltekit(),
-    paraglideVitePlugin({ outdir: './src/lib/paraglide', project: './project.inlang' }),
-  ],
   ssr: {
-    external: ['better-auth', '@better-auth/core', 'bun:sqlite', 'drizzle-orm/bun-sqlite'],
+    external: ["@resvg/resvg-js", "bun:sqlite", "drizzle-orm/bun-sqlite", "better-auth", "@better-auth/core"],
+    noExternal: ["@hmziqrs/brand-core"],
   },
-})
+  plugins: [
+    tailwindcss({ optimize: false }),
+    brandI18n({ sources: false }),
+    brandLucide({ packages: ["@lucide/svelte"] }),
+    brandTextures(),
+    sveltekit({
+      compilerOptions: {
+        runes: ({ filename }) => (filename.split(/[/\\]/).includes("node_modules") ? undefined : true),
+      },
+      adapter: adapter(),
+      paths: { relative: false },
+      csp: {
+        mode: "auto",
+        directives: {
+          "base-uri": ["self"],
+          "connect-src": ["self", "https://api.stripe.com", "https://*.stripe.com"],
+          "default-src": ["self"],
+          "font-src": ["self", "https://cdn.jsdelivr.net"],
+          "form-action": ["self"],
+          "frame-ancestors": ["none"],
+          "frame-src": ["https://js.stripe.com", "https://hooks.stripe.com"],
+          "img-src": ["self", "data:", "blob:", "https:"],
+          "object-src": ["none"],
+          "script-src": ["self", "https://cdn.jsdelivr.net"],
+          "style-src": ["self", "unsafe-inline"],
+        },
+      },
+      prerender: {
+        handleHttpError: ({ referrer, message }) => {
+          if (referrer === "/" && message.startsWith("404")) return;
+          throw new Error(message);
+        },
+      },
+    }),
+  ],
+});

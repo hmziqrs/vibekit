@@ -1,60 +1,87 @@
-import { describe, expect, it } from 'vitest'
+import { createUser, deps, ORIGIN, send, sessionCookie } from "#root/tests/http/gateway-harness.ts";
+import { describe, expect, it } from "bun:test";
+import { and, eq } from "drizzle-orm";
 
-describe('Organization leave endpoint validation', () => {
-  it('owner role should not be allowed to leave', async () => {
-    const roles = ['owner', 'admin', 'member', 'viewer']
-    const canLeave = (role: string) => role !== 'owner'
-    expect(canLeave(roles[0])).toBe(false)
-    expect(canLeave(roles[1])).toBe(true)
-    expect(canLeave(roles[2])).toBe(true)
-    expect(canLeave(roles[3])).toBe(true)
-  })
+import { createOrganization } from "#lib/domains/orgs/service.server.ts";
+import { getPermissions } from "#lib/permissions.ts";
+import { auditLog, organizationMember, team, teamMember } from "#lib/server/db/tables/index.ts";
 
-  it('org.leave permission is granted to all non-owner roles', async () => {
-    const { getPermissions } = await import('$lib/permissions')
-    const ownerPerms = getPermissions('owner')
-    const adminPerms = getPermissions('admin')
-    const memberPerms = getPermissions('member')
-    const viewerPerms = getPermissions('viewer')
+function call(userId: string | null, method: string, path: string, body?: unknown) {
+  const text = body === undefined ? "" : JSON.stringify(body);
+  return send(path, {
+    method,
+    ...(text ? { body: text } : {}),
+    headers: {
+      origin: ORIGIN,
+      ...(userId ? { cookie: sessionCookie(userId) } : {}),
+      ...(method === "GET" ? {} : { "content-length": String(Buffer.byteLength(text)) }),
+      ...(text ? { "content-type": "application/json" } : {}),
+    },
+  });
+}
 
-    expect(ownerPerms).toContain('org.leave')
-    expect(adminPerms).toContain('org.leave')
-    expect(memberPerms).toContain('org.leave')
-    expect(viewerPerms).toContain('org.leave')
-  })
+async function orgWith(role: "admin" | "member" | "viewer") {
+  const owner = createUser();
+  const member = createUser();
+  const org = await createOrganization(deps.db, owner, { name: Bun.randomUUIDv7() });
+  deps.db.insert(organizationMember).values({ organizationId: org.id, userId: member, role }).run();
+  return { owner, member, org };
+}
 
-  it('leave action should produce correct audit log action', () => {
-    const action = 'organization.member.leave'
-    expect(action).toBe('organization.member.leave')
-    expect(action.startsWith('organization.member')).toBe(true)
-  })
+const memberships = (organizationId: string, userId: string) =>
+  deps.db
+    .select()
+    .from(organizationMember)
+    .where(and(eq(organizationMember.organizationId, organizationId), eq(organizationMember.userId, userId)))
+    .all();
 
-  it('membership composite unique should prevent duplicates', () => {
-    const pairs = [
-      { userId: 'u1', organizationId: 'o1' },
-      { userId: 'u1', organizationId: 'o2' },
-      { userId: 'u2', organizationId: 'o1' },
-    ]
-    const unique = new Set(pairs.map((p) => `${p.userId}:${p.organizationId}`))
-    expect(unique.size).toBe(3)
+const leave = (userId: string, slug: string) => call(userId, "POST", `/api/orgs/${slug}/leave`);
 
-    const duplicates = [
-      { userId: 'u1', organizationId: 'o1' },
-      { userId: 'u1', organizationId: 'o1' },
-    ]
-    const dupSet = new Set(duplicates.map((p) => `${p.userId}:${p.organizationId}`))
-    expect(dupSet.size).toBe(1)
-  })
-})
+describe("Organization leave endpoint validation", () => {
+  it("refuses the owner and lets every other role leave", async () => {
+    for (const role of ["admin", "member", "viewer"] as const) {
+      const { owner, member, org } = await orgWith(role);
 
-describe('Team member composite unique constraint', () => {
-  it('should prevent duplicate team memberships', () => {
-    const pairs = [
-      { userId: 'u1', teamId: 't1' },
-      { userId: 'u1', teamId: 't2' },
-      { userId: 'u2', teamId: 't1' },
-    ]
-    const unique = new Set(pairs.map((p) => `${p.userId}:${p.teamId}`))
-    expect(unique.size).toBe(3)
-  })
-})
+      expect((await leave(owner, org.id)).status).toBeGreaterThanOrEqual(400);
+      expect((await leave(member, org.id)).status).toBe(200);
+      expect(memberships(org.id, owner)).toHaveLength(1);
+      expect(memberships(org.id, member)).toEqual([]);
+    }
+  });
+
+  it("org.leave permission is granted to all roles", () => {
+    for (const role of ["owner", "admin", "member", "viewer"] as const) {
+      expect(getPermissions(role)).toContain("org.leave");
+    }
+  });
+
+  it("writes an organization.member audit entry when a member leaves", async () => {
+    const { member, org } = await orgWith("member");
+
+    await leave(member, org.id);
+
+    const actions = deps.db.select().from(auditLog).where(eq(auditLog.userId, member)).all();
+    expect(actions.some((entry) => entry.action.startsWith("organization.member"))).toBe(true);
+  });
+
+  it("keeps one membership per user and organization", async () => {
+    const { member, org } = await orgWith("member");
+
+    expect(() =>
+      deps.db.insert(organizationMember).values({ organizationId: org.id, userId: member, role: "admin" }).run(),
+    ).toThrow("UNIQUE");
+  });
+});
+
+describe("Team member composite unique constraint", () => {
+  it("should prevent duplicate team memberships", async () => {
+    const { member, org } = await orgWith("member");
+    const teamId = Bun.randomUUIDv7();
+    deps.db.insert(team).values({ id: teamId, organizationId: org.id, name: "T" }).run();
+    const join = () => deps.db.insert(teamMember).values({ teamId, userId: member }).run();
+
+    join();
+
+    expect(join).toThrow("UNIQUE");
+  });
+});

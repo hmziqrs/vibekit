@@ -1,143 +1,92 @@
 <script lang="ts">
-  import Nav from '$lib/components/nav.svelte'
-  import Footer from '$lib/components/footer.svelte'
-  import SeoHead from '$lib/components/seo-head.svelte'
-  import { enhance } from '$app/forms'
-  import { waitlistSchema } from '$lib/validators/waitlist'
+  import SitePage from "@hmziqrs/brand-svelte/blocks/site/site-page.svelte";
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import { Alert, AlertDescription } from "@hmziqrs/brand-svelte/ui/alert";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { Field, FieldError, FieldLabel } from "@hmziqrs/brand-svelte/ui/field";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import { type } from "@hmziqrs/brand-core/recipes";
+  
+  import { enhance, type SubmitFunction } from "$app/forms";
+  import { waitlist_email_label } from "#lib/paraglide/messages/waitlist_email_label.js";
+  import { waitlist_button } from "#lib/paraglide/messages/waitlist_button.js";
+  import { waitlist_button_loading } from "#lib/paraglide/messages/waitlist_button_loading.js";
+  import { waitlist_email_placeholder } from "#lib/paraglide/messages/waitlist_email_placeholder.js";
+  import { waitlist_heading } from "#lib/paraglide/messages/waitlist_heading.js";
+  import { waitlist_no_spam } from "#lib/paraglide/messages/waitlist_no_spam.js";
+  import { waitlist_subheading } from "#lib/paraglide/messages/waitlist_subheading.js";
+  import { waitlist_success_message } from "#lib/paraglide/messages/waitlist_success_message.js";
+  import { waitlist_success_title } from "#lib/paraglide/messages/waitlist_success_title.js";
+  import { waitlistSchema } from "#lib/validators/waitlist.ts";
 
-  const { form } = $props()
+  const { form } = $props();
 
-  let clientErrors = $state<Record<string, string>>({})
-  let successContainer: HTMLElement | undefined = $state()
+  let clientErrors = $state<Record<string, string>>({});
+  let submitting = $state(false);
   const serverErrors = $derived<Record<string, string>>(
-    Object.fromEntries(
-      (form?.errors ?? []).map((e: { field: string; message: string }) => [e.field, e.message]),
-    ),
-  )
-  const errors = $derived<Record<string, string>>({ ...serverErrors, ...clientErrors })
-  const generalError = $derived(errors[''] ?? '')
-  const values = $derived<Record<string, string>>(form?.values ?? {})
-  const success = $derived(form?.success ?? false)
-  let submitting = $state(false)
+    Object.fromEntries((form?.errors ?? []).map((error) => [error.field, error.message])),
+  );
+  const errors = $derived<Record<string, string>>({ ...serverErrors, ...clientErrors });
+  const generalError = $derived(errors[""] ?? "");
+  const values = $derived<Record<string, string>>(form?.values ?? {});
+  const success = $derived(form?.success ?? false);
 
-  function handleEnhance({
-    cancel,
-    formElement,
-  }: {
-    cancel: () => void
-    formElement: HTMLFormElement
-  }) {
-    clientErrors = {}
-    const formData = new FormData(formElement)
-    const data = Object.fromEntries(formData)
-
-    const result = waitlistSchema.safeParse(data)
+  const submit: SubmitFunction = ({ cancel, formData }) => {
+    clientErrors = {};
+    const result = waitlistSchema.safeParse(Object.fromEntries(formData));
     if (!result.success) {
-      clientErrors = Object.fromEntries(
-        result.error.issues.map((i) => [i.path[0] as string, i.message]),
-      )
-      cancel()
-      return
+      clientErrors = Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
+      cancel();
+      return;
     }
-
-    submitting = true
-    return async ({
-      update,
-    }: {
-      update: (opts?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>
-    }) => {
+    submitting = true;
+    return async ({ update }) => {
       try {
-        await update()
+        await update();
       } finally {
-        submitting = false
+        submitting = false;
       }
-    }
-  }
+    };
+  };
+
+  let successContainer: HTMLElement | undefined = $state();
 
   $effect(() => {
-    if (success && successContainer) {
-      successContainer.focus()
-    }
-  })
+    if (success && successContainer) successContainer.focus();
+  });
 </script>
 
-<SeoHead
-  description="Join the waitlist to get early access."
-  title="Join Waitlist"
-/>
-
-<Nav />
-
-<section class="relative overflow-hidden px-6 pb-24 pt-40">
-  <!-- ambient glow -->
-  <div
-    class="pointer-events-none absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 opacity-40"
-    style="background: radial-gradient(ellipse at center, var(--glow-brand-strong) 0%, transparent 70%);"
-  ></div>
-
-  <div class="relative mx-auto max-w-lg text-center">
-    <h1
-      class="mb-4 text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-tight tracking-[-0.02em] text-text-primary"
-    >
-      Get early access
-    </h1>
-    <p class="mb-10 text-lg leading-relaxed text-text-muted">
-      We're building something great. Drop your email and we'll let you in first.
-    </p>
-
+<SitePage title={waitlist_heading()}>
+  <div class="flex max-w-md flex-col gap-6">
+    <p class={type.lede}>{waitlist_subheading()}</p>
     {#if success}
-      <div
-        bind:this={successContainer}
-        tabindex="-1"
-        class="rounded-xl border border-brand/30 bg-brand/5 p-6 text-center outline-none"
-        role="status"
-        aria-live="polite"
-      >
-        <h2 class="mb-2 text-lg font-semibold text-text-primary">You're on the list!</h2>
-        <p class="text-text-muted">We'll notify you when it's your turn.</p>
+      <div bind:this={successContainer} tabindex="-1" role="status" aria-live="polite" class="outline-none">
+        <StatusPanel as="h2" tone="success" title={waitlist_success_title()} lede={waitlist_success_message()} />
       </div>
     {:else}
       {#if generalError}
-        <div
-          class="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive"
-          role="alert"
-        >
-          {generalError}
-        </div>
+        <Alert variant="destructive"><AlertDescription>{generalError}</AlertDescription></Alert>
       {/if}
-      <form method="POST" use:enhance={handleEnhance} class="space-y-4" novalidate>
-        <div>
-          <label for="email" class="mb-2 block text-sm font-medium text-text-secondary">Email address</label>
-          <input
+      <form method="POST" {@attach enhance(submit)} class="flex flex-col gap-4" novalidate>
+        <Field>
+          <FieldLabel for="email">{waitlist_email_label()}</FieldLabel>
+          <Input
             type="email"
             id="email"
             name="email"
             required
-            value={values.email ?? ''}
-            aria-invalid={errors.email ? 'true' : undefined}
-            aria-describedby={errors.email ? 'email-error' : undefined}
-            class="w-full rounded-xl border border-border bg-input px-4 py-3 text-[16px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            placeholder="you@example.com"
+            value={values["email"] ?? ""}
+            placeholder={waitlist_email_placeholder()}
+            aria-invalid={Boolean(errors["email"])}
+            aria-describedby={errors["email"] ? "email-error" : undefined}
           />
-          {#if errors.email}
-            <p id="email-error" class="mt-1 text-left text-[12px] text-destructive" role="alert">
-              {errors.email}
-            </p>
-          {/if}
-        </div>
-
-        <button
-          type="submit"
-          disabled={submitting}
-          class="w-full rounded-xl bg-brand px-7 py-3 text-[15px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover disabled:opacity-50"
-        >
-          {submitting ? 'Joining...' : 'Join Waitlist'}
-        </button>
-
-        <p class="text-[13px] text-text-subtle">No spam, ever. Unsubscribe anytime.</p>
+          {#if errors["email"]}<FieldError id="email-error">{errors["email"]}</FieldError>{/if}
+        </Field>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? waitlist_button_loading() : waitlist_button()}
+        </Button>
+        <p class={type.small}>{waitlist_no_spam()}</p>
       </form>
     {/if}
   </div>
-</section>
-
-<Footer />
+</SitePage>

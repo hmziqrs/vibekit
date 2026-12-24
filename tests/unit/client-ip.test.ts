@@ -1,40 +1,27 @@
-import { getClientIp } from '$lib/server/client-ip'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from "bun:test";
 
-function makeEvent(headers: Record<string, string>, clientAddress?: () => string) {
-  return {
-    getClientAddress: clientAddress ?? (() => '203.0.113.10'),
-    request: { headers: new Headers(headers) },
-  } as Parameters<typeof getClientIp>[0]
-}
+import { clientAddress } from "#lib/server/http/client-ip.server.ts";
 
-describe('getClientIp', () => {
-  it('prefers the Cloudflare header when present', () => {
-    const event = makeEvent({
-      'cf-connecting-ip': '198.51.100.7',
-      'x-forwarded-for': '203.0.113.99',
-    })
-    expect(getClientIp(event)).toBe('198.51.100.7')
-  })
+const request = (headers: Record<string, string> = {}) => new Request("http://localhost/", { headers });
+const chained = () => request({ "x-forwarded-for": "203.0.113.1, 10.0.0.1" });
 
-  it('uses the first x-forwarded-for hop otherwise', () => {
-    const event = makeEvent({ 'x-forwarded-for': '203.0.113.1, 10.0.0.1' })
-    expect(getClientIp(event)).toBe('203.0.113.1')
-  })
+describe("clientAddress", () => {
+  it("takes the last untrusted x-forwarded-for hop from a trusted proxy", () => {
+    expect(clientAddress(chained(), "127.0.0.1")).toBe("10.0.0.1");
+    expect(clientAddress(chained(), "127.0.0.1", ["127.0.0.1", "10.0.0.1"])).toBe("203.0.113.1");
+  });
 
-  it('falls back to event.getClientAddress()', () => {
-    expect(getClientIp(makeEvent({}))).toBe('203.0.113.10')
-  })
+  it("uses the socket peer when there is no forwarded header", () => {
+    expect(clientAddress(request(), "203.0.113.10")).toBe("203.0.113.10");
+    expect(clientAddress(request(), "::ffff:203.0.113.10")).toBe("203.0.113.10");
+  });
 
-  it('never throws when getClientAddress fails (dev IPv6 loopback)', () => {
-    const event = makeEvent({}, () => {
-      throw new Error('Could not determine clientAddress')
-    })
-    expect(getClientIp(event)).toBe('unknown')
-  })
+  it("ignores forwarded headers from an untrusted peer", () => {
+    expect(clientAddress(chained(), "203.0.113.50")).toBe("203.0.113.50");
+  });
 
-  it('treats a null socket address as unknown', () => {
-    const event = makeEvent({}, () => undefined as unknown as string)
-    expect(getClientIp(event)).toBe('unknown')
-  })
-})
+  it("answers unknown when there is no socket address", () => {
+    expect(clientAddress(chained(), null)).toBe("unknown");
+    expect(clientAddress(request(), "")).toBe("unknown");
+  });
+});

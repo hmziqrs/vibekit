@@ -1,13 +1,11 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export function renderPaymentFailed(
   userName: string,
   planName: string,
-  retryDate?: string
+  retryDate?: string,
 ): { html: string; text: string } {
-  const retryText = retryDate
-    ? `We'll try again on ${escapeHtml(retryDate)}.`
-    : "We'll try again shortly."
+  const retryText = retryDate ? `We'll try again on ${escapeHtml(retryDate)}.` : "We'll try again shortly.";
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${escapeHtml(userName)},</p>
     <p style="${textStyles.paragraph}">We were unable to process your payment for the <strong>${escapeHtml(planName)}</strong> plan.</p>
@@ -20,17 +18,17 @@ export function renderPaymentFailed(
       </tr>
     </table>
     <p style="${textStyles.muted}">If your payment method is already up to date, no action is needed.</p>
-  `
+  `;
   return {
-    html: renderEmail('Payment Failed', bodyHtml, 'Action required: update your payment method'),
+    html: renderEmail("Payment Failed", bodyHtml, "Action required: update your payment method"),
     text: `Hi ${userName},\n\nWe were unable to process your payment for the ${planName} plan.\n\n${retryText} Please update your payment method at /app/settings/billing to avoid service interruption.`,
-  }
+  };
 }
 
 export function renderSubscriptionCanceled(
   userName: string,
   planName: string,
-  endDate: string
+  endDate: string,
 ): { html: string; text: string } {
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${escapeHtml(userName)},</p>
@@ -43,22 +41,22 @@ export function renderSubscriptionCanceled(
         </td>
       </tr>
     </table>
-  `
+  `;
   return {
-    html: renderEmail('Subscription Canceled', bodyHtml, `Your ${planName} plan has been canceled`),
+    html: renderEmail("Subscription Canceled", bodyHtml, `Your ${planName} plan has been canceled`),
     text: `Hi ${userName},\n\nYour ${planName} subscription has been canceled. You'll have access until ${endDate}.\n\nYou can reactivate anytime at /app/settings/billing.`,
-  }
+  };
 }
 
 export interface PaymentSucceededData {
-  amount: string
-  periodEnd: string
-  planName: string
-  userName: string
+  amount: string;
+  periodEnd: string;
+  planName: string;
+  userName: string;
 }
 
 export function renderPaymentSucceeded(data: PaymentSucceededData): { html: string; text: string } {
-  const { amount, periodEnd, planName, userName } = data
+  const { amount, periodEnd, planName, userName } = data;
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${escapeHtml(userName)},</p>
     <p style="${textStyles.paragraph}">Your payment of <strong>${escapeHtml(amount)}</strong> for the <strong>${escapeHtml(planName)}</strong> plan was successful.</p>
@@ -81,17 +79,17 @@ export function renderPaymentSucceeded(data: PaymentSucceededData): { html: stri
         </td>
       </tr>
     </table>
-  `
+  `;
   return {
-    html: renderEmail('Payment Receipt', bodyHtml, `Payment of ${amount} confirmed`),
+    html: renderEmail("Payment Receipt", bodyHtml, `Payment of ${amount} confirmed`),
     text: `Hi ${userName},\n\nPayment of ${amount} for ${planName} was successful.\n\nNext billing date: ${periodEnd}\n\nManage your subscription at /app/settings/billing.`,
-  }
+  };
 }
 
 export function renderTrialEndingSoon(
   userName: string,
   planName: string,
-  trialEndDate: string
+  trialEndDate: string,
 ): { html: string; text: string } {
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${escapeHtml(userName)},</p>
@@ -105,28 +103,24 @@ export function renderTrialEndingSoon(
       </tr>
     </table>
     <p style="${textStyles.muted}">No charges will be made until your trial ends.</p>
-  `
+  `;
   return {
-    html: renderEmail(
-      'Trial Ending Soon',
-      bodyHtml,
-      `Your ${planName} trial ends on ${trialEndDate}`
-    ),
+    html: renderEmail("Trial Ending Soon", bodyHtml, `Your ${planName} trial ends on ${trialEndDate}`),
     text: `Hi ${userName},\n\nYour free trial of ${planName} ends on ${trialEndDate}.\n\nAdd a payment method at /app/settings/billing to keep your access.`,
-  }
+  };
 }
 
 export interface PlanChangedData {
-  effectiveDate: string
-  newPlanName: string
-  oldPlanName: string
-  userName: string
+  effectiveDate: string;
+  newPlanName: string;
+  oldPlanName: string;
+  userName: string;
 }
 
 export function renderPlanChanged(data: PlanChangedData): { html: string; text: string } {
-  const { effectiveDate, newPlanName, oldPlanName, userName } = data
-  const isUpgrade = true
-  const direction = isUpgrade ? 'upgraded' : 'changed'
+  const { effectiveDate, newPlanName, oldPlanName, userName } = data;
+  const isUpgrade = true;
+  const direction = isUpgrade ? "upgraded" : "changed";
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${escapeHtml(userName)},</p>
     <p style="${textStyles.paragraph}">Your subscription has been ${direction} from <strong>${escapeHtml(oldPlanName)}</strong> to <strong>${escapeHtml(newPlanName)}</strong>.</p>
@@ -143,9 +137,9 @@ export function renderPlanChanged(data: PlanChangedData): { html: string; text: 
       </tr>
     </table>
     <p style="${textStyles.muted}">Proration charges will appear on your next invoice.</p>
-  `
+  `;
   return {
-    html: renderEmail('Subscription Updated', bodyHtml, `Plan changed to ${newPlanName}`),
+    html: renderEmail("Subscription Updated", bodyHtml, `Plan changed to ${newPlanName}`),
     text: `Hi ${userName},\n\nYour subscription has been ${direction} from ${oldPlanName} to ${newPlanName}.\n\nEffective: ${effectiveDate}\n\nProration charges will appear on your next invoice.`,
-  }
+  };
 }

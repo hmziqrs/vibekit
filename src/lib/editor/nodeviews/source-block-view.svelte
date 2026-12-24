@@ -1,63 +1,64 @@
 <script lang="ts">
-  import { cn } from '$lib/utils'
-  import { ExternalLink } from '@lucide/svelte'
+  import { editor_source_label } from "#lib/paraglide/messages/editor_source_label.js";
+  import { editor_source_label_placeholder } from "#lib/paraglide/messages/editor_source_label_placeholder.js";
+  import { editor_source_name } from "#lib/paraglide/messages/editor_source_name.js";
+  import { editor_source_name_placeholder } from "#lib/paraglide/messages/editor_source_name_placeholder.js";
+  import { editor_source_open } from "#lib/paraglide/messages/editor_source_open.js";
+  import { editor_source_url } from "#lib/paraglide/messages/editor_source_url.js";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
 
   interface Props {
-    label: string
-    onUpdateAttrs: (attrs: Record<string, unknown>) => void
-    sourceName?: string
-    url?: string
+    label: string;
+    onUpdateAttrs: (attrs: Record<string, unknown>) => void;
+    sourceName?: string;
+    url?: string;
   }
 
-  let { label, onUpdateAttrs, sourceName, url }: Props = $props()
+  const URL_EXAMPLE = "https://...";
 
-  function update(field: string, value: string) {
-    onUpdateAttrs({ [field]: value })
+  let { label, onUpdateAttrs, sourceName, url }: Props = $props();
+
+  function update(field: string, event: Event) {
+    onUpdateAttrs({ [field]: (event.target as HTMLInputElement).value });
   }
 </script>
 
-<div
-  class="source-block rounded-lg border border-border bg-surface-elevated p-4"
-  contenteditable="false"
->
-  <div class="space-y-2">
-    <input
-      type="text"
-      value={label}
-      aria-label="Source label"
-      placeholder="Source label (e.g. 'Police Report', 'Court Filing')"
-      class="w-full rounded border border-border bg-surface-base px-2 py-1 text-sm font-medium text-text-primary"
-      oninput={(e) => update('label', (e.target as HTMLInputElement).value)}
+<div class="source-block border-border rounded-card flex flex-col gap-2 border p-4" contenteditable="false">
+  <Input
+    value={label}
+    aria-label={editor_source_label()}
+    placeholder={editor_source_label_placeholder()}
+    oninput={(event: Event) => update("label", event)}
+  />
+  <div class="flex gap-2">
+    <Input
+      class="flex-1"
+      value={sourceName}
+      aria-label={editor_source_name()}
+      placeholder={editor_source_name_placeholder()}
+      oninput={(event: Event) => update("sourceName", event)}
     />
-    <div class="flex gap-2">
-      <input
-        type="text"
-        value={sourceName}
-        aria-label="Source name"
-        placeholder="Source name (e.g. 'AP News')"
-        class="flex-1 rounded border border-border bg-surface-base px-2 py-1 text-sm text-text-secondary"
-        oninput={(e) => update('sourceName', (e.target as HTMLInputElement).value)}
+    <div class="relative flex-1">
+      <Input
+        type="url"
+        class="pe-8"
+        value={url}
+        aria-label={editor_source_url()}
+        placeholder={URL_EXAMPLE}
+        oninput={(event: Event) => update("url", event)}
       />
-      <div class="relative flex-1">
-        <input
-          type="url"
-          value={url}
-          aria-label="Source URL"
-          placeholder="https://..."
-          class="w-full rounded border border-border bg-surface-base px-2 py-1 pe-8 text-sm text-text-secondary"
-          oninput={(e) => update('url', (e.target as HTMLInputElement).value)}
-        />
-        {#if url}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-brand"
-          >
-            <ExternalLink size={14} />
-          </a>
-        {/if}
-      </div>
+      {#if url}
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={editor_source_open()}
+          class="text-muted-foreground hover:text-brand-ink absolute end-2 top-2"
+        >
+          <ExternalLink class="size-4" aria-hidden="true" />
+        </a>
+      {/if}
     </div>
   </div>
 </div>

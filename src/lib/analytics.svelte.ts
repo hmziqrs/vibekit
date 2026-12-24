@@ -1,14 +1,15 @@
-import { shouldTrack } from './consent.svelte'
-import { initFirebase } from './firebase'
+import { onConsentChange, shouldTrack } from "./consent.svelte.ts";
+import { initFirebase, setCollectionEnabled } from "./firebase.ts";
 
-let initialized = $state(false)
+let initialized = $state(false);
 
 export async function initAnalyticsIfConsented(configJson?: string) {
   if (initialized) {
-    return
+    return;
   }
 
   if (shouldTrack() && configJson) {
-    initialized = await initFirebase(configJson)
+    initialized = await initFirebase(configJson);
+    if (initialized) onConsentChange(() => setCollectionEnabled(shouldTrack()));
   }
 }

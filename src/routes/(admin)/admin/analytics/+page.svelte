@@ -1,182 +1,143 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query'
-  import { formatNumber } from '$lib/i18n.svelte'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { nav_admin_blog } from "#lib/paraglide/messages/nav_admin_blog.js";
+  import { admin_analytics_all_time } from "#lib/paraglide/messages/admin_analytics_all_time.js";
+  import { admin_analytics_completion } from "#lib/paraglide/messages/admin_analytics_completion.js";
+  import { admin_analytics_days } from "#lib/paraglide/messages/admin_analytics_days.js";
+  import { admin_analytics_load_failed } from "#lib/paraglide/messages/admin_analytics_load_failed.js";
+  import { admin_analytics_no_views } from "#lib/paraglide/messages/admin_analytics_no_views.js";
+  import { admin_analytics_range } from "#lib/paraglide/messages/admin_analytics_range.js";
+  import { admin_analytics_referrers } from "#lib/paraglide/messages/admin_analytics_referrers.js";
+  import { admin_analytics_title } from "#lib/paraglide/messages/admin_analytics_title.js";
+  import { admin_analytics_top_posts } from "#lib/paraglide/messages/admin_analytics_top_posts.js";
+  import { admin_analytics_total_views } from "#lib/paraglide/messages/admin_analytics_total_views.js";
+  import { admin_analytics_unique_visitors } from "#lib/paraglide/messages/admin_analytics_unique_visitors.js";
+  import { admin_analytics_views } from "#lib/paraglide/messages/admin_analytics_views.js";
+  import { admin_comments_post } from "#lib/paraglide/messages/admin_comments_post.js";
+  import { admin_newsletter_source } from "#lib/paraglide/messages/admin_newsletter_source.js";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import TabStrip from "@hmziqrs/brand-svelte/components/tab-strip.svelte";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { formatNumber } from "#lib/i18n.svelte.ts";
+  import { getJson } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { param, setQuery } from "#src/routes/(admin)/_admin/query.ts";
 
   interface TopPost {
-    slug: string
-    title: string
-    views: number
+    slug: string;
+    title: string;
+    views: number;
   }
 
   interface Referrer {
-    count: number
-    domain: string
+    count: number;
+    domain: string;
   }
 
-  interface OverviewData {
-    avgCompletion: number
-    referrers: Referrer[]
-    topPosts: TopPost[]
-    totalViews: number
-    uniqueVisitors: number
+  interface Overview {
+    avgCompletion: number;
+    referrers: Referrer[];
+    topPosts: TopPost[];
+    totalViews: number;
+    uniqueVisitors: number;
   }
 
-  let daysFilter = $state(30)
+  const days = $derived(param("days", "30"));
 
   const overviewQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch(`/api/admin/analytics/overview?days=${daysFilter}`)
-      if (!res.ok) throw new Error('Failed to fetch analytics')
-      return (await res.json()) as OverviewData
-    },
-    queryKey: ['admin', 'analytics', 'overview', { days: daysFilter }],
+    queryFn: () =>
+      getJson<Overview>(`/api/admin/analytics/overview?days=${encodeURIComponent(days)}`, admin_analytics_load_failed()),
+    queryKey: ["admin", "analytics", "overview", { days }],
     retry: 1,
-  }))
+  }));
 
+  function compact(value: number | undefined): string {
+    return value === undefined ? "—" : formatNumber(value, { notation: "compact" });
+  }
+
+  const ranges = $derived([
+    { value: "7", label: admin_analytics_days({ days: 7 }) },
+    { value: "30", label: admin_analytics_days({ days: 30 }) },
+    { value: "90", label: admin_analytics_days({ days: 90 }) },
+    { value: "365", label: admin_analytics_all_time() },
+  ]);
+
+  const postRows = $derived((overviewQuery.data?.topPosts ?? []).map((post) => ({ ...post, id: post.slug })));
+  const referrerRows = $derived((overviewQuery.data?.referrers ?? []).map((ref) => ({ ...ref, id: ref.domain })));
 </script>
 
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-bold text-text-primary">Analytics</h1>
-  <a href="/admin/blog" class="text-[13px] text-text-muted hover:text-text-primary">
-    Back to blog
-  </a>
-</div>
-
-<!-- Date range filter -->
-<div class="mt-4 flex gap-2">
-  {#each [7, 30, 90, 365] as d}
-    <button
-      onclick={() => (daysFilter = d)}
-      class="rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors {daysFilter === d
-        ? 'bg-brand text-brand-foreground'
-        : 'border border-border bg-surface text-text-muted hover:text-text-primary'}"
-    >
-      {d === 365 ? 'All time' : `${d}d`}
-    </button>
-  {/each}
-</div>
-
-<!-- Stats -->
-{#if overviewQuery.error}
-  <div class="mt-4 rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-    <p class="text-[14px] text-destructive">Failed to load analytics overview.</p>
-    <button
-      onclick={() => overviewQuery.refetch()}
-      class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-    >
-      Try again
-    </button>
-  </div>
-{:else}
-  <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <div class="rounded-lg border border-border bg-surface p-3">
-      <div class="text-[12px] text-text-muted">Total Views</div>
-      <div class="text-xl font-semibold text-text-primary">
-        {overviewQuery.data ? formatNumber(overviewQuery.data.totalViews, { notation: 'compact' }) : '—'}
-      </div>
-    </div>
-    <div class="rounded-lg border border-border bg-surface p-3">
-      <div class="text-[12px] text-text-muted">Unique Visitors</div>
-      <div class="text-xl font-semibold text-text-primary">
-        {overviewQuery.data ? formatNumber(overviewQuery.data.uniqueVisitors, { notation: 'compact' }) : '—'}
-      </div>
-    </div>
-    <div class="rounded-lg border border-border bg-surface p-3">
-      <div class="text-[12px] text-text-muted">Avg Completion</div>
-      <div class="text-xl font-semibold text-success">
-        {overviewQuery.data ? `${overviewQuery.data.avgCompletion}%` : '—'}
-      </div>
-    </div>
-    <div class="rounded-lg border border-border bg-surface p-3">
-      <div class="text-[12px] text-text-muted">Top Referrers</div>
-      <div class="text-xl font-semibold text-text-primary">
-        {overviewQuery.data ? (overviewQuery.data.referrers?.length ?? 0) : '—'}
-      </div>
-    </div>
-  </div>
-{/if}
-
-<!-- Top Posts -->
-<div class="mt-6">
-  <h2 class="mb-3 text-lg font-semibold text-text-primary">Top Posts</h2>
-  {#if overviewQuery.isPending}
-    <div class="text-[13px] text-text-muted">Loading...</div>
-  {:else if overviewQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load top posts.</p>
-      <button
-        onclick={() => overviewQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if overviewQuery.data?.topPosts.length}
-    <div class="overflow-hidden rounded-lg border border-border">
-      <table class="w-full">
-        <thead>
-          <tr class="border-b border-border bg-surface">
-            <th class="px-4 py-2 text-start text-[12px] font-medium text-text-muted">Post</th>
-            <th class="w-[100px] px-4 py-2 text-end text-[12px] font-medium text-text-muted">Views</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overviewQuery.data.topPosts as post, i}
-            <tr class="border-b border-border last:border-0">
-              <td class="px-4 py-2.5">
-                <a
-                  href="/blog/{post.slug}"
-                  class="text-[13px] font-medium text-text-primary hover:text-brand"
-                >
-                  {post.title}
-                </a>
-              </td>
-              <td class="px-4 py-2.5 text-end text-[13px] text-text-muted">
-                {formatNumber(post.views, { notation: 'compact' })}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+{#snippet postCell(row: TopPost, key: string)}
+  {#if key === "post"}
+    <a href="/blog/{row.slug}" class="hover:text-brand-ink font-medium">{row.title}</a>
   {:else}
-    <p class="text-[13px] text-text-muted">No views recorded yet.</p>
+    {compact(row.views)}
   {/if}
-</div>
+{/snippet}
 
-<!-- Referrers -->
-{#if overviewQuery.error}
-  <div class="mt-6 rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-    <p class="text-[14px] text-destructive">Failed to load referrers.</p>
-    <button
-      onclick={() => overviewQuery.refetch()}
-      class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-    >
-      Try again
-    </button>
+{#snippet referrerCell(row: Referrer, key: string)}
+  {#if key === "source"}
+    <bdi>{row.domain}</bdi>
+  {:else}
+    {compact(row.count)}
+  {/if}
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_analytics_title()} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_analytics_title() }]} />
+    <TabStrip
+      driver="pressed"
+      label={admin_analytics_range()}
+      items={ranges}
+      value={days}
+      onvaluechange={(value: string) => setQuery({ days: value })}
+    />
+    {#if overviewQuery.error}
+      <ErrorState
+        size="section"
+        title={admin_analytics_load_failed()}
+        retry
+        onRetry={() => void overviewQuery.refetch()}
+      />
+    {:else}
+      <StatGrid columns={4}>
+        <StatCard label={admin_analytics_total_views()} value={compact(overviewQuery.data?.totalViews)} />
+        <StatCard label={admin_analytics_unique_visitors()} value={compact(overviewQuery.data?.uniqueVisitors)} />
+        <StatCard
+          label={admin_analytics_completion()}
+          value={overviewQuery.data ? `${overviewQuery.data.avgCompletion}%` : "—"}
+        />
+        <StatCard label={admin_analytics_referrers()} value={compact(overviewQuery.data?.referrers.length)} />
+      </StatGrid>
+      <h2 class="text-lg font-semibold">{admin_analytics_top_posts()}</h2>
+      <ListTable
+        columns={[
+          { key: "post", label: admin_comments_post() },
+          { key: "views", label: admin_analytics_views(), end: true },
+        ]}
+        cell={postCell}
+        rows={postRows}
+        status={overviewQuery.status}
+        emptyText={admin_analytics_no_views()}
+      />
+      {#if referrerRows.length > 0}
+        <h2 class="text-lg font-semibold">{admin_analytics_referrers()}</h2>
+        <ListTable
+          columns={[
+            { key: "source", label: admin_newsletter_source() },
+            { key: "views", label: admin_analytics_views(), end: true },
+          ]}
+          cell={referrerCell}
+          rows={referrerRows}
+          emptyText={admin_analytics_no_views()}
+        />
+      {/if}
+    {/if}
   </div>
-{:else if overviewQuery.data?.referrers.length}
-  <div class="mt-6">
-    <h2 class="mb-3 text-lg font-semibold text-text-primary">Top Referrers</h2>
-    <div class="overflow-hidden rounded-lg border border-border">
-      <table class="w-full">
-        <thead>
-          <tr class="border-b border-border bg-surface">
-            <th class="px-4 py-2 text-start text-[12px] font-medium text-text-muted">Source</th>
-            <th class="w-[100px] px-4 py-2 text-end text-[12px] font-medium text-text-muted">Views</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overviewQuery.data.referrers as ref}
-            <tr class="border-b border-border last:border-0">
-              <td class="px-4 py-2.5 text-[13px] text-text-primary">{ref.domain}</td>
-              <td class="px-4 py-2.5 text-end text-[13px] text-text-muted">
-                {formatNumber(ref.count, { notation: 'compact' })}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  </div>
-{/if}
+</AppPage>

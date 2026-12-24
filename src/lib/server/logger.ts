@@ -1,5 +1,5 @@
 function serializeMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
+  const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(metadata)) {
     result[key] =
       value instanceof Error
@@ -8,65 +8,69 @@ function serializeMetadata(metadata: Record<string, unknown>): Record<string, un
             message: value.message,
             name: value.name,
           }
-        : value
+        : value;
   }
-  return result
+  return result;
 }
 
 export interface LogEntry {
-  level: 'debug' | 'error' | 'info' | 'warn'
-  message: string
-  metadata?: Record<string, unknown>
-  timestamp: string
+  level: "debug" | "error" | "info" | "warn";
+  message: string;
+  metadata?: Record<string, unknown>;
+  timestamp: string;
 }
 
 function now(): string {
-  return new Date().toISOString()
+  return new Date().toISOString();
 }
 
 export function createLogger(context?: string) {
   function formatEntry(entry: LogEntry): string {
-    const prefix = context ? `[${context}]` : ''
-    const meta = entry.metadata ? ` ${JSON.stringify(entry.metadata)}` : ''
-    return `${entry.timestamp} ${entry.level.toUpperCase()} ${prefix} ${entry.message}${meta}`
+    const prefix = context ? `[${context}]` : "";
+    const meta = entry.metadata ? ` ${JSON.stringify(entry.metadata)}` : "";
+    return `${entry.timestamp} ${entry.level.toUpperCase()} ${prefix} ${entry.message}${meta}`;
+  }
+
+  function write(entry: LogEntry): void {
+    process.stdout.write(`${formatEntry(entry)}\n`);
   }
 
   return {
     debug(message: string, metadata?: Record<string, unknown>): void {
       const entry: LogEntry = {
-        level: 'debug',
+        level: "debug",
         message,
         metadata: metadata ? serializeMetadata(metadata) : undefined,
         timestamp: now(),
-      }
-      console.debug(formatEntry(entry))
+      };
+      write(entry);
     },
     error(message: string, metadata?: Record<string, unknown>): void {
       const entry: LogEntry = {
-        level: 'error',
+        level: "error",
         message,
         metadata: metadata ? serializeMetadata(metadata) : undefined,
         timestamp: now(),
-      }
-      console.error(formatEntry(entry))
+      };
+      write(entry);
     },
     info(message: string, metadata?: Record<string, unknown>): void {
       const entry: LogEntry = {
-        level: 'info',
+        level: "info",
         message,
         metadata: metadata ? serializeMetadata(metadata) : undefined,
         timestamp: now(),
-      }
-      console.info(formatEntry(entry))
+      };
+      write(entry);
     },
     warn(message: string, metadata?: Record<string, unknown>): void {
       const entry: LogEntry = {
-        level: 'warn',
+        level: "warn",
         message,
         metadata: metadata ? serializeMetadata(metadata) : undefined,
         timestamp: now(),
-      }
-      console.warn(formatEntry(entry))
+      };
+      write(entry);
     },
-  }
+  };
 }

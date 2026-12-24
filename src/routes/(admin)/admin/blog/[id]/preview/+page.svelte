@@ -1,133 +1,115 @@
 <script lang="ts">
-  import purify from 'isomorphic-dompurify'
-  import { formatDate } from '$lib/i18n.svelte'
-  import { highlightCodeBlocks, renderAndSanitize, sanitizeHtml } from '$lib/markdown'
-  import { onMount } from 'svelte'
+  import { admin_post_back_to_edit } from "#lib/paraglide/messages/admin_post_back_to_edit.js";
+  import { admin_post_preview_failed } from "#lib/paraglide/messages/admin_post_preview_failed.js";
+  import { admin_post_preview_mode } from "#lib/paraglide/messages/admin_post_preview_mode.js";
+  import { admin_post_preview_unpublished } from "#lib/paraglide/messages/admin_post_preview_unpublished.js";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import Prose from "@hmziqrs/brand-svelte/blocks/site/prose.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import { sanitize } from "isomorphic-dompurify";
+  import { onMount } from "svelte";
 
-  interface Post {
-    contentBody: string | null
-    contentHtml: string | null
-    coverImageUrl: string | null
-    createdAt: string
-    excerpt: string | null
-    id: string
-    publishedAt: string | null
-    slug: string
-    status: string
-    title: string
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { highlightCodeBlocks, renderAndSanitize } from "#lib/markdown.ts";
+
+  interface PreviewPost {
+    contentBody: string | null;
+    contentHtml: string | null;
+    coverImageUrl: string | null;
+    createdAt: Date | string | number;
+    id: string;
+    publishedAt: Date | string | number | null;
+    title: string;
   }
 
-  let { data }: { data: { post: Post } } = $props()
+  let { data }: { data: { post: PreviewPost } } = $props();
 
-  let renderedHtml = $state('')
-  let loading = $state(true)
-  let errorMsg = $state('')
+  let renderedHtml = $state("");
+  let loading = $state(true);
+  let errorMsg = $state("");
 
   const PURIFY_OPTS = {
-    ADD_ATTR: ['target'],
+    ADD_ATTR: ["target"],
     ALLOW_DATA_ATTR: false,
-    FORBID_ATTR: ['formaction', 'xlink:href', 'data', 'dynsrc', 'lowsrc', 'style'],
-    FORBID_TAGS: ['button', 'form', 'input', 'select', 'style', 'textarea'],
-  }
+    FORBID_ATTR: ["formaction", "xlink:href", "data", "dynsrc", "lowsrc", "style"],
+    FORBID_TAGS: ["button", "form", "input", "select", "style", "textarea"],
+  };
 
   function sanitizeWithHighlight(html: string): string {
-    return sanitizeHtml(highlightCodeBlocks(html))
+    return sanitize(highlightCodeBlocks(html), PURIFY_OPTS);
+  }
+
+  async function fromDocument(source: string): Promise<string> {
+    const [{ generateHTML }, { default: StarterKit }, { default: Image }, { FigureImage }] = await Promise.all([
+      import("@tiptap/html"),
+      import("@tiptap/starter-kit"),
+      import("@tiptap/extension-image"),
+      import("#lib/editor/extensions/figure-image.svelte.ts"),
+    ]);
+    const raw = generateHTML(JSON.parse(source) as Record<string, unknown>, [StarterKit, Image, FigureImage]);
+    return sanitizeWithHighlight(raw);
+  }
+
+  async function render(post: PreviewPost): Promise<string> {
+    const source = post.contentBody?.trim();
+    if (!source) return post.contentHtml ? sanitizeWithHighlight(post.contentHtml) : "";
+    if (!source.startsWith("{")) return renderAndSanitize(source);
+    try {
+      return await fromDocument(source);
+    } catch {
+      return renderAndSanitize(source);
+    }
   }
 
   onMount(async () => {
     try {
-      const { id } = data.post
-      const res = await fetch(`/api/blog/${id}`)
-      if (!res.ok) throw new Error('Failed to fetch post')
-      const post = (await res.json()) as Post
-
-      if (post.contentBody) {
-        const trimmed = post.contentBody.trim()
-        if (trimmed.startsWith('{')) {
-          // TipTap JSON — render via dynamic import, then sanitize
-          try {
-            const { generateHTML } = await import('@tiptap/html')
-            const { default: StarterKit } = await import('@tiptap/starter-kit')
-            const { default: Image } = await import('@tiptap/extension-image')
-            const { FigureImage } = await import('$lib/editor/extensions/figure-image.svelte')
-            const raw = generateHTML(JSON.parse(trimmed) as Record<string, unknown>, [
-              StarterKit,
-              Image,
-              FigureImage,
-            ])
-            renderedHtml = sanitizeWithHighlight(raw)
-          } catch {
-            renderedHtml = renderAndSanitize(trimmed)
-          }
-        } else {
-          renderedHtml = renderAndSanitize(trimmed)
-        }
-      } else if (post.contentHtml) {
-        renderedHtml = sanitizeWithHighlight(post.contentHtml)
-      }
+      renderedHtml = await render(data.post);
     } catch (error) {
-      errorMsg = error instanceof Error ? error.message : 'Failed to load preview'
+      errorMsg = error instanceof Error ? error.message : admin_post_preview_failed();
     } finally {
-      loading = false
+      loading = false;
     }
-  })
+  });
 </script>
 
-<div class="mb-6 flex items-center justify-between rounded-lg border border-warning/30 bg-warning/10 px-4 py-3">
-  <div class="flex items-center gap-2">
-    <span class="size-2 rounded-full bg-warning"></span>
-    <span class="text-[13px] font-medium text-warning">Preview Mode</span>
-    <span class="text-[13px] text-warning/60">This post is not yet published</span>
+<AppPage>
+  <div class="flex flex-col gap-6">
+      <AppPageHeader
+        title={data.post.title}
+        description={formatDate(data.post.publishedAt ?? data.post.createdAt, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })}
+      />
+    <Notice tone="warning" title={admin_post_preview_mode()}>
+      <p>{admin_post_preview_unpublished()}</p>
+      {#snippet actions()}
+        <Button variant="outline" size="sm" href="/admin/blog/{data.post.id}/edit">{admin_post_back_to_edit()}</Button>
+      {/snippet}
+    </Notice>
+    {#if loading}
+      <Skeleton shape="text" lines={8} />
+    {:else if errorMsg}
+      <ErrorState size="section" title={errorMsg} />
+    {:else}
+      <article class="flex flex-col gap-6">
+        {#if data.post.coverImageUrl}
+          <img
+            src={data.post.coverImageUrl}
+            alt={data.post.title}
+            class="border-border rounded-card w-full border"
+            loading="lazy"
+          />
+        {/if}
+        <Prose size="page">
+          {@html renderedHtml}
+        </Prose>
+      </article>
+    {/if}
   </div>
-  <a
-    href="/admin/blog/{data.post.id}/edit"
-    class="rounded-lg border border-warning/30 px-3 py-1.5 text-[12px] font-medium text-warning hover:bg-warning/10"
-  >
-    Back to Edit
-  </a>
-</div>
-
-{#if loading}
-  <div class="space-y-4 px-6 py-24">
-    <div class="mx-auto max-w-3xl">
-      <div class="h-10 w-3/4 animate-pulse rounded bg-muted"></div>
-      <div class="mt-4 h-4 w-1/4 animate-pulse rounded bg-muted"></div>
-      <div class="mt-10 h-64 animate-pulse rounded-xl bg-muted"></div>
-      <div class="mt-8 space-y-3">
-        {#each Array(8) as _}
-          <div class="h-4 w-full animate-pulse rounded bg-muted"></div>
-        {/each}
-      </div>
-    </div>
-  </div>
-{:else if errorMsg}
-  <div class="px-6 py-24 text-center">
-    <p class="text-destructive">{errorMsg}</p>
-  </div>
-{:else}
-  <article class="px-6 py-24">
-    <div class="mx-auto max-w-3xl">
-      <header class="mb-10">
-        <h1 class="mb-4 text-[clamp(1.8rem,4vw,2.8rem)] font-semibold leading-tight tracking-[-0.02em] text-text-primary">
-          {data.post.title}
-        </h1>
-        <time class="text-[14px] text-text-subtle">
-          {formatDate(data.post.publishedAt ?? data.post.createdAt, { year: 'numeric', month: 'long', day: 'numeric' })}
-        </time>
-      </header>
-
-      {#if data.post.coverImageUrl}
-        <img
-          src={data.post.coverImageUrl}
-          alt={data.post.title}
-          class="mb-10 w-full rounded-xl border border-border"
-          loading="lazy"
-        />
-      {/if}
-
-      <div class="prose prose-invert max-w-none">
-        {@html renderedHtml}
-      </div>
-    </div>
-  </article>
-{/if}
+</AppPage>

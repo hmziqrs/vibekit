@@ -1,20 +1,18 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export interface AccountSuspendedData {
-  appealUrl?: string
-  expiresAt?: string
-  reason: string
-  userName?: string
+  appealUrl?: string;
+  expiresAt?: string;
+  reason: string;
+  userName?: string;
 }
 
 export function renderAccountSuspended(data: AccountSuspendedData): { html: string; text: string } {
-  const subject = data.expiresAt
-    ? 'Your account has been temporarily suspended'
-    : 'Your account has been suspended'
+  const subject = data.expiresAt ? "Your account has been temporarily suspended" : "Your account has been suspended";
 
   const durationText = data.expiresAt
     ? `This suspension is temporary and will expire on <strong>${escapeHtml(data.expiresAt)}</strong>.`
-    : 'This suspension is indefinite.'
+    : "This suspension is indefinite.";
 
   const appealHtml = data.appealUrl
     ? `
@@ -25,15 +23,13 @@ export function renderAccountSuspended(data: AccountSuspendedData): { html: stri
       Submit an Appeal
     </a>
   `
-    : ''
+    : "";
 
-  const appealText = data.appealUrl
-    ? `\nIf you believe this is a mistake, submit an appeal at ${data.appealUrl}`
-    : ''
+  const appealText = data.appealUrl ? `\nIf you believe this is a mistake, submit an appeal at ${data.appealUrl}` : "";
 
   const bodyHtml = `
     <p style="${textStyles.paragraph}">
-      Hi${data.userName ? ` ${escapeHtml(data.userName)}` : ''},
+      Hi${data.userName ? ` ${escapeHtml(data.userName)}` : ""},
     </p>
     <p style="${textStyles.paragraph}">
       Your Vibekit account has been suspended. ${durationText}
@@ -48,23 +44,23 @@ export function renderAccountSuspended(data: AccountSuspendedData): { html: stri
     <p style="${textStyles.muted}">
       If you have any questions, please contact our support team.
     </p>
-  `
+  `;
 
-  const bodyText = `Hi${data.userName ? ` ${data.userName}` : ''},
+  const bodyText = `Hi${data.userName ? ` ${data.userName}` : ""},
 
 Your Vibekit account has been suspended. ${
     data.expiresAt
       ? `This suspension is temporary and will expire on ${data.expiresAt}.`
-      : 'This suspension is indefinite.'
+      : "This suspension is indefinite."
   }
 
 Reason: ${data.reason}${appealText}
 
 If you have any questions, please contact our support team.
-`
+`;
 
   return {
     html: renderEmail(subject, bodyHtml),
     text: bodyText,
-  }
+  };
 }

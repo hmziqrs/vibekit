@@ -1,230 +1,103 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { getConfigHistory, getConfigValue, resolveConfig, setConfigValue } from "#lib/server/config-service.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { configVersion, systemConfig } from "#lib/server/db/tables/index.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-type ConfigMockDb = ReturnType<typeof createMockDb>['db'] & {
-  _insertFn: Mock
-  _setFn: Mock
-}
+let db: Db;
+let remove: () => void;
 
-vi.mock('$lib/server/db/schema', () => ({
-  configVersion: {
-    changedBy: 'changedBy',
-    configKey: 'configKey',
-    createdAt: 'createdAt',
-    environment: 'environment',
-    id: 'id',
-    newValue: 'newValue',
-    oldValue: 'oldValue',
-  },
-  systemConfig: {
-    description: 'description',
-    environment: 'environment',
-    id: 'id',
-    key: 'key',
-    type: 'type',
-    updatedBy: 'updatedBy',
-    value: 'value',
-  },
-}))
+beforeEach(() => {
+  remove?.();
+  ({ db, remove } = temporaryDatabase());
+  db.delete(configVersion).run();
+  db.delete(systemConfig).run();
+});
 
-vi.mock('$lib/server/uuid', () => ({
-  uuid: () => 'test-uuid-config',
-}))
+const seed = (key: string, value: string) => db.insert(systemConfig).values({ id: key, key, value }).run();
+const stored = () => db.select().from(systemConfig).all();
+const versions = () => db.select().from(configVersion).all();
 
-describe('config-service impl', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+describe("config-service impl", () => {
+  describe("getConfigValue", () => {
+    it("returns config when found", async () => {
+      seed("app.name", "Vibekit");
+      expect(await getConfigValue(db, "app.name")).toMatchObject({ key: "app.name", value: "Vibekit" });
+    });
 
-  function createMockDbWithRows(configRows: Record<string, unknown>[] = []) {
-    const { db, mocks } = createMockDb({ allResult: configRows })
-    return {
-      ...db,
-      _insertFn: mocks.insertFn,
-      _setFn: mocks.setFn,
-    } as unknown as ConfigMockDb
-  }
+    it("returns null when not found", async () => {
+      expect(await getConfigValue(db, "missing.key")).toBeNull();
+    });
 
-  describe('getConfigValue', () => {
-    it('returns config when found', async () => {
-      const { getConfigValue } = await import('$lib/server/config-service')
-      const rows = [{ key: 'app.name', value: 'Vibekit' }]
-      const db = createMockDbWithRows(rows)
-      const result = await getConfigValue(db, 'app.name')
-      expect(result).not.toBeNull()
-      expect(result?.key).toBe('app.name')
-    })
+    it("prefers the environment-specific key", async () => {
+      seed("app.name", "Vibekit");
+      seed("app.name:staging", "Staging");
+      expect(await getConfigValue(db, "app.name", "staging")).toMatchObject({ value: "Staging" });
+      expect(await getConfigValue(db, "app.name")).toMatchObject({ value: "Vibekit" });
+    });
 
-    it('returns null when not found', async () => {
-      const { getConfigValue } = await import('$lib/server/config-service')
-      const db = createMockDbWithRows([])
-      expect(await getConfigValue(db, 'missing.key')).toBeNull()
-    })
+    it("falls back to base key when env-specific not found", async () => {
+      seed("app.name", "Vibekit");
+      expect(await getConfigValue(db, "app.name", "production")).toMatchObject({ key: "app.name" });
+    });
+  });
 
-    it('checks environment-specific key first', async () => {
-      const { getConfigValue } = await import('$lib/server/config-service')
-      let selectCount = 0
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockImplementation(() => {
-              selectCount++
-              if (selectCount === 1)
-                return Promise.resolve([{ key: 'app.name:staging', value: 'Staging' }])
-              return Promise.resolve([])
-            }),
-          }),
-        }),
-      } as never
-      const result = await getConfigValue(db, 'app.name', 'staging')
-      expect(result?.key).toBe('app.name:staging')
-    })
+  describe("setConfigValue", () => {
+    it("inserts new config when not existing", async () => {
+      expect(await setConfigValue(db, { key: "app.theme", value: "dark" })).toEqual({
+        key: "app.theme",
+        value: "dark",
+      });
+      expect(stored()).toMatchObject([{ key: "app.theme", value: "dark" }]);
+      expect(versions()).toMatchObject([{ configKey: "app.theme", oldValue: null, newValue: "dark" }]);
+    });
 
-    it('falls back to base key when env-specific not found', async () => {
-      const { getConfigValue } = await import('$lib/server/config-service')
-      let selectCount = 0
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockImplementation(() => {
-              selectCount++
-              if (selectCount === 1) return Promise.resolve([])
-              return Promise.resolve([{ key: 'app.name', value: 'Vibekit' }])
-            }),
-          }),
-        }),
-      } as never
-      const result = await getConfigValue(db, 'app.name', 'production')
-      expect(result?.key).toBe('app.name')
-    })
-  })
+    it("updates existing config", async () => {
+      seed("app.theme", "light");
+      await setConfigValue(db, { key: "app.theme", value: "dark" });
+      expect(stored()).toMatchObject([{ key: "app.theme", value: "dark" }]);
+      expect(versions()).toMatchObject([{ oldValue: "light", newValue: "dark" }]);
+    });
 
-  describe('setConfigValue', () => {
-    it('inserts new config when not existing', async () => {
-      const { setConfigValue } = await import('$lib/server/config-service')
-      const db = createMockDbWithRows([])
-      const result = await setConfigValue(db, {
-        changedBy: 'admin-1',
-        key: 'app.theme',
-        value: 'dark',
-      })
-      expect(result.key).toBe('app.theme')
-      expect(result.value).toBe('dark')
-      expect(db._insertFn).toHaveBeenCalledTimes(2) // config + version
-    })
+    it("uses environment-prefixed key", async () => {
+      const result = await setConfigValue(db, { environment: "staging", key: "app.debug", value: "true" });
+      expect(result.key).toBe("app.debug:staging");
+      expect(stored()).toMatchObject([{ key: "app.debug:staging", environment: "staging" }]);
+    });
+  });
 
-    it('updates existing config', async () => {
-      const { setConfigValue } = await import('$lib/server/config-service')
-      const db = createMockDbWithRows([{ key: 'app.theme', value: 'light' }])
-      const result = await setConfigValue(db, {
-        key: 'app.theme',
-        value: 'dark',
-      })
-      expect(result.value).toBe('dark')
-      expect(db._setFn).toHaveBeenCalled()
-      expect(db._insertFn).toHaveBeenCalledTimes(1) // version only
-    })
+  describe("getConfigHistory", () => {
+    it("returns history entries", async () => {
+      await setConfigValue(db, { key: "app.theme", value: "light" });
+      await setConfigValue(db, { key: "app.theme", value: "dark" });
+      expect(await getConfigHistory(db)).toHaveLength(2);
+    });
 
-    it('uses environment-prefixed key', async () => {
-      const { setConfigValue } = await import('$lib/server/config-service')
-      const db = createMockDbWithRows([])
-      const result = await setConfigValue(db, {
-        environment: 'staging',
-        key: 'app.debug',
-        value: 'true',
-      })
-      expect(result.key).toBe('app.debug:staging')
-    })
-  })
+    it("filters by key when provided", async () => {
+      await setConfigValue(db, { key: "app.theme", value: "dark" });
+      await setConfigValue(db, { key: "app.name", value: "Vibekit" });
+      expect(await getConfigHistory(db, "app.theme")).toMatchObject([{ newValue: "dark" }]);
+    });
+  });
 
-  describe('getConfigHistory', () => {
-    it('returns history entries', async () => {
-      const { getConfigHistory } = await import('$lib/server/config-service')
-      const history = [
-        { configKey: 'app.theme', newValue: 'dark', oldValue: 'light' },
-        { configKey: 'app.theme', newValue: 'light', oldValue: 'default' },
-      ]
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            orderBy: vi.fn().mockReturnValue({
-              limit: vi.fn().mockReturnValue({
-                offset: vi.fn().mockResolvedValue(history),
-              }),
-            }),
-          }),
-        }),
-      } as never
-      const result = await getConfigHistory(db)
-      expect(result).toHaveLength(2)
-    })
+  describe("resolveConfig", () => {
+    it("resolves multiple keys", async () => {
+      seed("app.name", "Vibekit");
+      seed("app.theme", "dark");
+      expect(await resolveConfig(db, ["app.name", "app.theme"])).toEqual({
+        "app.name": "Vibekit",
+        "app.theme": "dark",
+      });
+    });
 
-    it('filters by key when provided', async () => {
-      const { getConfigHistory } = await import('$lib/server/config-service')
-      const history = [{ configKey: 'app.theme', newValue: 'dark' }]
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              orderBy: vi.fn().mockReturnValue({
-                limit: vi.fn().mockReturnValue({
-                  offset: vi.fn().mockResolvedValue(history),
-                }),
-              }),
-            }),
-          }),
-        }),
-      } as never
-      const result = await getConfigHistory(db, 'app.theme')
-      expect(result).toHaveLength(1)
-    })
-  })
+    it("skips missing keys", async () => {
+      seed("app.name", "Vibekit");
+      expect(await resolveConfig(db, ["app.name", "missing.key"])).toEqual({ "app.name": "Vibekit" });
+    });
 
-  describe('resolveConfig', () => {
-    it('resolves multiple keys', async () => {
-      const { resolveConfig } = await import('$lib/server/config-service')
-      let selectCount = 0
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockImplementation(() => {
-              selectCount++
-              return Promise.resolve([{ value: selectCount === 1 ? 'Vibekit' : 'dark' }])
-            }),
-          }),
-        }),
-      } as never
-      const result = await resolveConfig(db, ['app.name', 'app.theme'])
-      expect(result['app.name']).toBe('Vibekit')
-      expect(result['app.theme']).toBe('dark')
-    })
-
-    it('skips missing keys', async () => {
-      const { resolveConfig } = await import('$lib/server/config-service')
-      let selectCount = 0
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockImplementation(() => {
-              selectCount++
-              return selectCount === 1
-                ? Promise.resolve([{ value: 'Vibekit' }])
-                : Promise.resolve([])
-            }),
-          }),
-        }),
-      } as never
-      const result = await resolveConfig(db, ['app.name', 'missing.key'])
-      expect(result['app.name']).toBe('Vibekit')
-      expect(result['missing.key']).toBeUndefined()
-    })
-
-    it('returns empty object for empty keys', async () => {
-      const { resolveConfig } = await import('$lib/server/config-service')
-      const db = createMockDbWithRows([])
-      const result = await resolveConfig(db, [])
-      expect(result).toEqual({})
-    })
-  })
-})
+    it("returns empty object for empty keys", async () => {
+      expect(await resolveConfig(db, [])).toEqual({});
+    });
+  });
+});

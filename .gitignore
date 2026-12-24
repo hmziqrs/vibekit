@@ -1,38 +1,21 @@
 node_modules
-package-lock.json
-
-# Output
-.output
-.vercel
-.netlify
-.wrangler
 /.svelte-kit
 /build
-
-# Cloudflare
-worker-configuration.d.ts
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Env
+/data
+/e2e-data
+/e2e-html
+/playwright-report
+/test-results
+/static/favicon.*
+/static/site.webmanifest
+*.png
+*.tsbuildinfo
+tla2tools.jar
 .env
 .env.*
 !.env.example
-!.env.test
-
-# Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
-# Paraglide
 src/lib/paraglide
-project.inlang/cache/
-
-# E2E screenshots
-*.png
-
-# E2E garbage
-playwright-report/
-test-results/
-.playwright-mcp/
+project.inlang/cache
+.claude/*.local.md
+.claude/scheduled_tasks.lock
+.claude/settings.local.json

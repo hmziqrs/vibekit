@@ -1,145 +1,137 @@
 <script lang="ts">
-  import { page } from '$app/state'
-  import { goto } from '$app/navigation'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
-  import { createForm } from '@tanstack/svelte-form'
-  import { extractFormError } from '$lib/form-utils'
-  import TanstackField from '$lib/components/tanstack-field.svelte'
-  import { z } from 'zod/v4'
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createForm } from "@tanstack/svelte-form";
+  import { z } from "zod/v4";
+
+  import { page } from "$app/state";
+  import TanstackField from "#lib/app/tanstack-field.svelte";
+  import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { auth_appeal_description } from "#lib/paraglide/messages/auth_appeal_description.js";
+  import { auth_appeal_failed } from "#lib/paraglide/messages/auth_appeal_failed.js";
+  import { auth_appeal_message_label } from "#lib/paraglide/messages/auth_appeal_message_label.js";
+  import { auth_appeal_message_placeholder } from "#lib/paraglide/messages/auth_appeal_message_placeholder.js";
+  import { auth_appeal_name_label } from "#lib/paraglide/messages/auth_appeal_name_label.js";
+  import { auth_appeal_name_placeholder } from "#lib/paraglide/messages/auth_appeal_name_placeholder.js";
+  import { auth_appeal_sent_title } from "#lib/paraglide/messages/auth_appeal_sent_title.js";
+  import { auth_appeal_submitting } from "#lib/paraglide/messages/auth_appeal_submitting.js";
+  import { auth_appeal_success } from "#lib/paraglide/messages/auth_appeal_success.js";
+  import { auth_appeal_title } from "#lib/paraglide/messages/auth_appeal_title.js";
+  import { auth_back_to_login } from "#lib/paraglide/messages/auth_back_to_login.js";
+  import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
+  import { brandkit_auth_email_placeholder } from "#lib/paraglide/messages/brandkit_auth_email_placeholder.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
+  import { email } from "#lib/validators/common.ts";
+
+  const MESSAGE_LIMIT = 2000;
 
   const appealSchema = z.object({
-    email: z.email('Please enter a valid email address'),
-    message: z.string().min(10, 'Message must be at least 10 characters').max(2000),
-    name: z.string().min(1, 'Name is required').max(100),
-  })
+    email,
+    message: z.string().min(10, "Message must be at least 10 characters").max(MESSAGE_LIMIT),
+    name: z.string().min(1, "Name is required").max(100),
+  });
 
-  type AppealInput = z.infer<typeof appealSchema>
+  type AppealInput = z.infer<typeof appealSchema>;
 
-  let submitted = $state(false)
+  let submitted = $state(false);
+  let failure = $state("");
 
-  const initialEmail = $derived(page.url.searchParams.get('email') ?? '')
+  const initialEmail = $derived(page.url.searchParams.get("email") ?? "");
 
   const form = createForm(() => ({
     defaultValues: {
       email: initialEmail,
-      message: '',
-      name: '',
+      message: "",
+      name: "",
     },
     onSubmit: async ({ value }: { value: AppealInput }) => {
-      const res = await fetch('/api/appeal', {
-        body: JSON.stringify(value),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: { message?: string } }
-        return { form: data.error?.message ?? 'Failed to submit appeal' }
+      failure = "";
+      try {
+        const response = await fetch("/api/appeal", {
+          body: JSON.stringify({ email: value.email, name: value.name, message: value.message }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        if (!response.ok) {
+          const data = (await response.json()) as { error?: { message?: string } };
+          failure = data.error?.message ?? auth_appeal_failed();
+          return;
+        }
+        submitted = true;
+      } catch {
+        failure = auth_appeal_failed();
       }
-      submitted = true
-      return null
     },
     validators: {
       onSubmit: appealSchema,
     },
-  }))
+  }));
+
+  function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    form.handleSubmit();
+  }
 </script>
 
-<svelte:head>
-	<title>Account Appeal — Vibekit</title>
-</svelte:head>
+<AuthFrame title={auth_appeal_title()} description={auth_appeal_description()}>
+  {#if submitted}
+    <StatusPanel as="h2" tone="success" title={auth_appeal_sent_title()} lede={auth_appeal_success()}>
+      {#snippet actions()}
+        <Button href={localizeHref("/login")}>{auth_back_to_login()}</Button>
+      {/snippet}
+    </StatusPanel>
+  {:else}
+    <form method="post" novalidate class="flex flex-col gap-3" onsubmit={handleSubmit}>
+      <form.Field name="name">
+        {#snippet children(field)}
+          <TanstackField
+            field={field as never}
+            label={auth_appeal_name_label()}
+            placeholder={auth_appeal_name_placeholder()}
+            autocomplete="name"
+          />
+        {/snippet}
+      </form.Field>
 
-<div class="w-full max-w-sm">
-  <Card.Root>
-    <Card.Header>
-      <Card.Title class="text-text-primary">Submit Appeal</Card.Title>
-      <Card.Description class="text-text-muted">
-        If you believe your account was suspended in error, let us know.
-      </Card.Description>
-    </Card.Header>
+      <form.Field name="email">
+        {#snippet children(field)}
+          <TanstackField
+            field={field as never}
+            label={auth_email_label()}
+            type="email"
+            placeholder={brandkit_auth_email_placeholder()}
+            autocomplete="email"
+          />
+        {/snippet}
+      </form.Field>
 
-    <Card.Content>
-      {#if submitted}
-        <div class="space-y-4">
-          <p class="text-sm text-success">Your appeal has been submitted. We will review it and get back to you.</p>
-          <Button class="w-full" onclick={() => goto('/login')}>Back to login</Button>
-        </div>
-      {:else}
-        <form
-          onsubmit={(e: SubmitEvent) => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
-          class="space-y-3"
-          novalidate
-        >
-          <form.Field name="name">
-            {#snippet children(field)}
-              <TanstackField field={field as never} label="Name" placeholder="Your name" />
-            {/snippet}
-          </form.Field>
+      <form.Field name="message">
+        {#snippet children(field)}
+          <TanstackField
+            field={field as never}
+            label={auth_appeal_message_label()}
+            type="textarea"
+            rows={4}
+            maxlength={MESSAGE_LIMIT}
+            placeholder={auth_appeal_message_placeholder()}
+          />
+        {/snippet}
+      </form.Field>
 
-          <form.Field name="email">
-            {#snippet children(field)}
-              <TanstackField
-                field={field as never}
-                label="Email address"
-                type="email"
-                placeholder="you@example.com"
-                autocomplete="email"
-              />
-            {/snippet}
-          </form.Field>
-
-          <form.Field name="message">
-            {#snippet children(field)}
-              <div>
-                <label for={field.name} class="mb-1.5 block text-[13px] font-medium text-text-secondary">
-                  Message
-                </label>
-                <textarea
-                  id={field.name}
-                  name={field.name}
-                  maxlength={2000}
-                  rows={4}
-                  placeholder="Explain why you believe the suspension was in error"
-                  value={field.state.value ?? ''}
-                  onblur={() => field.handleBlur()}
-                  oninput={(e) => field.handleChange((e.target as HTMLTextAreaElement).value)}
-                  class="w-full rounded-lg border border-white/6 bg-surface-elevated px-3 py-2 text-[14px] text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                ></textarea>
-                {#if field.state.meta.errors.length > 0}
-                  <p class="mt-1 text-[12px] text-destructive">{field.state.meta.errors[0]}</p>
-                {/if}
-              </div>
-            {/snippet}
-          </form.Field>
-
-          <form.Subscribe selector={(state) => extractFormError(state.errorMap?.onSubmit)}>
-            {#snippet children(formError)}
-              {#if formError}
-                <p class="text-[13px] text-destructive">{formError}</p>
-              {/if}
-            {/snippet}
-          </form.Subscribe>
-
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {#snippet children(isSubmitting)}
-              <Button type="submit" class="w-full" disabled={isSubmitting}>
-                {isSubmitting ? 'Submitting...' : 'Submit Appeal'}
-              </Button>
-            {/snippet}
-          </form.Subscribe>
-        </form>
+      {#if failure}
+        <Notice tone="destructive" title={failure} />
       {/if}
-    </Card.Content>
 
-    {#if !submitted}
-      <Card.Footer class="justify-center">
-        <a href="/login" class="text-sm text-text-muted transition-colors hover:text-text-primary">
-          Back to login
-        </a>
-      </Card.Footer>
-    {/if}
-  </Card.Root>
-</div>
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {#snippet children(isSubmitting)}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? auth_appeal_submitting() : auth_appeal_title()}
+          </Button>
+        {/snippet}
+      </form.Subscribe>
+    </form>
+
+    <Button variant="link" href={localizeHref("/login")}>{auth_back_to_login()}</Button>
+  {/if}
+</AuthFrame>

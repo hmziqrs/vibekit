@@ -1,4 +1,16 @@
-import type { DrizzleDb } from '$lib/server/services/types'
+import { beforeEach, describe, expect, it } from "bun:test";
+
+import type { Db } from "#lib/server/db/client.server.ts";
+import { featureFlag } from "#lib/server/db/tables/index.ts";
+import {
+  activateKillSwitch,
+  createFeatureFlag,
+  evaluateFeatureFlag,
+  evaluateMultipleFlags,
+  getFeatureFlag,
+  toggleFeatureFlag,
+  updateFeatureFlag,
+} from "#lib/server/feature-flags.ts";
 import {
   createFeatureFlagSchema,
   evaluateFlagSchema,
@@ -6,471 +18,364 @@ import {
   listFeatureFlagsSchema,
   toggleFeatureFlagSchema,
   updateFeatureFlagSchema,
-} from '$lib/validators/feature-flag'
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+} from "#lib/validators/feature-flag.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-import { createMockDb } from '../helpers/mock-db'
+let db: Db;
+let remove: () => void;
 
-type FlagMockDb = DrizzleDb & {
-  _setFn: Mock
-  _updateFn: Mock
-}
+beforeEach(() => {
+  remove?.();
+  ({ db, remove } = temporaryDatabase());
+});
 
-describe('feature Flag Validators', () => {
-  describe('createFeatureFlagSchema', () => {
-    it('validates a valid flag creation', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: 'new-dashboard',
-        name: 'New Dashboard',
-      })
-      expect(result.success).toBe(true)
-    })
-
-    it('validates with all optional fields', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        cohortRules: { beta: true },
-        dependencies: ['core-feature'],
-        description: 'A new dashboard',
-        enabled: true,
-        environment: 'production',
-        key: 'new-dashboard',
-        killSwitch: false,
-        name: 'New Dashboard',
-        rolloutPercentage: 50,
-      })
-      expect(result.success).toBe(true)
-    })
-
-    it('rejects empty key', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: '',
-        name: 'Test',
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects missing name', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: 'test-flag',
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects key over 100 chars', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: 'a'.repeat(101),
-        name: 'Test',
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects invalid environment', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        environment: 'invalid',
-        key: 'test',
-        name: 'Test',
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects rollout percentage over 100', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: 'test',
-        name: 'Test',
-        rolloutPercentage: 101,
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects negative rollout percentage', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: 'test',
-        name: 'Test',
-        rolloutPercentage: -1,
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('trims whitespace from key and name', () => {
-      const result = createFeatureFlagSchema.safeParse({
-        key: '  test-flag  ',
-        name: '  Test Flag  ',
-      })
-      expect(result.success).toBe(true)
-      if (result.success) {
-        expect(result.data.key).toBe('test-flag')
-        expect(result.data.name).toBe('Test Flag')
-      }
-    })
-  })
-
-  describe('updateFeatureFlagSchema', () => {
-    it('validates partial update', () => {
-      const result = updateFeatureFlagSchema.safeParse({
-        name: 'Updated Name',
-      })
-      expect(result.success).toBe(true)
-    })
-
-    it('validates updating only rollout percentage', () => {
-      const result = updateFeatureFlagSchema.safeParse({
-        rolloutPercentage: 75,
-      })
-      expect(result.success).toBe(true)
-    })
-
-    it('validates empty update', () => {
-      const result = updateFeatureFlagSchema.safeParse({})
-      expect(result.success).toBe(true)
-    })
-  })
-
-  describe('toggleFeatureFlagSchema', () => {
-    it('validates enable', () => {
-      const result = toggleFeatureFlagSchema.safeParse({ enabled: true })
-      expect(result.success).toBe(true)
-    })
-
-    it('validates disable', () => {
-      const result = toggleFeatureFlagSchema.safeParse({ enabled: false })
-      expect(result.success).toBe(true)
-    })
-
-    it('rejects missing enabled', () => {
-      const result = toggleFeatureFlagSchema.safeParse({})
-      expect(result.success).toBe(false)
-    })
-  })
-
-  describe('evaluateFlagSchema', () => {
-    it('validates without context', () => {
-      const result = evaluateFlagSchema.safeParse({})
-      expect(result.success).toBe(true)
-    })
-
-    it('validates with context', () => {
-      const result = evaluateFlagSchema.safeParse({
-        context: { environment: 'production', userId: 'user-123' },
-      })
-      expect(result.success).toBe(true)
-    })
-  })
-
-  describe('evaluateMultipleFlagsSchema', () => {
-    it('validates with keys', () => {
-      const result = evaluateMultipleFlagsSchema.safeParse({
-        keys: ['flag-a', 'flag-b'],
-      })
-      expect(result.success).toBe(true)
-    })
-
-    it('rejects empty keys array', () => {
-      const result = evaluateMultipleFlagsSchema.safeParse({
-        keys: [],
-      })
-      expect(result.success).toBe(false)
-    })
-
-    it('rejects more than 50 keys', () => {
-      const result = evaluateMultipleFlagsSchema.safeParse({
-        keys: Array.from({ length: 51 }, (_, i) => `flag-${i}`),
-      })
-      expect(result.success).toBe(false)
-    })
-  })
-
-  describe('listFeatureFlagsSchema', () => {
-    it('validates empty params', () => {
-      const result = listFeatureFlagsSchema.safeParse({})
-      expect(result.success).toBe(true)
-    })
-
-    it('transforms string enabled to boolean', () => {
-      const result = listFeatureFlagsSchema.safeParse({ enabled: 'true' })
-      expect(result.success).toBe(true)
-      if (result.success) {
-        expect(result.data.enabled).toBe(true)
-      }
-    })
-
-    it('transforms "false" to false', () => {
-      const result = listFeatureFlagsSchema.safeParse({ enabled: 'false' })
-      expect(result.success).toBe(true)
-      if (result.success) {
-        expect(result.data.enabled).toBe(false)
-      }
-    })
-  })
-})
-
-describe('feature Flag Service Logic', () => {
-  describe('simpleHash (via rollout logic)', () => {
-    it('produces deterministic results', () => {
-      function simpleHash(str: string): number {
-        let hash = 0
-        for (let i = 0; i < str.length; i++) {
-          const char = str.charCodeAt(i)
-          hash = ((hash << 5) - hash + char) | 0
-        }
-        return Math.abs(hash)
-      }
-
-      const h1 = simpleHash('user-1' + 'flag-a')
-      const h2 = simpleHash('user-1' + 'flag-a')
-      expect(h1).toBe(h2)
-    })
-
-    it('produces different results for different inputs', () => {
-      function simpleHash(str: string): number {
-        let hash = 0
-        for (let i = 0; i < str.length; i++) {
-          const char = str.charCodeAt(i)
-          hash = ((hash << 5) - hash + char) | 0
-        }
-        return Math.abs(hash)
-      }
-
-      const h1 = simpleHash('user-1' + 'flag-a')
-      const h2 = simpleHash('user-2' + 'flag-a')
-      expect(h1).not.toBe(h2)
-    })
-
-    it('distributes reasonably across percentage range', () => {
-      function simpleHash(str: string): number {
-        let hash = 0
-        for (let i = 0; i < str.length; i++) {
-          const char = str.charCodeAt(i)
-          hash = ((hash << 5) - hash + char) | 0
-        }
-        return Math.abs(hash)
-      }
-
-      let count = 0
-      for (let i = 0; i < 1000; i++) {
-        const hash = simpleHash(`user-${i}` + 'test-flag')
-        if (hash % 100 < 50) count++
-      }
-      expect(count).toBeGreaterThan(400)
-      expect(count).toBeLessThan(600)
-    })
-  })
-})
-
-describe('feature Flag Evaluation Logic', () => {
-  function createMockDbWithFlags(flags: Record<string, Record<string, unknown>>) {
-    const { db } = createMockDb({ allResult: Object.values(flags) })
-    return db as unknown as DrizzleDb
-  }
-
-  describe('kill switch override', () => {
-    it('returns false when kill switch is active', async () => {
-      const mockDb = createMockDbWithFlags({
-        'test-flag': { enabled: true, killSwitch: true, rolloutPercentage: 100 },
-      })
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      // The getFeatureFlag will use our mock, but evaluation depends on the full chain
-      // Testing the logic conceptually - actual DB tests need integration setup
-      expect(true).toBe(true)
-    })
-  })
-})
-
-// --- Service-level tests with proper DB mocking ---
-
-describe('feature-flags service', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
-
-  function createFlagDb(flagData: Record<string, unknown> | null = null): FlagMockDb {
-    const rows = flagData ? [flagData] : []
-    const { db, mocks } = createMockDb({ allResult: rows })
-    return {
-      ...db,
-      _setFn: mocks.setFn,
-      _updateFn: mocks.updateFn,
-    } as unknown as FlagMockDb
-  }
-
-  function makeFlag(overrides: Partial<Record<string, unknown>> = {}): Record<string, unknown> {
-    return {
-      cohortRules: {},
-      dependencies: [],
-      description: null,
+function seed(overrides: Partial<typeof featureFlag.$inferInsert> = {}) {
+  db.insert(featureFlag)
+    .values({
+      id: overrides.key ?? "flag-1",
+      key: "test-flag",
+      name: "Test Flag",
       enabled: true,
-      environment: null,
-      id: 'flag-1',
-      key: 'test-flag',
-      killSwitch: false,
-      name: 'Test Flag',
       rolloutPercentage: 100,
       ...overrides,
-    }
-  }
-
-  describe('getFeatureFlag', () => {
-    it('returns flag when found', async () => {
-      const { getFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ key: 'my-flag' }))
-      const flag = await getFeatureFlag(db, 'my-flag')
-      expect(flag).not.toBeNull()
-      expect(flag?.key).toBe('my-flag')
     })
+    .run();
+}
 
-    it('returns null when not found', async () => {
-      const { getFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(null)
-      expect(await getFeatureFlag(db, 'nonexistent')).toBeNull()
-    })
-  })
+describe("feature Flag Validators", () => {
+  describe("createFeatureFlagSchema", () => {
+    it("validates a valid flag creation", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "new-dashboard",
+        name: "New Dashboard",
+      });
+      expect(result.success).toBe(true);
+    });
 
-  describe('createFeatureFlag', () => {
-    it('inserts with defaults and returns id+key', async () => {
-      const { createFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb()
-      const result = await createFeatureFlag(db, { key: 'new-flag', name: 'New Flag' })
-      expect(result.key).toBe('new-flag')
-      expect(result.id).toBeDefined()
-    })
-  })
-
-  describe('updateFeatureFlag', () => {
-    it('returns key on success', async () => {
-      const { updateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag())
-      expect(await updateFeatureFlag(db, 'test-flag', { name: 'Updated' })).toEqual({
-        key: 'test-flag',
-      })
-    })
-
-    it('returns null when not found', async () => {
-      const { updateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(null)
-      expect(await updateFeatureFlag(db, 'missing', { name: 'X' })).toBeNull()
-    })
-  })
-
-  describe('toggleFeatureFlag', () => {
-    it('enables flag and clears kill switch', async () => {
-      const { toggleFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ killSwitch: true }))
-      const result = await toggleFeatureFlag(db, 'test-flag', true)
-      expect(result).toEqual({ enabled: true, key: 'test-flag' })
-      const setArg = db._setFn.mock.calls[0][0] as Record<string, unknown>
-      expect(setArg.enabled).toBe(true)
-      expect(setArg.killSwitch).toBe(false)
-    })
-
-    it('returns null when not found', async () => {
-      const { toggleFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(null)
-      expect(await toggleFeatureFlag(db, 'missing', true)).toBeNull()
-    })
-  })
-
-  describe('activateKillSwitch', () => {
-    it('disables flag and sets kill switch', async () => {
-      const { activateKillSwitch } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag())
-      const result = await activateKillSwitch(db, 'test-flag')
-      expect(result).toEqual({ key: 'test-flag', killSwitch: true })
-      const setArg = db._setFn.mock.calls[0][0] as Record<string, unknown>
-      expect(setArg.enabled).toBe(false)
-      expect(setArg.killSwitch).toBe(true)
-    })
-  })
-
-  describe('evaluateFeatureFlag', () => {
-    it('returns false when flag not found', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(null)
-      expect(await evaluateFeatureFlag(db, 'missing')).toBe(false)
-    })
-
-    it('returns false when kill switch is active', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ killSwitch: true, enabled: true }))
-      expect(await evaluateFeatureFlag(db, 'test-flag')).toBe(false)
-    })
-
-    it('returns false when flag is disabled', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ enabled: false }))
-      expect(await evaluateFeatureFlag(db, 'test-flag')).toBe(false)
-    })
-
-    it('returns true when enabled with 100% rollout', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ enabled: true, rolloutPercentage: 100 }))
-      expect(await evaluateFeatureFlag(db, 'test-flag')).toBe(true)
-    })
-
-    it('returns false when rollout is 0%', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ enabled: true, rolloutPercentage: 0 }))
-      expect(await evaluateFeatureFlag(db, 'test-flag')).toBe(false)
-    })
-
-    it('returns false when environment does not match', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(
-        makeFlag({ enabled: true, environment: 'production', rolloutPercentage: 100 })
-      )
-      expect(await evaluateFeatureFlag(db, 'test-flag', { environment: 'staging' })).toBe(false)
-    })
-
-    it('returns true when environment matches', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(
-        makeFlag({ enabled: true, environment: 'production', rolloutPercentage: 100 })
-      )
-      expect(await evaluateFeatureFlag(db, 'test-flag', { environment: 'production' })).toBe(true)
-    })
-
-    it('deterministic rollout for same userId', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const db = createFlagDb(makeFlag({ enabled: true, rolloutPercentage: 50 }))
-      const a = await evaluateFeatureFlag(db, 'test-flag', { userId: 'user-123' })
-      const b = await evaluateFeatureFlag(db, 'test-flag', { userId: 'user-123' })
-      expect(a).toBe(b)
-    })
-
-    it('returns false when dependency evaluates to false', async () => {
-      const { evaluateFeatureFlag } = await import('$lib/server/feature-flags')
-      const depFlag = makeFlag({ enabled: false, key: 'dep-flag', rolloutPercentage: 100 })
-      const mainFlag = makeFlag({
-        dependencies: ['dep-flag'],
+    it("validates with all optional fields", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        cohortRules: { beta: true },
+        dependencies: ["core-feature"],
+        description: "A new dashboard",
         enabled: true,
-        rolloutPercentage: 100,
-      })
-      let callCount = 0
-      const whereFn = vi.fn().mockImplementation(() => {
-        callCount++
-        return Promise.resolve(callCount === 1 ? [mainFlag] : [depFlag])
-      })
-      const db = {
-        select: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) }),
-      } as unknown as DrizzleDb
-      expect(await evaluateFeatureFlag(db, 'test-flag')).toBe(false)
-    })
-  })
+        environment: "production",
+        key: "new-dashboard",
+        killSwitch: false,
+        name: "New Dashboard",
+        rolloutPercentage: 50,
+      });
+      expect(result.success).toBe(true);
+    });
 
-  describe('evaluateMultipleFlags', () => {
-    it('evaluates multiple flags independently', async () => {
-      const { evaluateMultipleFlags } = await import('$lib/server/feature-flags')
-      const flagA = makeFlag({ key: 'flag-a', rolloutPercentage: 100 })
-      const flagB = makeFlag({ enabled: false, key: 'flag-b' })
-      let callCount = 0
-      const whereFn = vi.fn().mockImplementation(() => {
-        callCount++
-        return Promise.resolve(callCount === 1 ? [flagA] : [flagB])
-      })
-      const db = {
-        select: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) }),
-      } as unknown as DrizzleDb
-      const result = await evaluateMultipleFlags(db, ['flag-a', 'flag-b'])
-      expect(result['flag-a']).toBe(true)
-      expect(result['flag-b']).toBe(false)
-    })
-  })
-})
+    it("rejects empty key", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "",
+        name: "Test",
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects missing name", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "test-flag",
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects key over 100 chars", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "a".repeat(101),
+        name: "Test",
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects invalid environment", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        environment: "invalid",
+        key: "test",
+        name: "Test",
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects rollout percentage over 100", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "test",
+        name: "Test",
+        rolloutPercentage: 101,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects negative rollout percentage", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "test",
+        name: "Test",
+        rolloutPercentage: -1,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("trims whitespace from key and name", () => {
+      const result = createFeatureFlagSchema.safeParse({
+        key: "  test-flag  ",
+        name: "  Test Flag  ",
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.key).toBe("test-flag");
+        expect(result.data.name).toBe("Test Flag");
+      }
+    });
+  });
+
+  describe("updateFeatureFlagSchema", () => {
+    it("validates partial update", () => {
+      const result = updateFeatureFlagSchema.safeParse({
+        name: "Updated Name",
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("validates updating only rollout percentage", () => {
+      const result = updateFeatureFlagSchema.safeParse({
+        rolloutPercentage: 75,
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("validates empty update", () => {
+      const result = updateFeatureFlagSchema.safeParse({});
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("toggleFeatureFlagSchema", () => {
+    it("validates enable", () => {
+      const result = toggleFeatureFlagSchema.safeParse({ enabled: true });
+      expect(result.success).toBe(true);
+    });
+
+    it("validates disable", () => {
+      const result = toggleFeatureFlagSchema.safeParse({ enabled: false });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects missing enabled", () => {
+      const result = toggleFeatureFlagSchema.safeParse({});
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe("evaluateFlagSchema", () => {
+    it("validates without context", () => {
+      const result = evaluateFlagSchema.safeParse({});
+      expect(result.success).toBe(true);
+    });
+
+    it("validates with context", () => {
+      const result = evaluateFlagSchema.safeParse({
+        context: { environment: "production", userId: "user-123" },
+      });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("evaluateMultipleFlagsSchema", () => {
+    it("validates with keys", () => {
+      const result = evaluateMultipleFlagsSchema.safeParse({
+        keys: ["flag-a", "flag-b"],
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects empty keys array", () => {
+      const result = evaluateMultipleFlagsSchema.safeParse({
+        keys: [],
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects more than 50 keys", () => {
+      const result = evaluateMultipleFlagsSchema.safeParse({
+        keys: Array.from({ length: 51 }, (_, i) => `flag-${i}`),
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe("listFeatureFlagsSchema", () => {
+    it("validates empty params", () => {
+      const result = listFeatureFlagsSchema.safeParse({});
+      expect(result.success).toBe(true);
+    });
+
+    it("transforms string enabled to boolean", () => {
+      const result = listFeatureFlagsSchema.safeParse({ enabled: "true" });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.enabled).toBe(true);
+      }
+    });
+
+    it('transforms "false" to false', () => {
+      const result = listFeatureFlagsSchema.safeParse({ enabled: "false" });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.enabled).toBe(false);
+      }
+    });
+  });
+});
+
+describe("percentage rollout", () => {
+  const sample = async (count: number) => {
+    const results: boolean[] = [];
+    for (let index = 0; index < count; index++) {
+      results.push(await evaluateFeatureFlag(db, "test-flag", { userId: `user-${index}` }));
+    }
+    return results;
+  };
+
+  it("produces deterministic results", async () => {
+    seed({ rolloutPercentage: 50 });
+    expect(await sample(50)).toEqual(await sample(50));
+  });
+
+  it("produces different results for different users", async () => {
+    seed({ rolloutPercentage: 50 });
+    expect(new Set(await sample(50)).size).toBe(2);
+  });
+
+  it("distributes reasonably across percentage range", async () => {
+    seed({ rolloutPercentage: 50 });
+    const on = (await sample(1000)).filter(Boolean).length;
+    expect(on).toBeGreaterThan(400);
+    expect(on).toBeLessThan(600);
+  });
+});
+
+describe("kill switch override", () => {
+  it("returns false for an enabled flag at 100% whose kill switch is on", async () => {
+    seed();
+    expect(await evaluateFeatureFlag(db, "test-flag")).toBe(true);
+    await activateKillSwitch(db, "test-flag");
+    expect(await evaluateFeatureFlag(db, "test-flag")).toBe(false);
+  });
+});
+
+describe("feature-flags service", () => {
+  describe("getFeatureFlag", () => {
+    it("returns flag when found", async () => {
+      seed({ key: "my-flag" });
+      const flag = await getFeatureFlag(db, "my-flag");
+      expect(flag).not.toBeNull();
+      expect(flag?.key).toBe("my-flag");
+    });
+
+    it("returns null when not found", async () => {
+      expect(await getFeatureFlag(db, "nonexistent")).toBeNull();
+    });
+  });
+
+  describe("createFeatureFlag", () => {
+    it("inserts with defaults and returns id+key", async () => {
+      const result = await createFeatureFlag(db, { key: "new-flag", name: "New Flag" });
+      expect(result.key).toBe("new-flag");
+      expect(result.id).toBeDefined();
+    });
+  });
+
+  describe("updateFeatureFlag", () => {
+    it("returns key on success", async () => {
+      seed({});
+      expect(await updateFeatureFlag(db, "test-flag", { name: "Updated" })).toEqual({
+        key: "test-flag",
+      });
+    });
+
+    it("returns null when not found", async () => {
+      expect(await updateFeatureFlag(db, "missing", { name: "X" })).toBeNull();
+    });
+  });
+
+  describe("toggleFeatureFlag", () => {
+    it("enables flag and clears kill switch", async () => {
+      seed({ killSwitch: true });
+      const result = await toggleFeatureFlag(db, "test-flag", true);
+      expect(result).toEqual({ enabled: true, key: "test-flag" });
+      expect(await getFeatureFlag(db, "test-flag")).toMatchObject({ enabled: true, killSwitch: false });
+    });
+
+    it("returns null when not found", async () => {
+      expect(await toggleFeatureFlag(db, "missing", true)).toBeNull();
+    });
+  });
+
+  describe("activateKillSwitch", () => {
+    it("disables flag and sets kill switch", async () => {
+      seed({});
+      const result = await activateKillSwitch(db, "test-flag");
+      expect(result).toEqual({ key: "test-flag", killSwitch: true });
+      expect(await getFeatureFlag(db, "test-flag")).toMatchObject({ enabled: false, killSwitch: true });
+    });
+  });
+
+  describe("evaluateFeatureFlag", () => {
+    it("returns false when flag not found", async () => {
+      expect(await evaluateFeatureFlag(db, "missing")).toBe(false);
+    });
+
+    it("returns false when kill switch is active", async () => {
+      seed({ killSwitch: true, enabled: true });
+      expect(await evaluateFeatureFlag(db, "test-flag")).toBe(false);
+    });
+
+    it("returns false when flag is disabled", async () => {
+      seed({ enabled: false });
+      expect(await evaluateFeatureFlag(db, "test-flag")).toBe(false);
+    });
+
+    it("returns true when enabled with 100% rollout", async () => {
+      seed({ enabled: true, rolloutPercentage: 100 });
+      expect(await evaluateFeatureFlag(db, "test-flag")).toBe(true);
+    });
+
+    it("returns false when rollout is 0%", async () => {
+      seed({ enabled: true, rolloutPercentage: 0 });
+      expect(await evaluateFeatureFlag(db, "test-flag")).toBe(false);
+    });
+
+    it("returns false when environment does not match", async () => {
+      seed({ enabled: true, environment: "production", rolloutPercentage: 100 });
+      expect(await evaluateFeatureFlag(db, "test-flag", { environment: "staging" })).toBe(false);
+    });
+
+    it("returns true when environment matches", async () => {
+      seed({ enabled: true, environment: "production", rolloutPercentage: 100 });
+      expect(await evaluateFeatureFlag(db, "test-flag", { environment: "production" })).toBe(true);
+    });
+
+    it("deterministic rollout for same userId", async () => {
+      seed({ enabled: true, rolloutPercentage: 50 });
+      const a = await evaluateFeatureFlag(db, "test-flag", { userId: "user-123" });
+      const b = await evaluateFeatureFlag(db, "test-flag", { userId: "user-123" });
+      expect(a).toBe(b);
+    });
+
+    it("returns false when dependency evaluates to false", async () => {
+      seed({ enabled: false, key: "dep-flag" });
+      seed({ dependencies: ["dep-flag"] });
+      expect(await evaluateFeatureFlag(db, "test-flag")).toBe(false);
+    });
+  });
+
+  describe("evaluateMultipleFlags", () => {
+    it("evaluates multiple flags independently", async () => {
+      seed({ key: "flag-a" });
+      seed({ enabled: false, key: "flag-b" });
+      expect(await evaluateMultipleFlags(db, ["flag-a", "flag-b"])).toEqual({ "flag-a": true, "flag-b": false });
+    });
+  });
+});

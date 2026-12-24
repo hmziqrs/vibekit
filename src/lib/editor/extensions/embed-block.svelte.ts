@@ -1,34 +1,34 @@
-import EmbedBlockView from '$lib/editor/nodeviews/embed-block-view.svelte'
-import { mergeAttributes, Node } from '@tiptap/core'
-import { mount, unmount } from 'svelte'
+import EmbedBlockView from "#lib/editor/nodeviews/embed-block-view.svelte";
+import { mergeAttributes, Node } from "@tiptap/core";
+import { mount, unmount } from "svelte";
 
 export interface EmbedBlockOptions {
-  HTMLAttributes: Record<string, unknown>
+  HTMLAttributes: Record<string, unknown>;
 }
 
-declare module '@tiptap/core' {
+declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     embedBlock: {
       setEmbedBlock: (attrs: {
-        provider: string
-        url: string
-        embedId?: string
-        caption?: string
-        sourceName?: string
-      }) => ReturnType
-    }
+        provider: string;
+        url: string;
+        embedId?: string;
+        caption?: string;
+        sourceName?: string;
+      }) => ReturnType;
+    };
   }
 }
 
 export const EmbedBlock = Node.create<EmbedBlockOptions>({
   addAttributes() {
     return {
-      caption: { default: '' },
-      embedId: { default: '' },
-      provider: { default: 'generic' },
-      sourceName: { default: '' },
+      caption: { default: "" },
+      embedId: { default: "" },
+      provider: { default: "generic" },
+      sourceName: { default: "" },
       url: { default: null },
-    }
+    };
   },
 
   addCommands() {
@@ -37,74 +37,74 @@ export const EmbedBlock = Node.create<EmbedBlockOptions>({
         (attrs) =>
         ({ commands }) =>
           commands.insertContent({ attrs, type: this.name }),
-    }
+    };
   },
 
   addNodeView() {
     return ({ node, getPos, editor }) => {
-      const dom = document.createElement('div')
-      dom.classList.add('embed-block-nodeview')
+      const dom = document.createElement("div");
+      dom.classList.add("embed-block-nodeview");
 
       const props = $state({
         caption: node.attrs.caption,
         embedId: node.attrs.embedId,
         onUpdateAttrs: (attrs: Record<string, unknown>) => {
-          const pos = getPos()
-          if (pos === undefined) return
-          editor.commands.updateAttributes('embedBlock', attrs)
+          const pos = getPos();
+          if (pos === undefined) return;
+          editor.commands.updateAttributes("embedBlock", attrs);
         },
         provider: node.attrs.provider,
         sourceName: node.attrs.sourceName,
         url: node.attrs.url,
-      })
+      });
 
       const component = mount(EmbedBlockView, {
         props,
         target: dom,
-      })
+      });
 
       return {
         destroy() {
-          unmount(component)
+          void unmount(component);
         },
         dom,
         update(updatedNode) {
-          if (updatedNode.type.name !== 'embedBlock') return false
-          props.caption = updatedNode.attrs.caption
-          props.embedId = updatedNode.attrs.embedId
-          props.provider = updatedNode.attrs.provider
-          props.sourceName = updatedNode.attrs.sourceName
-          props.url = updatedNode.attrs.url
-          return true
+          if (updatedNode.type.name !== "embedBlock") return false;
+          props.caption = updatedNode.attrs.caption;
+          props.embedId = updatedNode.attrs.embedId;
+          props.provider = updatedNode.attrs.provider;
+          props.sourceName = updatedNode.attrs.sourceName;
+          props.url = updatedNode.attrs.url;
+          return true;
         },
-      }
-    }
+      };
+    };
   },
 
   atom: true,
 
-  group: 'block',
+  group: "block",
 
-  name: 'embedBlock',
+  name: "embedBlock",
 
   parseHTML() {
-    return [{ tag: 'div[data-embed-block]' }]
+    return [{ tag: "div[data-embed-block]" }];
   },
 
   renderHTML({ HTMLAttributes }) {
     const base = [
-      'div',
+      "div",
       mergeAttributes(this.options.HTMLAttributes, {
-        'data-embed-block': '',
-        'data-provider': HTMLAttributes.provider,
+        "data-embed-block": "",
+        "data-provider": HTMLAttributes.provider,
       }),
-      ['iframe', { allowfullscreen: 'true', src: HTMLAttributes.url }],
-    ] as const
+      ["iframe", { allowfullscreen: "true", src: HTMLAttributes.url }],
+    ] as const;
 
     if (HTMLAttributes.caption) {
-      return [...base, ['p', {}, HTMLAttributes.caption]]
+      return [...base, ["p", {}, HTMLAttributes.caption]];
     }
 
-    return base
+    return base;
   },
-})
+});

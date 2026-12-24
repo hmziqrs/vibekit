@@ -1,262 +1,133 @@
-import type { DrizzleDb } from '$lib/server/services/types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { notification, user } from "#lib/server/db/tables/index.ts";
+import { createBroadcast, createNotification, setNotificationPreference } from "#lib/server/notifications.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-interface MockDb extends DrizzleDb {
-  _insertFn: ReturnType<typeof vi.fn>
-  _insertValues: ReturnType<typeof vi.fn>
-  _onConflictDoUpdateFn: ReturnType<typeof vi.fn>
-}
+const database = temporaryDatabase();
+const { db } = database;
 
-function createMockDbWithOverrides(overrides: Record<string, unknown> = {}): MockDb {
-  const { db, mocks } = createMockDb()
+const stored = () => db.select().from(notification).all();
+const recipients = () =>
+  stored()
+    .map((row) => row.userId)
+    .toSorted();
+const listOf = (ids: string[]) => () => Promise.resolve(ids);
 
-  return {
-    ...db,
-    _insertFn: mocks.insertFn,
-    _insertValues: mocks.valuesFn,
-    _onConflictDoUpdateFn: mocks.onConflictDoUpdateFn,
-    ...overrides,
-  } as unknown as MockDb
+async function muteBroadcasts(userId: string): Promise<void> {
+  await setNotificationPreference(db, { userId, type: "broadcast", channel: "in_app", enabled: false });
 }
 
 beforeEach(() => {
-  vi.resetModules()
-})
+  db.delete(user).run();
+  for (const id of ["user-1", "user-2", "user-3", "admin-1", "admin-2"]) {
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.com` })
+      .run();
+  }
+});
 
-describe('createNotification', () => {
-  it('inserts notification when preference is enabled (default)', async () => {
-    const { createNotification } = await import('$lib/server/notifications')
-    const db = createMockDbWithOverrides()
+afterAll(() => {
+  database.remove();
+});
+
+describe("createNotification", () => {
+  it("inserts a notification when the preference is left at its default", async () => {
+    await createNotification(db, { title: "Test notification", type: "info", userId: "user-1" });
+
+    expect(stored()).toHaveLength(1);
+  });
+
+  it("skips the insert when the in-app preference is off", async () => {
+    await setNotificationPreference(db, { userId: "user-1", type: "general", channel: "in_app", enabled: false });
+
+    await createNotification(db, { title: "Test notification", type: "info", userId: "user-1" });
+
+    expect(stored()).toHaveLength(0);
+  });
+
+  it("fills the defaults for optional fields", async () => {
+    await createNotification(db, { title: "Simple notification", userId: "user-1" });
+
+    expect(stored()[0]).toMatchObject({ type: "info", body: null, link: null, entityId: null });
+  });
+
+  it("stores every provided field", async () => {
     await createNotification(db, {
-      title: 'Test notification',
-      type: 'info',
-      userId: 'user-1',
-    })
+      body: "Notification body",
+      entityId: "entity-1",
+      entityType: "blog_post",
+      link: "/blog/post",
+      metadata: { key: "value" },
+      title: "Rich notification",
+      type: "success",
+      userId: "user-1",
+    });
 
-    expect(db.insert).toHaveBeenCalled()
-  })
+    expect(stored()[0]).toMatchObject({
+      title: "Rich notification",
+      type: "success",
+      body: "Notification body",
+      entityId: "entity-1",
+      link: "/blog/post",
+      metadata: JSON.stringify({ key: "value" }),
+    });
+  });
+});
 
-  it('skips insert when preference is disabled', async () => {
-    const { createNotification } = await import('$lib/server/notifications')
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({ enabled: false }),
-        }),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
+describe("createBroadcast", () => {
+  it("leaves out users who turned broadcasts off", async () => {
+    await muteBroadcasts("user-2");
+    const getUserIds = mock((_target: string) => Promise.resolve(["user-1", "user-2", "user-3"]));
 
-    await createNotification(db, {
-      title: 'Test notification',
-      type: 'info',
-      userId: 'user-1',
-    })
+    const count = await createBroadcast(db, { title: "Broadcast", target: "all" }, getUserIds);
 
-    expect(db.insert).not.toHaveBeenCalled()
-  })
+    expect(count).toBe(2);
+    expect(getUserIds).toHaveBeenCalledWith("all");
+    expect(recipients()).toEqual(["user-1", "user-3"]);
+  });
 
-  it('uses default values for optional fields', async () => {
-    const { createNotification } = await import('$lib/server/notifications')
-    const db = createMockDbWithOverrides()
-    await createNotification(db, {
-      title: 'Simple notification',
-      userId: 'user-1',
-    })
+  it("sends to the admin list when the target is admins", async () => {
+    const getUserIds = mock((_target: string) => Promise.resolve(["admin-1", "admin-2"]));
 
-    expect(db._insertValues).toHaveBeenCalled()
-    const values = db._insertValues.mock.calls[0][0]
-    expect(values.type).toBe('info')
-    expect(values.body).toBeNull()
-  })
+    const count = await createBroadcast(db, { title: "Admin broadcast", target: "admins" }, getUserIds);
 
-  it('passes all provided fields', async () => {
-    const { createNotification } = await import('$lib/server/notifications')
-    const db = createMockDbWithOverrides()
-    await createNotification(db, {
-      body: 'Notification body',
-      entityId: 'entity-1',
-      entityType: 'blog_post',
-      link: '/blog/post',
-      metadata: { key: 'value' },
-      title: 'Rich notification',
-      type: 'success',
-      userId: 'user-1',
-    })
+    expect(count).toBe(2);
+    expect(getUserIds).toHaveBeenCalledWith("admins");
+    expect(recipients()).toEqual(["admin-1", "admin-2"]);
+  });
 
-    expect(db._insertValues).toHaveBeenCalled()
-    const values = db._insertValues.mock.calls[0][0]
-    expect(values.title).toBe('Rich notification')
-    expect(values.type).toBe('success')
-    expect(values.body).toBe('Notification body')
-    expect(values.entityId).toBe('entity-1')
-    expect(values.link).toBe('/blog/post')
-    expect(values.metadata).toBe(JSON.stringify({ key: 'value' }))
-  })
-})
+  it("sends to a user with no stored preference", async () => {
+    expect(await createBroadcast(db, { title: "Broadcast", target: "all" }, listOf(["user-1"]))).toBe(1);
+  });
 
-describe('createBroadcast', () => {
-  it('sends to all users with enabled preferences', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const userIds = ['user-1', 'user-2', 'user-3']
-    const getUserIds = vi.fn().mockResolvedValue(userIds)
+  it("returns 0 and writes nothing when every user turned broadcasts off", async () => {
+    await muteBroadcasts("user-1");
+    await muteBroadcasts("user-2");
 
-    // Bulk query returns user-2 as disabled
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([{ enabled: false, userId: 'user-2' }]),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
+    const count = await createBroadcast(db, { title: "Broadcast", target: "all" }, listOf(["user-1", "user-2"]));
 
-    const count = await createBroadcast(db, { title: 'Broadcast', target: 'all' }, getUserIds)
+    expect(count).toBe(0);
+    expect(stored()).toHaveLength(0);
+  });
 
-    expect(count).toBe(2) // user-1 and user-3
-    expect(getUserIds).toHaveBeenCalledWith('all')
-  })
-
-  it('sends to admin users when target is admins', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const adminIds = ['admin-1', 'admin-2']
-    const getUserIds = vi.fn().mockResolvedValue(adminIds)
-
-    // No disabled prefs returned = all enabled
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
-
-    const count = await createBroadcast(
-      db,
-      { title: 'Admin broadcast', target: 'admins' },
-      getUserIds
-    )
-
-    expect(count).toBe(2)
-    expect(getUserIds).toHaveBeenCalledWith('admins')
-  })
-
-  it('defaults to enabled when no preference exists', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const userIds = ['user-1']
-    const getUserIds = vi.fn().mockResolvedValue(userIds)
-
-    // Empty result = no disabled prefs = all enabled
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
-
-    const count = await createBroadcast(db, { title: 'Broadcast', target: 'all' }, getUserIds)
-
-    expect(count).toBe(1)
-  })
-
-  it('returns 0 when all users have disabled broadcast', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const userIds = ['user-1', 'user-2']
-    const getUserIds = vi.fn().mockResolvedValue(userIds)
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([
-          { enabled: false, userId: 'user-1' },
-          { enabled: false, userId: 'user-2' },
-        ]),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
-
-    const count = await createBroadcast(db, { title: 'Broadcast', target: 'all' }, getUserIds)
-
-    expect(count).toBe(0)
-    expect(db.insert).toHaveBeenCalledTimes(1) // audit log fires even with 0 sends
-  })
-
-  it('sets entityType to broadcast on all notifications', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const userIds = ['user-1']
-    const getUserIds = vi.fn().mockResolvedValue(userIds)
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
-
+  it("marks every row as a broadcast with its content", async () => {
     await createBroadcast(
       db,
-      { body: 'Body text', target: 'all', title: 'Broadcast', type: 'warning' },
-      getUserIds
-    )
+      { body: "Body text", target: "all", title: "Broadcast", type: "warning" },
+      listOf(["user-1"]),
+    );
 
-    expect(db._insertValues).toHaveBeenCalled()
-    const inserted = db._insertValues.mock.calls[0][0]
-    expect(inserted).toBeDefined()
-    const values = Array.isArray(inserted) ? inserted[0] : inserted
-    expect(values.entityType).toBe('broadcast')
-    expect(values.title).toBe('Broadcast')
-    expect(values.body).toBe('Body text')
-    expect(values.type).toBe('warning')
-  })
+    expect(stored()[0]).toMatchObject({
+      entityType: "broadcast",
+      title: "Broadcast",
+      body: "Body text",
+      type: "warning",
+    });
+  });
 
-  it('returns 0 for empty user list', async () => {
-    const { createBroadcast } = await import('$lib/server/notifications')
-    const db = createMockDbWithOverrides()
-    const getUserIds = vi.fn().mockResolvedValue([])
-
-    const count = await createBroadcast(db, { title: 'Empty', target: 'all' }, getUserIds)
-
-    expect(count).toBe(0)
-    expect(db.insert).not.toHaveBeenCalled()
-  })
-})
-
-describe('getNotificationPreferences', () => {
-  it('returns user preferences', async () => {
-    const { getNotificationPreferences } = await import('$lib/server/notifications')
-    const mockPrefs = [
-      { channel: 'in_app', enabled: true, type: 'general' },
-      { channel: 'in_app', enabled: false, type: 'broadcast' },
-    ]
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockPrefs),
-      }),
-    })
-    const db = createMockDbWithOverrides({ select: mockSelect })
-
-    const prefs = await getNotificationPreferences(db, 'user-1')
-    expect(prefs).toEqual(mockPrefs)
-  })
-})
-
-describe('setNotificationPreference', () => {
-  it('uses upsert via onConflictDoUpdate', async () => {
-    const { setNotificationPreference } = await import('$lib/server/notifications')
-    const db = createMockDbWithOverrides()
-
-    await setNotificationPreference(db, {
-      channel: 'in_app',
-      enabled: false,
-      type: 'broadcast',
-      userId: 'user-1',
-    })
-
-    expect(db._insertFn).toHaveBeenCalledTimes(1)
-    expect(db._onConflictDoUpdateFn).toHaveBeenCalledTimes(1)
-
-    const values = db._insertValues.mock.calls[0][0] as Record<string, unknown>
-    expect(values.channel).toBe('in_app')
-    expect(values.enabled).toBe(false)
-    expect(values.type).toBe('broadcast')
-    expect(values.userId).toBe('user-1')
-  })
-})
+  it("returns 0 for an empty user list", async () => {
+    expect(await createBroadcast(db, { title: "Empty", target: "all" }, listOf([]))).toBe(0);
+    expect(stored()).toHaveLength(0);
+  });
+});

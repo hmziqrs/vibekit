@@ -1,73 +1,56 @@
-import { rateLimit, dbRateLimitCheck } from '$lib/server/rate-limit'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 
-describe(rateLimit, () => {
+import type { Db } from "#lib/server/db/client.server.ts";
+import { checkRateLimit } from "#lib/server/http/rate-limit.server.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
+
+describe("checkRateLimit", () => {
+  let db: Db;
+  const hit = (key: string, limit: number, windowMs = 60_000) => checkRateLimit(db, { key, limit, windowMs });
+
+  beforeEach(() => {
+    db = createTestDb();
+  });
+
   afterEach(() => {
-    vi.useRealTimers()
-  })
+    setSystemTime();
+  });
 
-  it('allows requests within the limit', () => {
-    const result = rateLimit('test-allow', 5, 60_000)
-    expect(result.allowed).toBeTruthy()
-    expect(result.remaining).toBe(4)
-  })
+  it("allows requests within the limit", () => {
+    expect(hit("allow", 5)).toMatchObject({ allowed: true, remaining: 4, limit: 5 });
+  });
 
-  it('tracks remaining requests', () => {
-    const key = 'test-remaining'
-    rateLimit(key, 3, 60_000)
-    rateLimit(key, 3, 60_000)
-    const result = rateLimit(key, 3, 60_000)
-    expect(result.allowed).toBeTruthy()
-    expect(result.remaining).toBe(0)
-  })
+  it("tracks remaining requests", () => {
+    hit("remaining", 3);
+    hit("remaining", 3);
 
-  it('blocks requests over the limit', () => {
-    const key = 'test-block'
-    rateLimit(key, 2, 60_000)
-    rateLimit(key, 2, 60_000)
-    const result = rateLimit(key, 2, 60_000)
-    expect(result.allowed).toBeFalsy()
-    expect(result.remaining).toBe(0)
-  })
+    expect(hit("remaining", 3)).toMatchObject({ allowed: true, remaining: 0 });
+  });
 
-  it('resets after the window expires', () => {
-    vi.useFakeTimers()
-    const key = 'test-reset'
-    rateLimit(key, 1, 1000)
+  it("blocks requests over the limit and says when to retry", () => {
+    hit("block", 2);
+    hit("block", 2);
 
-    expect(rateLimit(key, 1, 1000).allowed).toBeFalsy()
+    const result = hit("block", 2);
 
-    vi.advanceTimersByTime(1001)
-    const result = rateLimit(key, 1, 1000)
-    expect(result.allowed).toBeTruthy()
-    expect(result.remaining).toBe(0)
-  })
+    expect(result).toMatchObject({ allowed: false, remaining: 0 });
+    expect(result.retryAfterSeconds).toBeGreaterThan(0);
+  });
 
-  it('tracks different keys independently', () => {
-    expect(rateLimit('key-a-unique', 1, 60_000).allowed).toBeTruthy()
-    expect(rateLimit('key-b-unique', 1, 60_000).allowed).toBeTruthy()
-    expect(rateLimit('key-a-unique', 1, 60_000).allowed).toBeFalsy()
-    expect(rateLimit('key-b-unique', 1, 60_000).allowed).toBeFalsy()
-  })
+  it("resets after the window expires", () => {
+    setSystemTime(new Date("2026-05-01T00:00:00Z"));
+    hit("reset", 1, 1000);
+    expect(hit("reset", 1, 1000).allowed).toBe(false);
 
-  it('uses default limit of 20', () => {
-    const key = 'test-default-limit'
-    for (let i = 0; i < 20; i++) {
-      expect(rateLimit(key).allowed).toBeTruthy()
-    }
-    expect(rateLimit(key).allowed).toBeFalsy()
-  })
-})
+    setSystemTime(new Date("2026-05-01T00:00:01.001Z"));
 
-describe('dbRateLimitCheck', () => {
-  it('falls back to in-memory when db is null', async () => {
-    const result = await dbRateLimitCheck(null, 'fallback-null', 5, 60_000)
-    expect(result.allowed).toBe(true)
-    expect(result.remaining).toBe(4)
-  })
+    expect(hit("reset", 1, 1000)).toMatchObject({ allowed: true, remaining: 0 });
+  });
 
-  it('falls back to in-memory when db is undefined', async () => {
-    const result = await dbRateLimitCheck(undefined, 'fallback-undef', 5, 60_000)
-    expect(result.allowed).toBe(true)
-  })
-})
+  it("tracks different keys independently", () => {
+    expect(hit("key-a", 1).allowed).toBe(true);
+    expect(hit("key-b", 1).allowed).toBe(true);
+    expect(hit("key-a", 1).allowed).toBe(false);
+    expect(hit("key-b", 1).allowed).toBe(false);
+  });
+});

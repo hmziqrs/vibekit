@@ -1,149 +1,153 @@
+import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+
 import {
   checkLockout,
   cleanupExpiredAttempts,
   clearLockout,
   recordFailedAttempt,
   resetAttempts,
-} from '$lib/server/auth-lockout'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+  type LockoutStatus,
+} from "#lib/server/auth-lockout.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { loginAttempt } from "#lib/server/db/tables/index.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-// Test the lockout logic functions directly with controlled state
-describe('auth-lockout logic', () => {
-  const MAX_ATTEMPTS = 5
+const EMAIL = "ann@example.com";
+const WINDOW_MS = 15 * 60 * 1000;
 
-  describe('lockout state transitions', () => {
-    it('allows access when no previous attempts exist', () => {
-      const state: { attemptCount: number; lockedUntil: Date | null } = {
-        attemptCount: 0,
-        lockedUntil: null,
-      }
-      const locked = state.lockedUntil !== null && state.lockedUntil > new Date()
-      expect(locked).toBe(false)
-    })
+async function failed(times: number, db = createTestDb()) {
+  let last = { attemptCount: 0, lockedOut: false };
+  for (let count = 0; count < times; count++) last = await recordFailedAttempt(db, EMAIL);
+  return { db, last };
+}
 
-    it('allows access when under max attempts', () => {
-      const state = { attemptCount: 3, lockedUntil: null }
-      expect(state.lockedUntil).toBeNull()
-      expect(MAX_ATTEMPTS - state.attemptCount).toBe(2)
-    })
+function age(db: Db, fields: Partial<typeof loginAttempt.$inferInsert>) {
+  db.update(loginAttempt).set(fields).where(eq(loginAttempt.id, EMAIL)).run();
+}
 
-    it('locks after reaching max attempts', () => {
-      const lockoutTime = new Date(Date.now() + 15 * 60 * 1000)
-      const state = { attemptCount: 5, lockedUntil: lockoutTime }
-      expect(state.lockedUntil).not.toBeNull()
-      expect(state.lockedUntil!.getTime()).toBeGreaterThan(new Date().getTime())
-    })
+const rows = (db: Db) => db.select().from(loginAttempt).all();
 
-    it('unlocks after lockout expires', () => {
-      const expiredTime = new Date(Date.now() - 1000)
-      const state = { attemptCount: 5, lockedUntil: expiredTime }
-      const locked = state.lockedUntil !== null && state.lockedUntil > new Date()
-      expect(locked).toBe(false)
-    })
-  })
+describe("lockout state transitions", () => {
+  it("allows access when no previous attempts exist", async () => {
+    const status: LockoutStatus = await checkLockout(createTestDb(), EMAIL);
+    expect(status).toMatchObject({ locked: false, lockedUntil: null });
+  });
 
-  describe('remaining attempts calculation', () => {
-    it('shows 5 remaining with 0 attempts', () => {
-      expect(Math.max(0, MAX_ATTEMPTS)).toBe(5)
-    })
+  it("allows access when under max attempts", async () => {
+    const { db } = await failed(3);
+    expect(await checkLockout(db, EMAIL)).toEqual({ locked: false, remainingAttempts: 2, lockedUntil: null });
+  });
 
-    it('shows 1 remaining with 4 attempts', () => {
-      expect(Math.max(0, MAX_ATTEMPTS - 4)).toBe(1)
-    })
+  it("locks after reaching max attempts", async () => {
+    const { db } = await failed(5);
+    const status = await checkLockout(db, EMAIL);
+    expect(status.locked).toBe(true);
+    expect(status.lockedUntil?.getTime() ?? 0).toBeGreaterThan(Date.now());
+  });
 
-    it('shows 0 remaining with 5 attempts', () => {
-      expect(Math.max(0, MAX_ATTEMPTS - 5)).toBe(0)
-    })
-  })
+  it("unlocks after the lockout expires", async () => {
+    const { db } = await failed(5);
+    age(db, { lockedUntil: new Date(Date.now() - 1000) });
+    expect((await checkLockout(db, EMAIL)).locked).toBe(false);
+  });
+});
 
-  describe('attempt window', () => {
-    it('resets counter when last attempt was outside window', () => {
-      const WINDOW_MS = 15 * 60 * 1000
-      const oldAttempt = new Date(Date.now() - WINDOW_MS - 1)
-      const now = new Date()
+describe("remaining attempts calculation", () => {
+  it("shows 5 remaining with no attempts", async () => {
+    expect((await checkLockout(createTestDb(), EMAIL)).remainingAttempts).toBe(5);
+  });
 
-      // If lastAttemptAt < windowStart, counter should reset
-      const windowStart = new Date(now.getTime() - WINDOW_MS)
-      expect(oldAttempt.getTime()).toBeLessThan(windowStart.getTime())
-    })
+  it("shows 1 remaining after 4 attempts", async () => {
+    const { db } = await failed(4);
+    expect((await checkLockout(db, EMAIL)).remainingAttempts).toBe(1);
+  });
 
-    it('does not reset counter when last attempt was inside window', () => {
-      const WINDOW_MS = 15 * 60 * 1000
-      const recentAttempt = new Date(Date.now() - 1000)
-      const now = new Date()
+  it("shows 0 remaining after 5 attempts", async () => {
+    const { db } = await failed(5);
+    expect((await checkLockout(db, EMAIL)).remainingAttempts).toBe(0);
+  });
+});
 
-      const windowStart = new Date(now.getTime() - WINDOW_MS)
-      expect(recentAttempt.getTime()).toBeGreaterThanOrEqual(windowStart.getTime())
-    })
-  })
+describe("attempt window", () => {
+  it("restarts the count when the last attempt is older than the window", async () => {
+    const { db } = await failed(4);
+    age(db, { lastAttemptAt: new Date(Date.now() - WINDOW_MS - 1000) });
+    expect((await failed(1, db)).last).toEqual({ attemptCount: 1, lockedOut: false });
+  });
 
-  describe('lockout duration', () => {
-    it('sets lockout for 15 minutes from now', () => {
-      const LOCKOUT_MS = 15 * 60 * 1000
-      const now = Date.now()
-      const lockoutUntil = new Date(now + LOCKOUT_MS)
+  it("keeps counting inside the window", async () => {
+    const { db } = await failed(4);
+    age(db, { lastAttemptAt: new Date(Date.now() - 1000) });
+    expect((await failed(1, db)).last.attemptCount).toBe(5);
+  });
+});
 
-      const expectedExpiry = now + LOCKOUT_MS
-      expect(lockoutUntil.getTime()).toBeGreaterThanOrEqual(expectedExpiry - 10)
-      expect(lockoutUntil.getTime()).toBeLessThanOrEqual(expectedExpiry + 10)
-    })
-  })
-})
+describe("lockout duration", () => {
+  it("locks for 5 minutes from the fifth failure", async () => {
+    const before = Date.now();
+    const { db } = await failed(5);
+    const until = (await checkLockout(db, EMAIL)).lockedUntil?.getTime() ?? 0;
+    expect(until).toBeGreaterThanOrEqual(before + 5 * 60 * 1000 - 1000);
+    expect(until).toBeLessThanOrEqual(Date.now() + 5 * 60 * 1000);
+  });
+});
 
-describe('auth-lockout function signatures', () => {
-  it('checkLockout accepts db and email', async () => {
-    expectTypeOf(checkLockout).toBeFunction()
-    expect(checkLockout).toHaveLength(2)
-  })
+describe("auth-lockout operations", () => {
+  it("looks up one address without affecting another", async () => {
+    const { db } = await failed(5);
+    expect((await checkLockout(db, "bob@example.com")).locked).toBe(false);
+  });
 
-  it('recordFailedAttempt accepts db and email', () => {
-    expectTypeOf(recordFailedAttempt).toBeFunction()
-    expect(recordFailedAttempt).toHaveLength(2)
-  })
+  it("records one row per address", async () => {
+    const { db } = await failed(2);
+    await recordFailedAttempt(db, "bob@example.com");
+    expect(rows(db).map((row) => [row.id, row.attemptCount])).toEqual([
+      [EMAIL, 2],
+      ["bob@example.com", 1],
+    ]);
+  });
 
-  it('resetAttempts accepts db and email', () => {
-    expectTypeOf(resetAttempts).toBeFunction()
-    expect(resetAttempts).toHaveLength(2)
-  })
+  it("resets the count and lock", async () => {
+    const { db } = await failed(5);
+    await resetAttempts(db, EMAIL);
+    expect(await checkLockout(db, EMAIL)).toEqual({ locked: false, remainingAttempts: 5, lockedUntil: null });
+  });
 
-  it('clearLockout accepts db and email', () => {
-    expectTypeOf(clearLockout).toBeFunction()
-    expect(clearLockout).toHaveLength(2)
-  })
+  it("clears the record", async () => {
+    const { db } = await failed(2);
+    await clearLockout(db, EMAIL);
+    expect(rows(db)).toHaveLength(0);
+  });
 
-  it('cleanupExpiredAttempts accepts db', () => {
-    expectTypeOf(cleanupExpiredAttempts).toBeFunction()
-  })
-})
+  it("removes only expired locks", async () => {
+    const { db } = await failed(5);
+    await cleanupExpiredAttempts(db);
+    expect(rows(db)).toHaveLength(1);
+    age(db, { lockedUntil: new Date(Date.now() - 1000) });
+    await cleanupExpiredAttempts(db);
+    expect(rows(db)).toHaveLength(0);
+  });
 
-describe('auth-lockout module exports', () => {
-  it('exports all required functions', async () => {
-    const mod = await import('$lib/server/auth-lockout')
-    expect(mod.checkLockout).toBeDefined()
-    expect(mod.recordFailedAttempt).toBeDefined()
-    expect(mod.resetAttempts).toBeDefined()
-    expect(mod.clearLockout).toBeDefined()
-    expect(mod.cleanupExpiredAttempts).toBeDefined()
-  })
+  it("supports the whole cycle of failure, check and reset", async () => {
+    const { db } = await failed(5);
+    expect((await checkLockout(db, EMAIL)).locked).toBe(true);
+    await resetAttempts(db, EMAIL);
+    expect((await failed(1, db)).last.attemptCount).toBe(1);
+  });
 
-  it('exports LockoutStatus type', async () => {
-    const mod = await import('$lib/server/auth-lockout')
-    // Type-only export — verify the module loads
-    expect(mod).toBeDefined()
-  })
-})
+  it("describes a status with its three fields", async () => {
+    const status = await checkLockout(createTestDb(), EMAIL);
+    expect(Object.keys(status).toSorted()).toEqual(["locked", "lockedUntil", "remainingAttempts"]);
+  });
+});
 
-describe('recordFailedAttempt lockedOut flag', () => {
-  it('returns lockedOut: false when under max attempts', async () => {
-    const { recordFailedAttempt: attempt } = await import('$lib/server/auth-lockout')
-    // Type check: recordFailedAttempt returns { attemptCount, lockedOut }
-    const fn = typeof attempt
-    expect(fn).toBe('function')
-  })
+describe("recordFailedAttempt lockedOut flag", () => {
+  it("returns lockedOut false under max attempts", async () => {
+    expect((await failed(4)).last.lockedOut).toBe(false);
+  });
 
-  it('recordFailedAttempt return type includes lockedOut boolean', async () => {
-    const { recordFailedAttempt: attempt } = await import('$lib/server/auth-lockout')
-    // We can't test with a real DB here, but verify the function signature
-    expect(attempt).toHaveLength(2) // db, email
-  })
-})
+  it("returns lockedOut true on the fifth attempt", async () => {
+    expect((await failed(5)).last.lockedOut).toBe(true);
+  });
+});

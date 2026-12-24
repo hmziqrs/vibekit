@@ -1,16 +1,4 @@
-import { deLocalizeUrl } from '$lib/paraglide/runtime'
-import type { Reroute } from '@sveltejs/kit'
+import { deLocalizeUrl } from "#lib/paraglide/runtime.js";
+import type { Reroute } from "@sveltejs/kit/hooks";
 
-export const reroute: Reroute = (request) => deLocalizeUrl(request.url).pathname
-
-export const handleError = async ({ error, status }: { error: unknown; status: number }) => {
-  if (import.meta.env.DEV) {
-    console.error(
-      JSON.stringify({
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-        status,
-      })
-    )
-  }
-}
+export const reroute: Reroute = (request) => deLocalizeUrl(request.url).pathname;

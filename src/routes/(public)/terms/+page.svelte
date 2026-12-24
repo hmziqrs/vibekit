@@ -1,60 +1,43 @@
 <script lang="ts">
-  import Nav from '$lib/components/nav.svelte'
-  import Footer from '$lib/components/footer.svelte'
-  import SeoHead from '$lib/components/seo-head.svelte'
+  import LegalDocument from "@hmziqrs/brand-svelte/blocks/content/legal-document.svelte";
+  import { toLegalDocument } from "@hmziqrs/brand-core/legal-page";
+
+  import { legal_close_contact } from "#lib/paraglide/messages/legal_close_contact.js";
+  import { terms_accept_body } from "#lib/paraglide/messages/terms_accept_body.js";
+  import { terms_accept_title } from "#lib/paraglide/messages/terms_accept_title.js";
+  import { terms_contact_body } from "#lib/paraglide/messages/terms_contact_body.js";
+  import { terms_contact_title } from "#lib/paraglide/messages/terms_contact_title.js";
+  import { terms_liability_body } from "#lib/paraglide/messages/terms_liability_body.js";
+  import { terms_liability_title } from "#lib/paraglide/messages/terms_liability_title.js";
+  import { terms_service_body } from "#lib/paraglide/messages/terms_service_body.js";
+  import { terms_service_title } from "#lib/paraglide/messages/terms_service_title.js";
+  import { terms_title_accent } from "#lib/paraglide/messages/terms_title_accent.js";
+  import { terms_title_start } from "#lib/paraglide/messages/terms_title_start.js";
+  import { terms_user_body } from "#lib/paraglide/messages/terms_user_body.js";
+  import { terms_user_title } from "#lib/paraglide/messages/terms_user_title.js";
+  import { terms_version_note } from "#lib/paraglide/messages/terms_version_note.js";
+
+  const { data } = $props();
+
+  const doc = $derived(
+    toLegalDocument({
+      id: "terms",
+      tab: terms_title_accent(),
+      title: [terms_title_start(), terms_title_accent()] as [string, string],
+      updated: "2026-05",
+      short: "",
+      sections: [
+        { id: "acceptance", title: terms_accept_title(), blocks: [["p", terms_accept_body()] as const] },
+        { id: "service-description", title: terms_service_title(), blocks: [["p", terms_service_body()] as const] },
+        { id: "user-responsibilities", title: terms_user_title(), blocks: [["p", terms_user_body()] as const] },
+        { id: "limitation-of-liability", title: terms_liability_title(), blocks: [["p", terms_liability_body()] as const] },
+        { id: "contact", title: terms_contact_title(), blocks: [["p", terms_contact_body()] as const] },
+      ],
+      other: "",
+      history: "",
+      close: { label: legal_close_contact(), href: "/contact" },
+    }),
+  );
 </script>
 
-<SeoHead
-  description="Vibekit terms of service — the rules governing your use of the platform."
-  title="Terms of Service"
-/>
-
-<Nav />
-
-<section class="px-6 py-24">
-  <div class="mx-auto max-w-4xl">
-    <h1 class="mb-4 text-[clamp(2rem,5vw,3rem)] font-semibold tracking-[-0.02em] text-text-primary">
-      Terms of Service
-    </h1>
-    <p class="mb-12 text-[14px] text-text-muted">Version 2 &middot; Last updated: May 2026</p>
-
-    <div class="prose prose-invert max-w-none">
-      <h2 class="text-text-primary">Acceptance</h2>
-      <p>
-        By using Vibekit, you agree to these terms. If you do not agree, please do not use the
-        service. These terms apply to the open-source template and any hosted instance of the
-        application.
-      </p>
-
-      <h2 class="text-text-primary">Service Description</h2>
-      <p>
-        Vibekit is a SvelteKit SaaS boilerplate designed for Cloudflare Workers. It provides a
-        starter foundation including authentication, database management, admin panel, and
-        internationalization. The open-source template is provided as-is under the MIT license.
-      </p>
-
-      <h2 class="text-text-primary">User Responsibilities</h2>
-      <p>
-        You are responsible for securing your own application instance, managing user data in
-        compliance with applicable laws, and maintaining backups. You must not use the service for
-        any illegal purpose or distribute harmful content through applications built with this
-        template.
-      </p>
-
-      <h2 class="text-text-primary">Limitation of Liability</h2>
-      <p>
-        The software is provided "as is" without warranty of any kind. The maintainers shall not be
-        liable for any direct, indirect, incidental, or consequential damages arising from the use
-        of this software. Use at your own risk.
-      </p>
-
-      <h2 class="text-text-primary">Contact</h2>
-      <p>
-        For questions about these terms, please open an issue on the project's GitHub repository or
-        contact the maintainers directly.
-      </p>
-    </div>
-  </div>
-</section>
-
-<Footer />
+<LegalDocument {doc} note={terms_version_note({ version: data.version })} />

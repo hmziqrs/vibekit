@@ -1,80 +1,72 @@
 <script lang="ts">
-  import { cn } from '$lib/utils'
-  import { Plus, Trash2 } from '@lucide/svelte'
-  import { Button } from '$lib/components/ui/button'
+  import { editor_block_timeline } from "#lib/paraglide/messages/editor_block_timeline.js";
+  import { editor_timeline_add } from "#lib/paraglide/messages/editor_timeline_add.js";
+  import { editor_timeline_description } from "#lib/paraglide/messages/editor_timeline_description.js";
+  import { editor_timeline_remove } from "#lib/paraglide/messages/editor_timeline_remove.js";
+  import { editor_timeline_time } from "#lib/paraglide/messages/editor_timeline_time.js";
+  import { editor_timeline_time_placeholder } from "#lib/paraglide/messages/editor_timeline_time_placeholder.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
 
   interface TimelineEntry {
-    text: string
-    time: string
+    text: string;
+    time: string;
   }
 
   interface Props {
-    entries: TimelineEntry[]
-    onUpdateAttrs: (attrs: Record<string, unknown>) => void
+    entries: TimelineEntry[];
+    onUpdateAttrs: (attrs: Record<string, unknown>) => void;
   }
 
-  let { entries, onUpdateAttrs }: Props = $props()
+  let { entries, onUpdateAttrs }: Props = $props();
 
-  function update() {
-    onUpdateAttrs({ entries: [...entries] })
+  function update(next: TimelineEntry[]) {
+    entries = next;
+    onUpdateAttrs({ entries: next });
   }
 
   function addEntry() {
-    entries = [...entries, { text: '', time: '' }]
-    update()
+    update([...entries, { text: "", time: "" }]);
   }
 
   function removeEntry(index: number) {
-    entries = entries.filter((_, i) => i !== index)
-    update()
+    update(entries.filter((_, i) => i !== index));
   }
 
-  function updateEntry(index: number, field: keyof TimelineEntry, value: string) {
-    entries = entries.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry))
-    update()
+  function updateEntry(index: number, field: keyof TimelineEntry, event: Event) {
+    const { value } = event.target as HTMLInputElement;
+    update(entries.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry)));
   }
 </script>
 
-<div
-  class="timeline-block rounded-lg border border-border bg-surface-elevated p-4"
-  contenteditable="false"
->
-  <div class="mb-2 text-sm font-semibold text-text-primary">Timeline</div>
-
-  <div class="space-y-2">
-    {#each entries as entry, i}
-      <div class="flex items-start gap-2">
-        <input
-          type="text"
-          value={entry.time}
-          aria-label="Event time"
-          placeholder="10:30 AM"
-          class="w-24 shrink-0 rounded border border-border bg-surface-base px-2 py-1 text-sm text-text-primary"
-          oninput={(e) => updateEntry(i, 'time', (e.target as HTMLInputElement).value)}
-        />
-        <span class="mt-1 text-text-muted">—</span>
-        <input
-          type="text"
-          value={entry.text}
-          aria-label="Event description"
-          placeholder="Event description..."
-          class="flex-1 rounded border border-border bg-surface-base px-2 py-1 text-sm text-text-primary"
-          oninput={(e) => updateEntry(i, 'text', (e.target as HTMLInputElement).value)}
-        />
-        <button
-          type="button"
-          class="mt-1 shrink-0 text-text-muted hover:text-destructive"
-          onclick={() => removeEntry(i)}
-          aria-label="Remove entry"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-    {/each}
-  </div>
-
-  <Button variant="ghost" size="sm" class="mt-2" onclick={addEntry}>
-    <Plus size={14} />
-    <span>Add entry</span>
+<div class="timeline-block border-border rounded-card flex flex-col gap-2 border p-4" contenteditable="false">
+  <div class="text-sm font-semibold">{editor_block_timeline()}</div>
+  {#each entries as entry, index (index)}
+    <div class="flex items-center gap-2">
+      <Input
+        class="w-24 shrink-0"
+        value={entry.time}
+        aria-label={editor_timeline_time()}
+        placeholder={editor_timeline_time_placeholder()}
+        oninput={(event: Event) => updateEntry(index, "time", event)}
+      />
+      <span class="text-muted-foreground">—</span>
+      <Input
+        class="flex-1"
+        value={entry.text}
+        aria-label={editor_timeline_description()}
+        placeholder={editor_timeline_description()}
+        oninput={(event: Event) => updateEntry(index, "text", event)}
+      />
+      <Button variant="ghost" size="icon-sm" onclick={() => removeEntry(index)} aria-label={editor_timeline_remove()}>
+        <Trash2 class="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  {/each}
+  <Button variant="ghost" size="sm" class="self-start" onclick={addEntry}>
+    <Plus class="size-4" aria-hidden="true" />
+    <span>{editor_timeline_add()}</span>
   </Button>
 </div>

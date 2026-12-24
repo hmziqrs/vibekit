@@ -1,270 +1,147 @@
-import type { DrizzleDb } from '$lib/server/services/types'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { notification, user } from "#lib/server/db/tables/index.ts";
+import { createBroadcast, createNotification, getNotificationPreferences } from "#lib/server/notifications.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-// eslint-disable-next-line unicorn/no-class
-class DrizzleResult {
-  private result: unknown[]
-  constructor(result: unknown[]) {
-    this.result = result
+const database = temporaryDatabase();
+const { db } = database;
+
+const stored = () => db.select().from(notification).all();
+
+function addUsers(ids: string[]): string[] {
+  for (const id of ids) {
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.com` })
+      .run();
   }
-  get() {
-    return Promise.resolve(this.result[0] ?? undefined)
-  }
-  // Drizzle queries are thenable — awaiting the query builder resolves the result
-  // eslint-disable-next-line unicorn/no-thenable
-  then(resolve: (v: unknown[]) => void, _reject?: (e: unknown) => void) {
-    Promise.resolve(this.result).then(resolve)
-  }
+  return ids;
 }
 
-function createMockDbSystemAlerts(selectResult?: unknown[]) {
-  const { db } = createMockDb({ allResult: selectResult ?? [] })
+beforeEach(() => {
+  db.delete(user).run();
+  addUsers(["user-1"]);
+});
 
-  // Make where() thenable like Drizzle queries
-  const originalWhereFn = (db as unknown as { where: ReturnType<typeof vi.fn> }).where
-  if (originalWhereFn) {
-    const whereResult = new DrizzleResult(selectResult ?? [])
-    originalWhereFn.mockReturnValue(whereResult as never)
-  }
+afterAll(() => {
+  database.remove();
+});
 
-  return db as unknown as DrizzleDb
-}
+describe("notification preference logic", () => {
+  it("has no stored preference for a new user", async () => {
+    expect(await getNotificationPreferences(db, "user-1")).toStrictEqual([]);
+  });
+});
 
-describe('notification preference logic', () => {
-  it('defaults to enabled when no preference exists', async () => {
-    const db = createMockDbSystemAlerts()
-    const { getNotificationPreferences } = await import('$lib/server/notifications')
+describe("createNotification", () => {
+  it("inserts a notification when the preference is left at its default", async () => {
+    await createNotification(db, { title: "Test notification", type: "info", userId: "user-1" });
 
-    const prefs = await getNotificationPreferences(db, 'user-1')
-    expect(prefs).toStrictEqual([])
-  })
-})
+    expect(stored()).toHaveLength(1);
+  });
 
-describe('createNotification', () => {
-  it('inserts notification when preference is enabled (default)', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createNotification } = await import('$lib/server/notifications')
+  it("keeps a link to a page on this site", async () => {
+    await createNotification(db, { link: "/app/items/123", title: "Item updated", userId: "user-1" });
 
+    expect(stored()[0]?.link).toBe("/app/items/123");
+  });
+
+  it("stores the entity association", async () => {
     await createNotification(db, {
-      title: 'Test notification',
-      type: 'info',
-      userId: 'user-1',
-    })
+      entityId: "org-123",
+      entityType: "organization",
+      title: "Role changed",
+      userId: "user-1",
+    });
 
-    expect(db.insert).toHaveBeenCalled()
-  })
+    expect(stored()[0]).toMatchObject({ entityId: "org-123", entityType: "organization" });
+  });
 
-  it('inserts notification with link field', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createNotification } = await import('$lib/server/notifications')
+  it("stores metadata as JSON", async () => {
+    const metadata = { action: "role_change", newRole: "admin" };
 
-    await createNotification(db, {
-      link: '/app/items/123',
-      title: 'Item updated',
-      type: 'success',
-      userId: 'user-1',
-    })
+    await createNotification(db, { metadata, title: "Promoted", userId: "user-1" });
 
-    expect(db.insert).toHaveBeenCalled()
-  })
+    expect(JSON.parse(stored()[0]?.metadata ?? "null")).toEqual(metadata);
+  });
+});
 
-  it('inserts notification with entity association', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createNotification } = await import('$lib/server/notifications')
+describe("createBroadcast", () => {
+  it("creates a notification for each user", async () => {
+    const ids = [...addUsers(["user-2", "user-3"]), "user-1"];
 
-    await createNotification(db, {
-      entityId: 'org-123',
-      entityType: 'organization',
-      title: 'Role changed',
-      type: 'info',
-      userId: 'user-1',
-    })
+    const count = await createBroadcast(db, { target: "all", title: "System maintenance" }, () => Promise.resolve(ids));
 
-    expect(db.insert).toHaveBeenCalled()
-  })
+    expect(count).toBe(3);
+    expect(stored()).toHaveLength(3);
+  });
 
-  it('inserts notification with metadata', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createNotification } = await import('$lib/server/notifications')
+  it("creates notifications for the admin users only", async () => {
+    const ids = addUsers(["admin-1", "admin-2"]);
 
-    await createNotification(db, {
-      metadata: { action: 'role_change', newRole: 'admin' },
-      title: 'Promoted',
-      type: 'success',
-      userId: 'user-1',
-    })
+    const count = await createBroadcast(db, { target: "admins", title: "Admin alert", type: "warning" }, () =>
+      Promise.resolve(ids),
+    );
 
-    expect(db.insert).toHaveBeenCalled()
-  })
-})
+    expect(count).toBe(2);
+    expect(
+      stored()
+        .map((row) => row.userId)
+        .toSorted(),
+    ).toEqual(ids);
+  });
 
-describe('createBroadcast', () => {
-  it('creates notifications for all users', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createBroadcast } = await import('$lib/server/notifications')
+  it("handles an empty user list", async () => {
+    const count = await createBroadcast(db, { target: "all", title: "Empty broadcast" }, () => Promise.resolve([]));
 
-    const userIds = ['user-1', 'user-2', 'user-3']
-    const count = await createBroadcast(
+    expect(count).toBe(0);
+  });
+
+  it("writes a list that spans several batches", async () => {
+    const ids = addUsers(Array.from({ length: 250 }, (_, index) => `bulk-${index}`));
+
+    const count = await createBroadcast(db, { target: "all", title: "Large broadcast" }, () => Promise.resolve(ids));
+
+    expect(count).toBe(250);
+    expect(stored()).toHaveLength(250);
+  });
+
+  it("stores the body and link", async () => {
+    await createBroadcast(
       db,
-      {
-        target: 'all',
-        title: 'System maintenance',
-      },
-      async () => userIds
-    )
+      { body: "Details about the alert", link: "/app/settings", target: "all", title: "Check settings" },
+      () => Promise.resolve(["user-1"]),
+    );
 
-    expect(count).toBe(3)
-    expect(db.insert).toHaveBeenCalled()
-  })
+    expect(stored()[0]).toMatchObject({ body: "Details about the alert", link: "/app/settings" });
+  });
+});
 
-  it('creates notifications for admin users only', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createBroadcast } = await import('$lib/server/notifications')
+describe("notification types", () => {
+  it("stores each of the four types", async () => {
+    const types = ["error", "info", "success", "warning"] as const;
+    for (const type of types) await createNotification(db, { title: type, type, userId: "user-1" });
 
-    const adminIds = ['admin-1', 'admin-2']
-    const count = await createBroadcast(
-      db,
-      {
-        target: 'admins',
-        title: 'Admin alert',
-        type: 'warning',
-      },
-      async () => adminIds
-    )
+    expect(
+      stored()
+        .map((row) => row.type)
+        .toSorted(),
+    ).toEqual([...types]);
+  });
+});
 
-    expect(count).toBe(2)
-  })
+describe("notification link", () => {
+  it.each([
+    ["keeps an explicit link", { link: "/custom/path", entityType: "blog_post", entityId: "123" }, "/custom/path"],
+    ["builds none from an entity", { entityType: "organization", entityId: "456" }, null],
+    ["builds none from an entity with an underscore", { entityType: "blog_post", entityId: "789" }, null],
+    ["has none without link or entity", {}, null],
+    ["has none with only an entity id", { entityId: "123" }, null],
+    ["has none with only an entity type", { entityType: "comment" }, null],
+    ["drops a link that leaves the site", { link: "https://evil.example.com/x" }, null],
+  ])("%s", async (_label, input, expected) => {
+    await createNotification(db, { ...input, title: "Linked", userId: "user-1" });
 
-  it('handles empty user list', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createBroadcast } = await import('$lib/server/notifications')
-
-    const count = await createBroadcast(
-      db,
-      {
-        target: 'all',
-        title: 'Empty broadcast',
-      },
-      async () => []
-    )
-
-    expect(count).toBe(0)
-  })
-
-  it('handles large user lists with batching', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createBroadcast } = await import('$lib/server/notifications')
-
-    const userIds = Array.from({ length: 250 }, (_, i) => `user-${i}`)
-    const count = await createBroadcast(
-      db,
-      {
-        target: 'all',
-        title: 'Large broadcast',
-      },
-      async () => userIds
-    )
-
-    expect(count).toBe(250)
-    // Should be called at least 3 times (100 + 100 + 50)
-    expect(db.insert).toHaveBeenCalledTimes(4) // 3 batches + 1 audit log
-  })
-
-  it('broadcast includes body and link', async () => {
-    const db = createMockDbSystemAlerts()
-    const { createBroadcast } = await import('$lib/server/notifications')
-
-    const count = await createBroadcast(
-      db,
-      {
-        body: 'Details about the alert',
-        link: '/app/settings',
-        target: 'all',
-        title: 'Check settings',
-      },
-      async () => ['user-1']
-    )
-
-    expect(count).toBe(1)
-  })
-})
-
-describe('notification type validation', () => {
-  it('all notification types are valid strings', () => {
-    const types = ['error', 'info', 'success', 'warning']
-    for (const t of types) {
-      expectTypeOf(t).toBeString()
-      expect(t.length).toBeGreaterThan(0)
-    }
-  })
-})
-
-describe('notification link construction', () => {
-  function getNotificationLink(n: {
-    entityId: string | null
-    entityType: string | null
-    link: string | null
-  }): string | null {
-    if (n.link) return n.link
-    if (n.entityType && n.entityId) {
-      return `/${n.entityType.replace('_', '-')}/${n.entityId}`
-    }
-    return null
-  }
-
-  it('uses explicit link when present', () => {
-    const result = getNotificationLink({
-      entityId: '123',
-      entityType: 'blog_post',
-      link: '/custom/path',
-    })
-    expect(result).toBe('/custom/path')
-  })
-
-  it('constructs link from entity when no explicit link', () => {
-    const result = getNotificationLink({
-      entityId: '456',
-      entityType: 'organization',
-      link: null,
-    })
-    expect(result).toBe('/organization/456')
-  })
-
-  it('replaces underscores in entityType', () => {
-    const result = getNotificationLink({
-      entityId: '789',
-      entityType: 'blog_post',
-      link: null,
-    })
-    expect(result).toBe('/blog-post/789')
-  })
-
-  it('returns null when no link or entity', () => {
-    const result = getNotificationLink({
-      entityId: null,
-      entityType: null,
-      link: null,
-    })
-    expect(result).toBeNull()
-  })
-
-  it('returns null when only entityId present', () => {
-    const result = getNotificationLink({
-      entityId: '123',
-      entityType: null,
-      link: null,
-    })
-    expect(result).toBeNull()
-  })
-
-  it('returns null when only entityType present', () => {
-    const result = getNotificationLink({
-      entityId: null,
-      entityType: 'comment',
-      link: null,
-    })
-    expect(result).toBeNull()
-  })
-})
+    expect(stored()[0]?.link ?? null).toBe(expected);
+  });
+});

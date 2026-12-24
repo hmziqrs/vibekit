@@ -1,148 +1,90 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { page } from '$app/state'
-  import { formatDate } from '$lib/i18n.svelte'
-  import { cn } from '$lib/utils'
+  import { admin_audit_action } from "#lib/paraglide/messages/admin_audit_action.js";
+  import { admin_audit_all } from "#lib/paraglide/messages/admin_audit_all.js";
+  import { admin_audit_create } from "#lib/paraglide/messages/admin_audit_create.js";
+  import { admin_audit_empty } from "#lib/paraglide/messages/admin_audit_empty.js";
+  import { admin_audit_entity } from "#lib/paraglide/messages/admin_audit_entity.js";
+  import { admin_audit_entity_id } from "#lib/paraglide/messages/admin_audit_entity_id.js";
+  import { admin_audit_login } from "#lib/paraglide/messages/admin_audit_login.js";
+  import { admin_audit_logout } from "#lib/paraglide/messages/admin_audit_logout.js";
+  import { admin_audit_subtitle } from "#lib/paraglide/messages/admin_audit_subtitle.js";
+  import { admin_audit_timestamp } from "#lib/paraglide/messages/admin_audit_timestamp.js";
+  import { admin_audit_title } from "#lib/paraglide/messages/admin_audit_title.js";
+  import { admin_audit_update } from "#lib/paraglide/messages/admin_audit_update.js";
+  import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
+  import { admin_users_column_user } from "#lib/paraglide/messages/admin_users_column_user.js";
+  import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import TabStrip from "@hmziqrs/brand-svelte/components/tab-strip.svelte";
 
-  interface AuditRow {
-    id: string
-    action: string
-    entityType: string
-    entityId: string
-    userEmail: string | null
-    metadata: string | null
-    createdAt: string
-  }
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { param, setQuery } from "#src/routes/(admin)/_admin/query.ts";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
 
-  const { data } = $props()
-  const logs = (data.logs ?? []) as unknown as AuditRow[]
-  const selectedAction = $derived(page.url.searchParams.get('action') ?? '')
+  import type { PageData } from "./$types";
 
-  function handleFilter(action: string) {
-    const params = new URLSearchParams()
-    if (action) {params.set('action', action)}
-    goto(`/admin/audit?${params}`, { keepFocus: true, noScroll: true })
-  }
+  type AuditRow = PageData["logs"][number];
 
-  function goToPage(p: number) {
-    const params = new URLSearchParams(page.url.searchParams)
-    params.set('page', String(p))
-    goto(`/admin/audit?${params}`, { keepFocus: true, noScroll: true })
-  }
+  let { data }: { data: PageData } = $props();
 
-  function formatMetadata(meta: string | null) {
-    if (!meta) {return null}
-    try {
-      const parsed = JSON.parse(meta)
-      return JSON.stringify(parsed, null, 2)
-    } catch {
-      return meta
-    }
-  }
+  const selectedAction = $derived(param("action"));
+
+  const actions = $derived([
+    { value: "all", label: admin_audit_all() },
+    { value: "create", label: admin_audit_create() },
+    { value: "update", label: admin_audit_update() },
+    { value: "delete", label: admin_common_delete() },
+    { value: "login", label: admin_audit_login() },
+    { value: "logout", label: admin_audit_logout() },
+  ]);
+
+  const columns = $derived([
+    { key: "action", label: admin_audit_action() },
+    { key: "entity", label: admin_audit_entity() },
+    { key: "entityId", label: admin_audit_entity_id() },
+    { key: "user", label: admin_users_column_user() },
+    { key: "time", label: admin_audit_timestamp() },
+  ]);
 </script>
 
-<h1 class="text-2xl font-bold text-text-primary">Audit Log</h1>
-<p class="mt-1 text-[14px] text-text-muted">Track all admin actions and system events.</p>
-
-<!-- Action filter -->
-<div class="mt-6 flex flex-wrap gap-2">
-  <button
-    class={cn(
-      'rounded-lg px-3 py-2 text-[12px] font-medium transition-colors',
-      !selectedAction ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface hover:text-text-primary',
-    )}
-    onclick={() => handleFilter('')}
-  >
-    All Actions
-  </button>
-  {#each ['create', 'update', 'delete', 'login', 'logout'] as action}
-    <button
-      class={cn(
-        'rounded-lg px-3 py-2 text-[12px] font-medium transition-colors',
-        selectedAction === action ? 'bg-brand/10 text-brand' : 'text-text-muted hover:bg-surface hover:text-text-primary',
-      )}
-      onclick={() => handleFilter(action)}
-    >
-      {action.charAt(0).toUpperCase() + action.slice(1)}
-    </button>
-  {/each}
-</div>
-
-<!-- Table -->
-<div class="mt-6 overflow-x-auto rounded-xl border border-border bg-surface">
-  {#if !data.logs.length}
-    <div class="p-6 text-center">
-      <p class="text-[13px] text-text-muted">No audit log entries found.</p>
-    </div>
+{#snippet cell(log: AuditRow, key: string)}
+  {#if key === "action"}
+    <StatusTag status={log.action} />
+  {:else if key === "entity"}
+    {log.entityType}
+  {:else if key === "entityId"}
+    <code dir="ltr" class="text-muted-foreground text-xs">
+      {log.entityId.length > 8 ? `${log.entityId.slice(0, 8)}…` : log.entityId}
+    </code>
+  {:else if key === "user"}
+    {log.userEmail ?? "—"}
   {:else}
-    <table class="w-full min-w-[700px]">
-      <thead>
-        <tr class="border-b border-border">
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Action</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Entity</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Entity ID</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">User</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Timestamp</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-border">
-        {#each logs as log (log.id)}
-          <tr class="transition-colors hover:bg-surface-deep/50">
-            <td class="px-5 py-3.5">
-              <span class={cn(
-                'inline-block rounded-full px-2 py-0.5 text-[11px] font-medium',
-                log.action === 'create' ? 'bg-success/15 text-success'
-                : log.action === 'update' ? 'bg-info/15 text-info'
-                : log.action === 'delete' ? 'bg-destructive/15 text-destructive'
-                : log.action === 'login' ? 'bg-brand/15 text-brand'
-                : log.action === 'logout' ? 'bg-warning/15 text-warning'
-                : 'bg-muted text-text-muted',
-              )}>
-                {log.action}
-              </span>
-            </td>
-            <td class="px-5 py-3.5 text-[13px] text-text-secondary">
-              {log.entityType}
-            </td>
-            <td class="px-5 py-3.5">
-              <code class="rounded bg-surface-deep px-1.5 py-0.5 text-[11px] text-text-subtle">
-                {log.entityId.length > 8 ? log.entityId.slice(0, 8) + '...' : log.entityId}
-              </code>
-            </td>
-            <td class="px-5 py-3.5 text-[13px] text-text-secondary">
-              {log.userEmail ?? '—'}
-            </td>
-            <td class="px-5 py-3.5 text-[12px] text-text-subtle" title={formatDate(log.createdAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}>
-              {formatDate(log.createdAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-
-    <!-- Pagination -->
-    {#if data.totalPages > 1}
-      <div class="flex items-center justify-between border-t border-border px-5 py-3">
-        <p class="text-[12px] text-text-subtle">
-          Page {data.page} of {data.totalPages}
-        </p>
-        <div class="flex gap-2">
-          <button
-            class="rounded-lg border border-border px-3 py-1.5 text-[12px] text-text-muted transition-colors hover:bg-surface disabled:opacity-40"
-            disabled={data.page <= 1}
-            onclick={() => goToPage(data.page - 1)}
-          >
-            Previous
-          </button>
-          <button
-            class="rounded-lg border border-border px-3 py-1.5 text-[12px] text-text-muted transition-colors hover:bg-surface disabled:opacity-40"
-            disabled={data.page >= data.totalPages}
-            onclick={() => goToPage(data.page + 1)}
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    {/if}
+    <span class="text-muted-foreground">
+      {formatDate(log.createdAt, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+    </span>
   {/if}
-</div>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_audit_title()} description={admin_audit_subtitle()} />
+    <TabStrip
+      driver="pressed"
+      label={admin_audit_action()}
+      items={actions}
+      value={selectedAction || "all"}
+      onvaluechange={(value: string) => setQuery({ action: value === "all" ? "" : value, page: "" })}
+    />
+    <ListTable {columns} {cell} rows={data.logs} emptyText={admin_audit_empty()} />
+    {#if data.total > data.pageSize}
+      <TablePagination
+        page={data.page}
+        pageSize={data.pageSize}
+        total={data.total}
+        onPage={(next: number) => setQuery({ page: next })}
+      />
+    {/if}
+  </div>
+</AppPage>

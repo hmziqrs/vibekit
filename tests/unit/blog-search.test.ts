@@ -1,70 +1,75 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from "bun:test";
 
-function buildSearchConditions(
-  q: string | undefined,
-  fields: ((query: string) => string)[]
-): string[] | null {
-  if (!q || q.length < 2) return null
-  return fields.map((fn) => fn(q))
+import { listPosts } from "#lib/domains/blog/posts.server.ts";
+import * as tables from "#lib/server/db/tables/index.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
+
+const db = createTestDb();
+db.insert(tables.user).values({ id: "author", name: "Ann", email: "ann@example.com" }).run();
+
+const fields = { title: "zebra", slug: "giraffe", excerpt: "okapi", contentBody: "full text search of a user's post" };
+db.insert(tables.blogPost)
+  .values([
+    { id: "match", authorId: "author", status: "published", ...fields },
+    {
+      id: "other",
+      authorId: "author",
+      status: "published",
+      title: "plain",
+      slug: "plain",
+      excerpt: "-",
+      contentBody: "-",
+    },
+  ])
+  .run();
+
+async function found(q: string | undefined) {
+  const list = await listPosts(db, { page: 1, sort: "createdAt", status: "all", ...(q === undefined ? {} : { q }) });
+  return list.posts.map((post) => post.id).toSorted();
 }
 
-describe('blog search query building', () => {
-  it('returns null for queries shorter than 2 characters', () => {
-    expect(buildSearchConditions('a', [(q) => q])).toBeNull()
-  })
+const everything = ["match", "other"];
 
-  it('returns null for empty queries', () => {
-    expect(buildSearchConditions('', [(q) => q])).toBeNull()
-  })
+describe("blog post search", () => {
+  it("ignores queries shorter than 2 characters", async () => {
+    expect(await found("z")).toEqual(everything);
+  });
 
-  it('returns null for undefined queries', () => {
-    expect(buildSearchConditions(undefined, [(q) => q])).toBeNull()
-  })
+  it("ignores an empty query", async () => {
+    expect(await found("")).toEqual(everything);
+  });
 
-  it('builds conditions for all searchable fields', () => {
-    const fields = [
-      (q: string) => `title:${q}`,
-      (q: string) => `slug:${q}`,
-      (q: string) => `excerpt:${q}`,
-      (q: string) => `contentBody:${q}`,
-    ]
-    const result = buildSearchConditions('test', fields)
-    expect(result).toHaveLength(4)
-    expect(result).toStrictEqual(['title:test', 'slug:test', 'excerpt:test', 'contentBody:test'])
-  })
+  it("lists everything without a query", async () => {
+    expect(await found(undefined)).toEqual(everything);
+  });
 
-  it('handles multi-word queries', () => {
-    const fields = [(q: string) => `like(%${q}%)`]
-    const result = buildSearchConditions('full text search', fields)
-    expect(result).toStrictEqual(['like(%full text search%)'])
-  })
+  it.each(Object.entries(fields))("searches the %s", async (_field, value) => {
+    expect(await found(value)).toEqual(["match"]);
+  });
 
-  it('handles special characters in queries', () => {
-    const fields = [(q: string) => `like(%${q}%)`]
-    const result = buildSearchConditions("user's post", fields)
-    expect(result).toStrictEqual(["like(%user's post%)"])
-  })
+  it("matches a multi-word phrase", async () => {
+    expect(await found("full text search")).toEqual(["match"]);
+  });
 
-  it('handles exactly 2 character queries', () => {
-    const fields = [(q: string) => q]
-    const result = buildSearchConditions('ab', fields)
-    expect(result).toHaveLength(1)
-  })
-})
+  it("matches quotes literally and does not treat wildcards as patterns", async () => {
+    expect(await found("user's post")).toEqual(["match"]);
+    expect(await found("%%")).toEqual([]);
+  });
 
-describe('search field coverage', () => {
-  const searchableFields = ['title', 'slug', 'excerpt', 'contentBody']
+  it("searches with exactly 2 characters", async () => {
+    expect(await found("ze")).toEqual(["match"]);
+  });
 
-  it('covers all four fields for admin search', () => {
-    expect(searchableFields).toContain('title')
-    expect(searchableFields).toContain('slug')
-    expect(searchableFields).toContain('excerpt')
-    expect(searchableFields).toContain('contentBody')
-    expect(searchableFields).toHaveLength(4)
-  })
-
-  it('contentBody field can store large text', () => {
-    const largeContent = 'a'.repeat(100_000)
-    expect(largeContent).toHaveLength(100_000)
-  })
-})
+  it("finds text at the end of a very large body", async () => {
+    db.insert(tables.blogPost)
+      .values({
+        id: "large",
+        authorId: "author",
+        title: "large",
+        slug: "large",
+        contentBody: `${"a ".repeat(50_000)}quokka`,
+      })
+      .run();
+    expect(await found("quokka")).toEqual(["large"]);
+  });
+});

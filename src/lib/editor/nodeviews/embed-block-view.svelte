@@ -1,110 +1,70 @@
 <script lang="ts">
+  import { editor_caption_add } from "#lib/paraglide/messages/editor_caption_add.js";
+  import { editor_embed_caption } from "#lib/paraglide/messages/editor_embed_caption.js";
+  import { editor_embed_frame_title } from "#lib/paraglide/messages/editor_embed_frame_title.js";
+  import { editor_embed_view_gist } from "#lib/paraglide/messages/editor_embed_view_gist.js";
+  import { editor_source_line } from "#lib/paraglide/messages/editor_source_line.js";
+  import InlineEdit from "#lib/editor/nodeviews/inline-edit.svelte";
+
   interface Props {
-    provider: string
-    url: string
-    embedId?: string
-    caption?: string
-    sourceName?: string
-    onUpdateAttrs: (attrs: Record<string, unknown>) => void
+    provider: string;
+    url: string;
+    embedId?: string;
+    caption?: string;
+    sourceName?: string;
+    onUpdateAttrs: (attrs: Record<string, unknown>) => void;
   }
 
-  let {
-    provider,
-    url,
-    embedId = '',
-    caption = '',
-    sourceName = '',
-    onUpdateAttrs,
-  }: Props = $props()
-
-  let editingCaption = $state(false)
-  // oxlint-disable-next-line capitalized-comments
-  // svelte-ignore state_referenced_locally
-  let captionInput = $state(caption)
+  let { provider, url, caption = "", sourceName = "", onUpdateAttrs }: Props = $props();
 
   const PROVIDER_DISPLAY: Record<string, string> = {
-    facebook: 'Facebook',
-    'github-gist': 'GitHub Gist',
-    instagram: 'Instagram',
-    reddit: 'Reddit',
-    tiktok: 'TikTok',
-    twitter: 'X / Twitter',
-    vimeo: 'Vimeo',
-    youtube: 'YouTube',
-  }
+    facebook: "Facebook",
+    "github-gist": "GitHub Gist",
+    instagram: "Instagram",
+    reddit: "Reddit",
+    tiktok: "TikTok",
+    twitter: "X / Twitter",
+    vimeo: "Vimeo",
+    youtube: "YouTube",
+  };
 
-  let isGist = $derived(provider === 'github-gist')
-  let displayProvider = $derived(PROVIDER_DISPLAY[provider] ?? provider)
-
-  function saveCaption() {
-    editingCaption = false
-    onUpdateAttrs({ caption: captionInput })
-  }
+  const isGist = $derived(provider === "github-gist");
+  const displayProvider = $derived(PROVIDER_DISPLAY[provider] ?? provider);
 </script>
 
-<div class="my-4 overflow-hidden rounded-lg border border-border" contenteditable="false">
+<div class="border-border rounded-card my-4 overflow-hidden border" contenteditable="false">
   {#if isGist}
-    <div class="gist-embed bg-surface-deep min-h-[60px] p-4">
+    <div class="gist-embed bg-muted min-h-16 p-4">
       <script src={url}></script>
       <noscript>
-        <a href={url} target="_blank" rel="noopener noreferrer" class="text-brand hover:underline">
-          View GitHub Gist
+        <a href={url} target="_blank" rel="noopener noreferrer" class="text-brand-ink hover:underline">
+          {editor_embed_view_gist()}
         </a>
       </noscript>
     </div>
   {:else}
-    <div class="relative aspect-video w-full bg-surface-deep">
+    <div class="bg-muted relative aspect-video w-full">
       <iframe
         src={url}
         class="size-full"
         allowfullscreen
         loading="lazy"
-        title="{provider} embed"
+        title={editor_embed_frame_title({ provider: displayProvider })}
       ></iframe>
     </div>
   {/if}
 
-  <div class="px-3 py-2 text-center text-sm">
-    {#if editingCaption}
-      <input
-        type="text"
-        bind:value={captionInput}
-        aria-label="Embed caption"
-        class="w-full rounded border border-border bg-transparent px-2 py-1 text-center text-text-secondary outline-none focus:border-brand"
-        placeholder="Embed caption..."
-        onkeydown={(e) => { if (e.key === 'Enter') saveCaption() }}
-        onblur={saveCaption}
-      />
-    {:else if caption}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <p
-        class="cursor-text italic text-text-muted"
-        onclick={() => { editingCaption = true; captionInput = caption }}
-      >
-        {caption}
-      </p>
-    {:else}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <p
-        class="cursor-text italic text-text-muted opacity-50"
-        onclick={() => { editingCaption = true; captionInput = '' }}
-      >
-        Add caption...
-      </p>
-    {/if}
-
+  <div class="flex flex-col gap-1 px-3 py-2 text-center text-sm">
+    <InlineEdit
+      value={caption}
+      empty={editor_caption_add()}
+      label={editor_embed_caption()}
+      class="text-muted-foreground italic"
+      onSave={(value) => onUpdateAttrs({ caption: value })}
+    />
     {#if sourceName}
-      <p class="mt-1 text-xs text-text-subtle">
-        Source: {sourceName}
-      </p>
+      <p class="text-muted-foreground text-xs">{editor_source_line({ name: sourceName })}</p>
     {/if}
-
-    <p class="mt-1 text-xs text-text-faint">
-      {displayProvider}
-    </p>
+    <p class="text-muted-foreground text-xs">{displayProvider}</p>
   </div>
 </div>

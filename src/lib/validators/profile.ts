@@ -1,19 +1,19 @@
-import { z } from 'zod/v4'
+import { z } from "zod/v4";
 
-import { displayName, email, name } from './common'
+import { displayName, email, name } from "./common";
 
-export { displayName, email, name }
+export { displayName, email, name };
 
-export const bio = z.string().max(500, 'Bio must be at most 500 characters').optional().nullable()
+export const bio = z.string().max(500, "Bio must be at most 500 characters").optional().nullable();
 
-export const timezone = z.string().max(50, 'Invalid timezone').optional().nullable()
+export const timezone = z.string().max(50, "Invalid timezone").optional().nullable();
 
 export const updateProfileSchema = z.object({
   bio,
   displayName,
   name,
   timezone,
-})
+});
 
 export const onboardingSchema = z.object({
   completed: z.boolean().optional(),
@@ -22,15 +22,15 @@ export const onboardingSchema = z.object({
     .int()
     .transform((v) => Math.min(Math.max(0, v), 3))
     .optional(),
-})
+});
 
 export const reactivateAccountSchema = z.object({
   email,
-  password: z.string().min(1, 'Password is required'),
-})
+  password: z.string().min(1, "Password is required"),
+});
 
 export const notificationPreferenceSchema = z.object({
-  channel: z.enum(['email', 'in_app', 'push']),
+  channel: z.enum(["email", "in_app", "push"]),
   enabled: z.boolean(),
-  type: z.enum(['broadcast', 'comment', 'general', 'mention']),
-})
+  type: z.enum(["broadcast", "comment", "general", "mention"]),
+});

@@ -1,420 +1,206 @@
-import type { DrizzleDb } from '$lib/server/services/types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from "bun:test";
+import { eq, sql } from "drizzle-orm";
 
-import { createMockDb } from '../helpers/mock-db'
+import { blogPost, item, searchContent, user } from "#lib/server/db/tables/index.ts";
+import {
+  deindexEntity,
+  indexBlogPost,
+  indexItem,
+  indexUser,
+  reindexAllBlogPosts,
+  reindexAllItems,
+  reindexAllUsers,
+} from "#lib/server/search/indexer.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-// Mock the D1 search adapter
-const mockIndex = vi.fn().mockResolvedValue(undefined)
-const mockDelete = vi.fn().mockResolvedValue(undefined)
+const database = temporaryDatabase();
+const { db } = database;
 
-vi.mock('$lib/server/search/adapter-d1', () => ({
-  createD1SearchAdapter: () => ({
-    delete: mockDelete,
-    index: mockIndex,
-  }),
-}))
+type PostStatus = "archived" | "draft" | "published";
 
-type MockDb = DrizzleDb & {
-  _fromFn: ReturnType<typeof vi.fn>
-  _limitFn: ReturnType<typeof vi.fn>
-  _whereFn: ReturnType<typeof vi.fn>
+const indexed = (type: string) => db.select().from(searchContent).where(eq(searchContent.entityType, type)).all();
+const metadataOf = (row: { metadata: string | null } | undefined) => JSON.parse(row?.metadata ?? "null") as unknown;
+
+function addUser(id: string, values: { name?: string; displayName?: string; bio?: string } = {}): void {
+  db.insert(user)
+    .values({ id, name: id, email: `${id}@example.com`, ...values })
+    .run();
 }
 
-function createMockDbWithRows(rows: Record<string, unknown>[] = []): MockDb {
-  const { db, mocks } = createMockDb({ allResult: rows })
-  return {
-    ...db,
-    _fromFn: mocks.fromFn,
-    _limitFn: mocks.limitFn,
-    _whereFn: mocks.whereFn,
-  } as unknown as MockDb
+function addPost(id: string, status: PostStatus, values: { contentBody?: string; excerpt?: string } = {}): void {
+  db.insert(blogPost)
+    .values({ id, authorId: "author", slug: `slug-${id}`, title: `Title ${id}`, status, ...values })
+    .run();
+}
+
+function addItem(id: string, status: "active" | "archived", description?: string): void {
+  db.insert(item)
+    .values({ id, userId: "author", name: `Name ${id}`, status, ...(description ? { description } : {}) })
+    .run();
 }
 
 beforeEach(() => {
-  mockIndex.mockClear()
-  mockDelete.mockClear()
-})
+  db.delete(searchContent).run();
+  db.delete(blogPost).run();
+  db.delete(item).run();
+  db.delete(user).run();
+  addUser("author", { name: "Author" });
+});
 
-describe('search indexer module', () => {
-  it('exports indexBlogPost function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.indexBlogPost).toBe('function')
-  })
+afterAll(() => {
+  database.remove();
+});
 
-  it('exports indexItem function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.indexItem).toBe('function')
-  })
+function causeOf(query: string): string {
+  try {
+    db.run(sql.raw(query));
+  } catch (error) {
+    return String((error as Error).cause);
+  }
+  return "";
+}
 
-  it('exports deindexEntity function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.deindexEntity).toBe('function')
-  })
+describe("indexBlogPost", () => {
+  it("indexes a published post", async () => {
+    addPost("post-1", "published", { contentBody: "Full article content here", excerpt: "A short summary" });
 
-  it('exports reindexAllBlogPosts function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.reindexAllBlogPosts).toBe('function')
-  })
+    await indexBlogPost(db, "post-1");
 
-  it('exports reindexAllItems function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.reindexAllItems).toBe('function')
-  })
-})
+    const [row] = indexed("blog_post");
+    expect(row).toMatchObject({ entityId: "post-1", title: "Title post-1" });
+    expect(row?.content).toContain("A short summary");
+    expect(row?.content).toContain("Full article content here");
+    expect(metadataOf(row)).toEqual({ slug: "slug-post-1", status: "published" });
+  });
 
-describe('indexBlogPost', () => {
-  it('indexes a published blog post', async () => {
-    const { indexBlogPost } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        contentBody: 'Full article content here',
-        excerpt: 'A short summary',
-        id: 'post-1',
-        slug: 'test-post',
-        status: 'published',
-        title: 'Test Post',
-      },
-    ])
+  it("indexes nothing when the post does not exist", async () => {
+    await indexBlogPost(db, "nonexistent");
 
-    await indexBlogPost(db, 'post-1')
+    expect(indexed("blog_post")).toHaveLength(0);
+  });
 
-    expect(mockIndex).toHaveBeenCalledTimes(1)
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.entityId).toBe('post-1')
-    expect(doc.entityType).toBe('blog_post')
-    expect(doc.title).toBe('Test Post')
-    expect(doc.metadata).toEqual({ slug: 'test-post', status: 'published' })
-    expect(doc.content).toContain('A short summary')
-    expect(doc.content).toContain('Full article content here')
-  })
+  it.each(["archived", "draft"] as const)("removes a post that became %s", async (status) => {
+    addPost("post-2", "published");
+    await indexBlogPost(db, "post-2");
+    db.update(blogPost).set({ status }).where(eq(blogPost.id, "post-2")).run();
 
-  it('skips indexing when post not found', async () => {
-    const { indexBlogPost } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([])
+    await indexBlogPost(db, "post-2");
 
-    await indexBlogPost(db, 'nonexistent')
+    expect(indexed("blog_post")).toHaveLength(0);
+  });
 
-    expect(mockIndex).not.toHaveBeenCalled()
-  })
+  it("cannot be given a post without a title", () => {
+    expect(causeOf("INSERT INTO blog_post (id, author_id, slug) VALUES ('p', 'author', 'no-title')")).toContain(
+      "NOT NULL constraint failed: blog_post.title",
+    );
+  });
 
-  it('skips indexing archived posts', async () => {
-    const { indexBlogPost } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        contentBody: 'Old content',
-        excerpt: null,
-        id: 'post-2',
-        slug: 'old-post',
-        status: 'archived',
-        title: 'Old Post',
-      },
-    ])
+  it("truncates the content to 5000 characters", async () => {
+    addPost("post-4", "published", { contentBody: "x".repeat(10_000) });
 
-    await indexBlogPost(db, 'post-2')
+    await indexBlogPost(db, "post-4");
 
-    expect(mockIndex).not.toHaveBeenCalled()
-  })
+    expect(indexed("blog_post")[0]?.content.length).toBe(5000);
+  });
+});
 
-  it('uses slug as title fallback', async () => {
-    const { indexBlogPost } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        contentBody: 'Content',
-        excerpt: null,
-        id: 'post-3',
-        slug: 'no-title-post',
-        status: 'published',
-        title: null,
-      },
-    ])
+describe("indexItem", () => {
+  it("indexes an active item", async () => {
+    addItem("item-1", "active", "A useful tool");
 
-    await indexBlogPost(db, 'post-3')
+    await indexItem(db, "item-1");
 
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.title).toBe('no-title-post')
-  })
+    expect(indexed("item")[0]).toMatchObject({ entityId: "item-1", title: "Name item-1", content: "A useful tool" });
+  });
 
-  it('truncates content to 5000 chars', async () => {
-    const { indexBlogPost } = await import('$lib/server/search/indexer')
-    const longContent = 'x'.repeat(10000)
-    const db = createMockDbWithRows([
-      {
-        contentBody: longContent,
-        excerpt: null,
-        id: 'post-4',
-        slug: 'long-post',
-        status: 'published',
-        title: 'Long Post',
-      },
-    ])
+  it("skips archived items", async () => {
+    addItem("item-2", "archived", "Old tool");
 
-    await indexBlogPost(db, 'post-4')
+    await indexItem(db, "item-2");
 
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.content.length).toBeLessThanOrEqual(5000)
-  })
-})
+    expect(indexed("item")).toHaveLength(0);
+  });
 
-describe('indexItem', () => {
-  it('indexes an active item', async () => {
-    const { indexItem } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        createdAt: new Date(),
-        description: 'A useful tool',
-        id: 'item-1',
-        name: 'My Tool',
-        status: 'active',
-      },
-    ])
+  it("indexes a missing description as empty content", async () => {
+    addItem("item-3", "active");
 
-    await indexItem(db, 'item-1')
+    await indexItem(db, "item-3");
 
-    expect(mockIndex).toHaveBeenCalledTimes(1)
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.entityId).toBe('item-1')
-    expect(doc.entityType).toBe('item')
-    expect(doc.title).toBe('My Tool')
-    expect(doc.content).toBe('A useful tool')
-  })
+    expect(indexed("item")[0]?.content).toBe("");
+  });
+});
 
-  it('skips archived items', async () => {
-    const { indexItem } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        createdAt: new Date(),
-        description: 'Old tool',
-        id: 'item-2',
-        name: 'Old Tool',
-        status: 'archived',
-      },
-    ])
+describe("deindexEntity", () => {
+  it("removes only the row with that id and type", async () => {
+    addItem("same", "active");
+    addPost("same", "published");
+    await indexItem(db, "same");
+    await indexBlogPost(db, "same");
 
-    await indexItem(db, 'item-2')
+    await deindexEntity(db, "same", "blog_post");
 
-    expect(mockIndex).not.toHaveBeenCalled()
-  })
+    expect(indexed("blog_post")).toHaveLength(0);
+    expect(indexed("item")).toHaveLength(1);
+  });
+});
 
-  it('handles null description', async () => {
-    const { indexItem } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        createdAt: new Date(),
-        description: null,
-        id: 'item-3',
-        name: 'No Desc',
-        status: 'active',
-      },
-    ])
+describe("reindexing", () => {
+  it("indexes the published posts only", async () => {
+    addPost("p1", "published");
+    addPost("p2", "draft");
+    addPost("p3", "archived");
 
-    await indexItem(db, 'item-3')
+    expect(await reindexAllBlogPosts(db)).toBe(1);
+    expect(indexed("blog_post").map((row) => row.entityId)).toEqual(["p1"]);
+  });
 
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.content).toBe('')
-  })
-})
+  it("indexes the active items only", async () => {
+    addItem("i1", "active");
+    addItem("i2", "archived");
 
-describe('deindexEntity', () => {
-  it('calls adapter delete with correct params', async () => {
-    const { deindexEntity } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows()
+    expect(await reindexAllItems(db)).toBe(1);
+    expect(indexed("item").map((row) => row.entityId)).toEqual(["i1"]);
+  });
 
-    await deindexEntity(db, 'post-1', 'blog_post')
+  it("indexes all users", async () => {
+    addUser("u2", { name: "Bob" });
 
-    expect(mockDelete).toHaveBeenCalledWith('post-1', 'blog_post')
-  })
-})
+    expect(await reindexAllUsers(db)).toBe(2);
+    expect(indexed("user")).toHaveLength(2);
+  });
+});
 
-describe('reindexAllBlogPosts', () => {
-  it('indexes all non-archived posts', async () => {
-    const { reindexAllBlogPosts } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        contentBody: 'Post 1',
-        excerpt: null,
-        id: 'p1',
-        slug: 'post-1',
-        status: 'published',
-        title: 'Post 1',
-      },
-      {
-        contentBody: 'Post 2',
-        excerpt: null,
-        id: 'p2',
-        slug: 'post-2',
-        status: 'draft',
-        title: 'Post 2',
-      },
-      {
-        contentBody: 'Post 3',
-        excerpt: null,
-        id: 'p3',
-        slug: 'post-3',
-        status: 'archived',
-        title: 'Post 3',
-      },
-    ])
-    // Override select().from() for the no-where query
-    const fromFn = db._fromFn
-    fromFn.mockReturnValue({
-      where: vi.fn().mockResolvedValue([
-        {
-          contentBody: 'Post 1',
-          excerpt: null,
-          id: 'p1',
-          slug: 'post-1',
-          status: 'published',
-          title: 'Post 1',
-        },
-        {
-          contentBody: 'Post 2',
-          excerpt: null,
-          id: 'p2',
-          slug: 'post-2',
-          status: 'draft',
-          title: 'Post 2',
-        },
-        {
-          contentBody: 'Post 3',
-          excerpt: null,
-          id: 'p3',
-          slug: 'post-3',
-          status: 'archived',
-          title: 'Post 3',
-        },
-      ]),
-    })
+describe("indexUser", () => {
+  it("indexes the display name and bio without the email address", async () => {
+    addUser("user-1", { name: "Jane", displayName: "Jane Doe", bio: "Full-stack developer" });
 
-    const count = await reindexAllBlogPosts(db)
+    await indexUser(db, "user-1");
 
-    expect(count).toBe(2) // published + draft, skipped archived
-    expect(mockIndex).toHaveBeenCalledTimes(2)
-  })
-})
+    const [row] = indexed("user");
+    expect(row).toMatchObject({ entityId: "user-1", title: "Jane Doe" });
+    expect(row?.content).toContain("Jane Doe");
+    expect(row?.content).toContain("Full-stack developer");
+    expect(row?.content).not.toContain("user-1@example.com");
+    expect(metadataOf(row)).toEqual({});
+  });
 
-describe('indexUser', () => {
-  it('exports indexUser function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.indexUser).toBe('function')
-  })
+  it("uses the name when there is no display name", async () => {
+    addUser("user-2", { name: "Bob Smith" });
 
-  it('indexes a user with displayName', async () => {
-    const { indexUser } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        bio: 'Full-stack developer',
-        displayName: 'Jane Doe',
-        email: 'jane@example.com',
-        id: 'user-1',
-        name: 'Jane',
-      },
-    ])
+    await indexUser(db, "user-2");
 
-    await indexUser(db, 'user-1')
+    expect(indexed("user")[0]?.title).toBe("Bob Smith");
+  });
 
-    expect(mockIndex).toHaveBeenCalledTimes(1)
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.entityId).toBe('user-1')
-    expect(doc.entityType).toBe('user')
-    expect(doc.title).toBe('Jane Doe')
-    expect(doc.content).toContain('Jane Doe')
-    expect(doc.content).not.toContain('jane@example.com')
-    expect(doc.content).toContain('Full-stack developer')
-    expect(doc.metadata).toEqual({})
-  })
+  it("cannot be given a user without a name", () => {
+    expect(causeOf("INSERT INTO user (id, email) VALUES ('u', 'u@example.com')")).toContain(
+      "NOT NULL constraint failed: user.name",
+    );
+  });
 
-  it('uses name as title fallback when displayName is null', async () => {
-    const { indexUser } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        bio: null,
-        displayName: null,
-        email: 'bob@example.com',
-        id: 'user-2',
-        name: 'Bob Smith',
-      },
-    ])
+  it("indexes nothing when the user does not exist", async () => {
+    await indexUser(db, "nonexistent");
 
-    await indexUser(db, 'user-2')
-
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.title).toBe('Bob Smith')
-  })
-
-  it('uses User as title fallback when name and displayName are null', async () => {
-    const { indexUser } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        bio: null,
-        displayName: null,
-        email: 'noname@example.com',
-        id: 'user-3',
-        name: null,
-      },
-    ])
-
-    await indexUser(db, 'user-3')
-
-    const doc = mockIndex.mock.calls[0][0]
-    expect(doc.title).toBe('User')
-  })
-
-  it('skips indexing when user not found', async () => {
-    const { indexUser } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([])
-
-    await indexUser(db, 'nonexistent')
-
-    expect(mockIndex).not.toHaveBeenCalled()
-  })
-})
-
-describe('reindexAllUsers', () => {
-  it('exports reindexAllUsers function', async () => {
-    const mod = await import('$lib/server/search/indexer')
-    expect(typeof mod.reindexAllUsers).toBe('function')
-  })
-
-  it('indexes all users', async () => {
-    const { reindexAllUsers } = await import('$lib/server/search/indexer')
-    const db = createMockDbWithRows([
-      {
-        bio: 'Dev',
-        displayName: 'Alice',
-        email: 'alice@example.com',
-        id: 'u1',
-        name: 'Alice',
-      },
-      {
-        bio: null,
-        displayName: null,
-        email: 'bob@example.com',
-        id: 'u2',
-        name: 'Bob',
-      },
-    ])
-    // Override for the no-where query
-    const fromFn = db._fromFn
-    fromFn.mockResolvedValue([
-      {
-        bio: 'Dev',
-        displayName: 'Alice',
-        email: 'alice@example.com',
-        id: 'u1',
-        name: 'Alice',
-      },
-      {
-        bio: null,
-        displayName: null,
-        email: 'bob@example.com',
-        id: 'u2',
-        name: 'Bob',
-      },
-    ])
-
-    const count = await reindexAllUsers(db)
-
-    expect(count).toBe(2)
-    expect(mockIndex).toHaveBeenCalledTimes(2)
-  })
-})
+    expect(indexed("user")).toHaveLength(0);
+  });
+});

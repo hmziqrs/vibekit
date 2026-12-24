@@ -1,86 +1,47 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
 
-import { createMockDb } from '../helpers/mock-db'
+import { writeAuditLog } from "#lib/server/audit.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { auditLog, user } from "#lib/server/db/tables/index.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-type AuditMockDb = ReturnType<typeof createMockDb>['db'] & {
-  _insertFn: Mock
-  _valuesFn: Mock
+function setup(): Db {
+  const db = createTestDb();
+  db.insert(user).values({ id: "user-1", name: "A", email: "a@example.com" }).run();
+  return db;
 }
 
-describe('audit module', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+const stored = (db: Db, entityId: string) => db.select().from(auditLog).where(eq(auditLog.entityId, entityId)).all();
 
-  it('exports writeAuditLog function', { timeout: 30_000 }, async () => {
-    const mod = await import('$lib/server/audit')
-    expect(typeof mod.writeAuditLog).toBe('function')
-  })
+describe("writeAuditLog", () => {
+  it("stores every field of the entry", async () => {
+    const db = setup();
+    await writeAuditLog(db, { action: "user.login", entityId: "e1", entityType: "user", userId: "user-1" });
+    expect(stored(db, "e1")).toMatchObject([
+      { action: "user.login", entityId: "e1", entityType: "user", userId: "user-1", metadata: null },
+    ]);
+  });
 
-  it('calls db.insert with correct values', async () => {
-    const { writeAuditLog } = await import('$lib/server/audit')
-    const { db, mocks } = createMockDb()
-    const typedDb = {
-      ...db,
-      _insertFn: mocks.insertFn,
-      _valuesFn: mocks.valuesFn,
-    } as unknown as AuditMockDb
+  it("stores metadata as JSON", async () => {
+    const db = setup();
+    const metadata = { changes: { name: { from: "Old", to: "New" } }, nested: { deep: { value: true } } };
+    await writeAuditLog(db, {
+      action: "item.update",
+      entityId: "e2",
+      entityType: "item",
+      metadata,
+      userId: "user-1",
+    });
+    expect(JSON.parse(stored(db, "e2")[0]?.metadata ?? "")).toEqual(metadata);
+  });
 
-    await writeAuditLog(typedDb, {
-      action: 'user.login',
-      entityId: 'user-123',
-      entityType: 'user',
-      userId: 'user-123',
-    })
-
-    expect(typedDb._insertFn).toHaveBeenCalledTimes(1)
-    expect(typedDb._valuesFn).toHaveBeenCalledTimes(1)
-    const values = typedDb._valuesFn.mock.calls[0][0] as Record<string, unknown>
-    expect(values.action).toBe('user.login')
-    expect(values.entityId).toBe('user-123')
-    expect(values.entityType).toBe('user')
-    expect(values.userId).toBe('user-123')
-    expect(values.metadata).toBeNull()
-  })
-
-  it('stringifies metadata when provided', async () => {
-    const { writeAuditLog } = await import('$lib/server/audit')
-    const { db, mocks } = createMockDb()
-    const typedDb = {
-      ...db,
-      _insertFn: mocks.insertFn,
-      _valuesFn: mocks.valuesFn,
-    } as unknown as AuditMockDb
-
-    await writeAuditLog(typedDb, {
-      action: 'item.delete',
-      entityId: 'item-456',
-      entityType: 'item',
-      metadata: { reason: 'spam', reportedBy: 'admin' },
-      userId: 'admin-1',
-    })
-
-    const values = typedDb._valuesFn.mock.calls[0][0] as Record<string, unknown>
-    expect(values.metadata).toBe('{"reason":"spam","reportedBy":"admin"}')
-  })
-
-  it('sets metadata to null when not provided', async () => {
-    const { writeAuditLog } = await import('$lib/server/audit')
-    const { db, mocks } = createMockDb()
-    const typedDb = {
-      ...db,
-      _insertFn: mocks.insertFn,
-      _valuesFn: mocks.valuesFn,
-    } as unknown as AuditMockDb
-
-    await writeAuditLog(typedDb, {
-      action: 'page.view',
-      entityId: 'page-1',
-      entityType: 'page',
-      userId: 'user-1',
-    })
-
-    const values = typedDb._valuesFn.mock.calls[0][0] as Record<string, unknown>
-    expect(values.metadata).toBeNull()
-  })
-})
+  it("stores each action as given, with or without a user", async () => {
+    const db = setup();
+    const actions = ["blog.create", "blog.publish", "admin.user.ban", "api.key.rotate", "auth.login"];
+    for (const action of actions) {
+      await writeAuditLog(db, { action, entityId: "e3", entityType: "test", userId: null });
+    }
+    expect(stored(db, "e3").map((row) => row.action)).toEqual(actions);
+  });
+});

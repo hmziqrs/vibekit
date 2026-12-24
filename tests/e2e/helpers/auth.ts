@@ -1,75 +1,65 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
+import { expect, type Page } from "../html-capture";
+import { ADMIN, adminSecret, signInByApi, type Credentials } from "./accounts";
+import { totp } from "./totp";
 
-export const ADMIN = { email: 'admin@vibekit.local', name: 'Test Admin', password: 'admin12345678' }
-export const USER = { email: 'user@vibekit.local', name: 'Test User', password: 'user12345678' }
+export { ADMIN, USER } from "./accounts";
 
 export async function dismissCookieConsent(page: Page): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: /cookie consent/i })
-  if (await dialog.isVisible()) {
-    await dialog
-      .getByRole('button', { name: 'Decline' })
-      .click()
-      .catch(() => {})
-  }
+  const banner = page.getByRole("region", { name: "Cookies" });
+  if (await banner.isVisible()) await banner.getByRole("button", { name: "Only essential" }).click();
 }
 
-export async function login(
-  page: Page,
-  credentials: { email: string; password: string },
-  next?: string
-): Promise<void> {
-  // If already on an app page, we're logged in
-  if (page.url().includes('/app/')) return
-  const loginUrl = next ? `/login?next=${encodeURIComponent(next)}` : '/login'
-  await page.goto(loginUrl, { waitUntil: 'networkidle' })
-  // If redirected to app, already logged in
-  if (page.url().includes('/app/')) {
-    await dismissCookieConsent(page)
-    return
-  }
-  await page.fill('input[name="email"], input[type="email"]', credentials.email)
-  await page.fill('input[name="password"], input[type="password"]', credentials.password)
-  await page.locator('form button[type="submit"]').first().click()
-  await page.waitForURL('**/app/**', { timeout: 10_000 })
-  await page.waitForLoadState('networkidle')
-  await dismissCookieConsent(page)
+export async function login(page: Page, credentials: Credentials, next = "/app/dashboard"): Promise<void> {
+  if (page.url().includes("/app/")) return;
+  await signInByApi(page.context().request, credentials);
+  await page.goto(next);
+  await page.waitForURL(`**${next}`);
+  await dismissCookieConsent(page);
+}
+
+export async function submitLoginForm(page: Page, { email, password }: Credentials): Promise<void> {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { exact: true, name: "Sign in" }).click();
+}
+
+export async function loginThroughForm(page: Page, credentials: Credentials): Promise<void> {
+  await page.goto("/login");
+  await submitLoginForm(page, credentials);
+  if (credentials.email === ADMIN.email) await passTwoFactor(page);
+  await page.waitForURL("**/app/**");
+}
+
+export async function passTwoFactor(page: Page): Promise<void> {
+  await page.waitForURL("**/two-factor");
+  await page
+    .locator('[data-slot="input-otp"], input[autocomplete="one-time-code"]')
+    .first()
+    .fill(totp(await adminSecret()));
+  await page.getByRole("button", { name: /verify/i }).click();
 }
 
 export async function logout(page: Page): Promise<void> {
-  await dismissCookieConsent(page)
-  await page.getByRole('button', { name: /sign out/i }).click()
-  // Sign out invalidates the session; the layout guard may redirect to /login?next=...
-  // Before goto('/') runs. Accept either / or /login.
-  await page.waitForURL(/^(.*\/(login|\?))|\/$/, { timeout: 10_000 })
+  await dismissCookieConsent(page);
+  await page.getByRole("button", { name: /log out/i }).click();
+  await page.waitForURL(/\/(login.*)?$/);
 }
 
 export async function assertOnLogin(page: Page): Promise<void> {
-  await page.waitForURL(/\/login/, { timeout: 10_000 })
-  await expect(page).toHaveURL(/\/login/)
+  await page.waitForURL(/\/login/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/login/);
 }
 
 export async function loginAsAdmin(page: Page): Promise<void> {
-  await login(page, ADMIN)
+  await login(page, ADMIN);
 }
 
 export async function goToItems(page: Page): Promise<void> {
-  await loginAsAdmin(page)
-  await page.getByRole('link', { name: 'Items' }).first().click()
-  await expect(page).toHaveURL('/app/items')
-  await page.waitForLoadState('networkidle')
+  await loginAsAdmin(page);
+  await page.getByRole("link", { name: "Items" }).first().click();
+  await expect(page).toHaveURL("/app/items");
 }
 
 export async function goToAdmin(page: Page): Promise<void> {
-  // Try navigating to admin directly — if session is still valid, this works
-  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' }).catch(() => {})
-  if (page.url().includes('/admin/')) {
-    await dismissCookieConsent(page)
-    return
-  }
-  // Session expired — wait for rate limit window, then re-login
-  await page.waitForTimeout(5000)
-  await loginAsAdmin(page)
-  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
-  await dismissCookieConsent(page)
+  await login(page, ADMIN, "/admin/dashboard");
 }

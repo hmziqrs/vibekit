@@ -1,453 +1,349 @@
 <script lang="ts">
-  import { page } from '$app/state'
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
-  import { hasTeamPermission, type OrgRole, type TeamRole } from '$lib/permissions'
-  import { getRoleBadgeColor } from '$lib/utils'
-  import { addTeamMemberSchema } from '$lib/validators/team'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { activity_member_add } from "#lib/paraglide/messages/activity_member_add.js";
+  import { activity_member_remove } from "#lib/paraglide/messages/activity_member_remove.js";
+  import { activity_member_role } from "#lib/paraglide/messages/activity_member_role.js";
+  import { activity_team_create } from "#lib/paraglide/messages/activity_team_create.js";
+  import { activity_team_delete } from "#lib/paraglide/messages/activity_team_delete.js";
+  import { activity_team_update } from "#lib/paraglide/messages/activity_team_update.js";
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_add } from "#lib/paraglide/messages/common_add.js";
+  import { common_adding } from "#lib/paraglide/messages/common_adding.js";
+  import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { common_name } from "#lib/paraglide/messages/common_name.js";
+  import { common_remove } from "#lib/paraglide/messages/common_remove.js";
+  import { common_role } from "#lib/paraglide/messages/common_role.js";
+  import { dashboard_activity_failed } from "#lib/paraglide/messages/dashboard_activity_failed.js";
+  import { dashboard_no_activity } from "#lib/paraglide/messages/dashboard_no_activity.js";
+  import { dashboard_recent_activity } from "#lib/paraglide/messages/dashboard_recent_activity.js";
+  import { members_add } from "#lib/paraglide/messages/members_add.js";
+  import { members_add_failed } from "#lib/paraglide/messages/members_add_failed.js";
+  import { members_change_role } from "#lib/paraglide/messages/members_change_role.js";
+  import { members_load_failed } from "#lib/paraglide/messages/members_load_failed.js";
+  import { members_remove_failed } from "#lib/paraglide/messages/members_remove_failed.js";
+  import { members_remove_team_description } from "#lib/paraglide/messages/members_remove_team_description.js";
+  import { members_remove_title } from "#lib/paraglide/messages/members_remove_title.js";
+  import { members_role_failed } from "#lib/paraglide/messages/members_role_failed.js";
+  import { members_select_placeholder } from "#lib/paraglide/messages/members_select_placeholder.js";
+  import { members_title } from "#lib/paraglide/messages/members_title.js";
+  import { nav_app_organizations } from "#lib/paraglide/messages/nav_app_organizations.js";
+  import { nav_app_settings } from "#lib/paraglide/messages/nav_app_settings.js";
+  import { orgs_load_one_failed } from "#lib/paraglide/messages/orgs_load_one_failed.js";
+  import { role_user } from "#lib/paraglide/messages/role_user.js";
+  import { teams_load_one_failed } from "#lib/paraglide/messages/teams_load_one_failed.js";
+  import { teams_title } from "#lib/paraglide/messages/teams_title.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+
+  import { page } from "$app/state";
+  import { formatTimeAgo } from "#lib/notification-utils.ts";
+  import { hasTeamPermission, type OrgRole, type TeamRole } from "#lib/permissions.ts";
+  import { addTeamMemberSchema } from "#lib/validators/team.ts";
+  import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
+  import FieldSelect from "#src/routes/(app)/field-select.svelte";
+  import { roleLabel } from "#src/routes/(app)/labels.ts";
 
   interface TeamDetail {
-    team: {
-      createdAt: string
-      description: string | null
-      id: string
-      name: string
-      organizationId: string
-      updatedAt: string
-    }
-    teamMembership: { id: string; joinedAt: string; role: TeamRole } | null
+    team: { description: string | null; name: string };
+    teamMembership: { role: TeamRole } | null;
   }
 
   interface TeamMemberRow {
-    email: string
-    id: string
-    joinedAt: string
-    name: string
-    role: TeamRole
-    userId: string
+    email: string;
+    id: string;
+    name: string;
+    role: TeamRole;
+    userId: string;
   }
 
   interface OrgMemberRow {
-    email: string
-    id: string
-    name: string
-    role: string
-    userId: string
+    email: string;
+    name: string;
+    userId: string;
   }
 
   interface ActivityEntry {
-    action: string
-    actorName: string
-    createdAt: string
-    entityId: string | null
-    entityType: string | null
-    id: string
-    metadata: string | null
+    action: string;
+    actorName: string;
+    createdAt: string;
+    entityType: string | null;
+    id: string;
   }
 
-  let showAddMember = $state(false)
-  let selectedUserId = $state('')
-  let selectedRole = $state<TeamRole>('member')
-  let adding = $state(false)
-  let error = $state('')
-  let mutationError = $state('')
+  let showAddMember = $state(false);
+  let selectedUserId = $state("");
+  let selectedRole = $state("member");
+  let adding = $state(false);
+  let error = $state("");
+  let mutationError = $state("");
+  let removeOpen = $state(false);
+  let removeTarget = $state<TeamMemberRow | null>(null);
+  const queryClient = useQueryClient();
 
-  const queryClient = useQueryClient()
-
-  const orgId = page.params.id
-  const {teamId} = page.params
+  const orgId = page.params["id"];
+  const teamId = page.params["teamId"];
+  const teamUrl = `/api/orgs/${orgId}/teams/${teamId}`;
 
   const teamQuery = createQuery(() => ({
-    queryFn: async (): Promise<TeamDetail> => {
-      const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}`)
-      if (!res.ok) throw new Error('Failed to fetch team')
-      return (await res.json()) as TeamDetail
-    },
-    queryKey: ['team', orgId, teamId],
-  }))
+    queryFn: () => request<TeamDetail>(teamUrl, teams_load_one_failed()),
+    queryKey: ["team", orgId, teamId],
+  }));
 
   const membersQuery = createQuery(() => ({
-    queryFn: async (): Promise<TeamMemberRow[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members`)
-      if (!res.ok) throw new Error('Failed to fetch members')
-      const data = (await res.json()) as { members: TeamMemberRow[] }
-      return data.members
-    },
-    queryKey: ['team-members', orgId, teamId],
-  }))
+    queryFn: async () =>
+      (await request<{ members: TeamMemberRow[] }>(`${teamUrl}/members`, members_load_failed())).members,
+    queryKey: ["team-members", orgId, teamId],
+  }));
 
   const orgMembersQuery = createQuery(() => ({
-    queryFn: async (): Promise<OrgMemberRow[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/members`)
-      if (!res.ok) throw new Error('Failed to fetch org members')
-      const data = (await res.json()) as { members: OrgMemberRow[] }
-      return data.members
-    },
-    queryKey: ['org-members', orgId],
-  }))
+    queryFn: async () =>
+      (await request<{ members: OrgMemberRow[] }>(`/api/orgs/${orgId}/members`, members_load_failed())).members,
+    queryKey: ["org-members", orgId],
+  }));
 
   const activityQuery = createQuery(() => ({
-    queryFn: async (): Promise<ActivityEntry[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/activity`)
-      if (!res.ok) throw new Error('Failed to fetch activity')
-      const data = (await res.json()) as { activities: ActivityEntry[] }
-      return data.activities
-    },
-    queryKey: ['team-activity', orgId, teamId],
-  }))
+    queryFn: async () =>
+      (await request<{ activities: ActivityEntry[] }>(`${teamUrl}/activity`, dashboard_activity_failed())).activities,
+    queryKey: ["team-activity", orgId, teamId],
+  }));
 
-  // Fetch org data for role-based permissions
   const orgQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch(`/api/orgs/${orgId}`)
-      if (!res.ok) throw new Error('Failed')
-      return (await res.json()) as { membership: { role: OrgRole } }
-    },
-    queryKey: ['organization', orgId],
-  }))
+    queryFn: () =>
+      request<{ membership: { role: OrgRole }; organization: { name: string } }>(
+        `/api/orgs/${orgId}`,
+        orgs_load_one_failed(),
+      ),
+    queryKey: ["organization", orgId],
+  }));
 
-  const canAddMembers = $derived(
-    Boolean(
-      orgQuery.data?.membership.role &&
-        teamQuery.data &&
-        hasTeamPermission(
-          orgQuery.data.membership.role,
-          teamQuery.data.teamMembership?.role ?? null,
-          'team.members.add'
-        )
-    )
-  )
+  function can(permission: Parameters<typeof hasTeamPermission>[2]) {
+    const orgRole = orgQuery.data?.membership.role;
+    if (!orgRole || !teamQuery.data) return false;
+    return hasTeamPermission(orgRole, teamQuery.data.teamMembership?.role ?? null, permission);
+  }
 
-  const canManageMembers = $derived(
-    Boolean(
-      orgQuery.data?.membership.role &&
-        teamQuery.data &&
-        hasTeamPermission(
-          orgQuery.data.membership.role,
-          teamQuery.data.teamMembership?.role ?? null,
-          'team.members.manage'
-        )
-    )
-  )
+  const canAddMembers = $derived(can("team.members.add"));
+  const canManageMembers = $derived(can("team.members.manage"));
+  const canUpdateTeam = $derived(can("team.settings.read"));
 
-  const canUpdateTeam = $derived(
-    Boolean(
-      orgQuery.data?.membership.role &&
-        teamQuery.data &&
-        hasTeamPermission(
-          orgQuery.data.membership.role,
-          teamQuery.data.teamMembership?.role ?? null,
-          'team.settings.read'
-        )
-    )
-  )
+  const availableOptions = $derived([
+    { value: "", label: members_select_placeholder() },
+    ...(orgMembersQuery.data ?? [])
+      .filter((om) => !(membersQuery.data ?? []).some((tm) => tm.userId === om.userId))
+      .map((om) => ({ value: om.userId, label: `${om.name} (${om.email})` })),
+  ]);
+  const addRoles = $derived(["member", "lead"].map((value) => ({ value, label: roleLabel(value) })));
+  const teamRoles = $derived(["lead", "member"].map((value) => ({ value, label: roleLabel(value) })));
 
-  const availableMembers = $derived(
-    (orgMembersQuery.data ?? []).filter(
-      (om) => !(membersQuery.data ?? []).some((tm) => tm.userId === om.userId)
-    )
-  )
-
-  async function addMember() {
-    error = ''
-    const parsed = addTeamMemberSchema.safeParse({ role: selectedRole, userId: selectedUserId })
+  async function addMember(event: SubmitEvent) {
+    event.preventDefault();
+    error = "";
+    const parsed = addTeamMemberSchema.safeParse({ role: selectedRole, userId: selectedUserId });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid input'
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    adding = true
-
-    const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members`, {
-      body: JSON.stringify(parsed.data),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-
-    if (!res.ok) {
-      const data = (await res.json()) as { error?: { message?: string } }
-      error = data.error?.message ?? 'Failed to add member'
-      adding = false
-      return
-    }
-
-    await queryClient.invalidateQueries({ queryKey: ['team-members', orgId, teamId] })
-    selectedUserId = ''
-    selectedRole = 'member'
-    showAddMember = false
-    adding = false
-  }
-
-  async function removeMember(memberId: string) {
-    mutationError = ''
+    adding = true;
     try {
-      const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members/${memberId}`, {
-        method: 'DELETE',
-      })
-      if (!res.ok) throw new Error('Failed to remove member')
-      await queryClient.invalidateQueries({ queryKey: ['team-members', orgId, teamId] })
-    } catch {
-      mutationError = 'Failed to remove member'
+      await request(`${teamUrl}/members`, members_add_failed(), "POST", parsed.data);
+      await queryClient.invalidateQueries({ queryKey: ["team-members", orgId, teamId] });
+      selectedUserId = "";
+      selectedRole = "member";
+      showAddMember = false;
+    } catch (caught) {
+      error = errorText(caught, members_add_failed());
+    } finally {
+      adding = false;
     }
   }
 
-  async function changeRole(memberId: string, newRole: TeamRole) {
-    mutationError = ''
+  function removeMember() {
+    return attempt(async () => {
+      await request(`${teamUrl}/members/${removeTarget?.id}`, members_remove_failed(), "DELETE");
+      await queryClient.invalidateQueries({ queryKey: ["team-members", orgId, teamId] });
+    }, members_remove_failed());
+  }
+
+  async function changeRole(memberId: string, newRole: string) {
+    mutationError = "";
     try {
-      const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members/${memberId}`, {
-        body: JSON.stringify({ role: newRole }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      if (!res.ok) throw new Error('Failed to change role')
-      await queryClient.invalidateQueries({ queryKey: ['team-members', orgId, teamId] })
-    } catch {
-      mutationError = 'Failed to change role'
+      await request(`${teamUrl}/members/${memberId}`, members_role_failed(), "PATCH", { role: newRole });
+      await queryClient.invalidateQueries({ queryKey: ["team-members", orgId, teamId] });
+    } catch (caught) {
+      mutationError = errorText(caught, members_role_failed());
     }
   }
 
-  function formatTimeAgo(dateStr: string): string {
-    const diff = Date.now() - new Date(dateStr).getTime()
-    const minutes = Math.floor(diff / 60_000)
-    if (minutes < 1) return 'just now'
-    if (minutes < 60) return `${minutes}m ago`
-    const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h ago`
-    const days = Math.floor(hours / 24)
-    return `${days}d ago`
-  }
-
-  function formatAction(action: string): string {
-    const labels: Record<string, string> = {
-      'team.create': 'Created team',
-      'team.delete': 'Deleted team',
-      'team.member.add': 'Added member',
-      'team.member.remove': 'Removed member',
-      'team.member.update_role': 'Changed role',
-      'team.update': 'Updated team',
-    }
-    return labels[action] ?? action
+  function actionLabel(action: string): string {
+    const labels: Record<string, () => string> = {
+      "team.create": () => activity_team_create(),
+      "team.delete": () => activity_team_delete(),
+      "team.member.add": () => activity_member_add(),
+      "team.member.remove": () => activity_member_remove(),
+      "team.member.update_role": () => activity_member_role(),
+      "team.update": () => activity_team_update(),
+    };
+    return labels[action]?.() ?? action;
   }
 </script>
 
-<div class="space-y-6">
+<ConfirmAction
+  bind:open={removeOpen}
+  title={members_remove_title()}
+  description={members_remove_team_description({ name: removeTarget?.name ?? "" })}
+  confirmLabel={common_remove()}
+  onConfirm={removeMember}
+/>
+
+<AppPage>
   {#if teamQuery.isPending}
-    <div class="animate-pulse space-y-6">
-      <div class="h-8 w-64 rounded bg-white/[0.06]"></div>
-      <div class="h-40 rounded-lg bg-white/[0.06]"></div>
-    </div>
+    <Skeleton shape="details" />
   {:else if teamQuery.isError}
-    <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center text-sm text-destructive">
-      Failed to load team
-    </div>
+    <ErrorState size="compact" title={teams_load_one_failed()} retry onRetry={() => void teamQuery.refetch()} />
   {:else if teamQuery.data}
-    {@const teamDetail = teamQuery.data}
-
-    <!-- Breadcrumb -->
-    <div class="flex items-center gap-2 text-sm text-text-muted">
-      <a href="/app/organizations" class="hover:text-text-secondary">Organizations</a>
-      <span>/</span>
-      <a href="/app/organizations/{orgId}" class="hover:text-text-secondary">
-        {orgId}
-      </a>
-      <span>/</span>
-      <a href="/app/organizations/{orgId}/teams" class="hover:text-text-secondary">Teams</a>
-      <span>/</span>
-      <span class="text-text-primary">{teamDetail.team.name}</span>
-    </div>
-
-    <!-- Header -->
-    <div class="flex items-start justify-between">
-      <div>
-        <h1 class="text-2xl font-bold text-text-primary">{teamDetail.team.name}</h1>
-        {#if teamDetail.team.description}
-          <p class="mt-1 text-sm text-text-muted">{teamDetail.team.description}</p>
-        {/if}
-      </div>
-      {#if canUpdateTeam}
-        <a
-          href="/app/organizations/{orgId}/teams/{teamId}/settings"
-          class="rounded-lg border border-white/[0.06] px-4 py-2 text-sm text-text-secondary transition-colors hover:border-white/[0.1] hover:text-text-primary"
-        >
-          Settings
-        </a>
-      {/if}
-    </div>
-
-    <!-- Members Section -->
-    <div>
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-text-primary">Members</h2>
+    {const detail = $derived(teamQuery.data)}
+    <div class="flex flex-col gap-6">
+      {#snippet actions()}
         {#if canAddMembers}
-          <button
-            onclick={() => (showAddMember = !showAddMember)}
-            class="text-sm text-brand hover:underline"
-          >
-            {showAddMember ? 'Cancel' : 'Add Member'}
-          </button>
+          <Button onclick={() => (showAddMember = !showAddMember)}>
+            {showAddMember ? common_cancel() : members_add()}
+          </Button>
         {/if}
-      </div>
+        {#if canUpdateTeam}
+          <Button href="/app/organizations/{orgId}/teams/{teamId}/settings" variant="outline">{nav_app_settings()}</Button>
+        {/if}
+      {/snippet}
+      <AppPageHeader
+        title={detail.team.name}
+        description={detail.team.description || undefined} 
+        {actions}
+      />
+      <PageTrail crumbs={[
+          { label: nav_app_organizations(), href: "/app/organizations" },
+          { label: orgQuery.data?.organization.name ?? "…", href: `/app/organizations/${orgId}` },
+          { label: teams_title(), href: `/app/organizations/${orgId}/teams` },
+          { label: detail.team.name },
+        ]} />
 
       {#if showAddMember}
-        <form
-          class="mt-4 rounded-lg border border-white/[0.06] bg-surface p-4"
-          onsubmit={(e) => { e.preventDefault(); addMember() }}
-        >
-          {#if error}
-            <div class="mb-3 rounded-lg bg-destructive/10 px-4 py-2 text-sm text-destructive">{error}</div>
-          {/if}
-
-          <div class="flex items-end gap-3">
-            <div class="flex-1">
-              <label for="add-member" class="mb-1.5 block text-sm font-medium text-text-secondary">User</label>
-              <select
-                id="add-member"
-                bind:value={selectedUserId}
-                class="w-full rounded-lg border border-white/[0.06] bg-surface-base px-4 py-2.5 text-sm text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              >
-                <option value="">Select a member...</option>
-                {#each availableMembers as member (member.userId)}
-                  <option value={member.userId}>{member.name} ({member.email})</option>
-                {/each}
-              </select>
-            </div>
-            <div>
-              <label for="add-role" class="mb-1.5 block text-sm font-medium text-text-secondary">Role</label>
-              <select
-                id="add-role"
-                bind:value={selectedRole}
-                class="rounded-lg border border-white/[0.06] bg-surface-base px-4 py-2.5 text-sm text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              >
-                <option value="member">Member</option>
-                <option value="lead">Lead</option>
-              </select>
-            </div>
-            <button
-              type="submit"
-              disabled={adding || !selectedUserId}
-              class="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-            >
-              {adding ? 'Adding...' : 'Add'}
-            </button>
+        <SettingsSection title={members_add()}>
+          <div class="p-4">
+            <form onsubmit={addMember} class="flex flex-col gap-4">
+              {#if error}
+                <Notice tone="destructive" title={error} />
+              {/if}
+              <FieldRow for="add-member" label={role_user()}>
+                {#snippet control()}
+                  <FieldSelect id="add-member" bind:value={selectedUserId} options={availableOptions} />
+                {/snippet}
+              </FieldRow>
+              <FieldRow for="add-role" label={common_role()}>
+                {#snippet control()}
+                  <FieldSelect id="add-role" bind:value={selectedRole} options={addRoles} />
+                {/snippet}
+              </FieldRow>
+              <div>
+                <Button type="submit" disabled={adding || !selectedUserId}>{adding ? common_adding() : common_add()}</Button>
+              </div>
+            </form>
           </div>
-        </form>
+        </SettingsSection>
       {/if}
 
+      <h2 class="text-lg font-medium">{members_title()}</h2>
       {#if mutationError}
-        <p class="rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
+        <Notice tone="destructive" title={mutationError} />
       {/if}
-
       {#if membersQuery.isPending}
-        <div class="mt-4 space-y-3">
-          {#each Array(3) as _}
-            <div class="animate-pulse rounded-lg border border-white/[0.06] bg-surface p-4">
-              <div class="h-4 w-48 rounded bg-white/[0.06]"></div>
-            </div>
-          {/each}
-        </div>
+        <Skeleton shape="table-rows" rows={3} />
       {:else if membersQuery.error}
-        <div class="mt-4 rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-          <p class="text-[14px] text-destructive">Failed to load members.</p>
-          <button
-            onclick={() => membersQuery.refetch()}
-            class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-          >
-            Try again
-          </button>
-        </div>
+        <ErrorState size="compact" title={members_load_failed()} retry onRetry={() => void membersQuery.refetch()} />
       {:else if membersQuery.data}
-        <div class="mt-4 overflow-hidden rounded-xl border border-white/[0.06] bg-surface">
-          <div class="divide-y divide-white/[0.04]">
-            {#each membersQuery.data as member (member.id)}
-              <div class="flex items-center justify-between px-4 py-3">
-                <div class="flex items-center gap-3">
-                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-medium text-text-secondary">
-                    {member.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <p class="text-[13px] text-text-primary">{member.name}</p>
-                    <p class="text-[11px] text-text-subtle">{member.email}</p>
-                  </div>
-                </div>
-                <div class="flex items-center gap-3">
-                  {#if canManageMembers}
-                    <select
-                      aria-label="Change role"
-                      value={member.role}
-                      onchange={(e) => {
-                        const select = e.target as HTMLSelectElement
-                        changeRole(member.id, select.value as TeamRole)
-                      }}
-                      class="rounded border border-white/[0.06] bg-surface-base px-2 py-1 text-[12px] text-text-secondary focus:border-brand focus:outline-none"
-                    >
-                      <option value="lead">Lead</option>
-                      <option value="member">Member</option>
-                    </select>
-                    <button
-                      onclick={() => removeMember(member.id)}
-                      class="text-[12px] text-destructive hover:text-destructive/70"
-                    >
-                      Remove
-                    </button>
-                  {:else}
-                    <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {getRoleBadgeColor(member.role)}">
-                      {member.role}
-                    </span>
-                  {/if}
-                </div>
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/if}
-    </div>
-
-    <!-- Activity Section -->
-    <div>
-      <h2 class="text-lg font-semibold text-text-primary">Recent Activity</h2>
-      {#if activityQuery.isPending}
-        <div class="mt-4 space-y-3">
-          {#each Array(3) as _}
-            <div class="animate-pulse h-12 rounded-lg bg-white/[0.06]"></div>
-          {/each}
-        </div>
-      {:else if activityQuery.error}
-        <div class="mt-4 rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-          <p class="text-[14px] text-destructive">Failed to load activity.</p>
-          <button
-            onclick={() => activityQuery.refetch()}
-            class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-          >
-            Try again
-          </button>
-        </div>
-      {:else if activityQuery.data && activityQuery.data.length > 0}
-        <div class="mt-4 overflow-hidden rounded-xl border border-white/[0.06] bg-surface">
-          <div class="divide-y divide-white/[0.04]">
-            {#each activityQuery.data as entry (entry.id)}
-              <div class="flex items-center justify-between px-4 py-3">
-                <div class="flex items-center gap-3">
-                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-medium text-text-secondary">
-                    {entry.actorName.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <p class="text-[13px] text-text-primary">
-                      <span class="font-medium">{entry.actorName}</span>
-                      <span class="ms-1 text-text-muted">{formatAction(entry.action)}</span>
-                    </p>
-                    {#if entry.entityType}
-                      <p class="text-[11px] text-text-subtle">{entry.entityType}</p>
+        <AppTableFrame>
+          <Table.Root>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>{common_name()}</Table.Head>
+                <Table.Head>{common_role()}</Table.Head>
+                <Table.Head class="text-end">{common_actions()}</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each membersQuery.data as member (member.id)}
+                <Table.Row>
+                  <Table.Cell>
+                    <span class="block font-medium"><bdi>{member.name}</bdi></span>
+                    <span class="block text-sm text-muted-foreground"><bdi>{member.email}</bdi></span>
+                  </Table.Cell>
+                  <Table.Cell>
+                    {#if canManageMembers}
+                      <FieldSelect
+                        aria-label={members_change_role()}
+                        value={member.role}
+                        options={teamRoles}
+                        onchange={(event) => changeRole(member.id, event.currentTarget.value)}
+                      />
+                    {:else}
+                      <Tag>{roleLabel(member.role)}</Tag>
                     {/if}
-                  </div>
-                </div>
-                <span class="shrink-0 text-[11px] text-text-faint">{formatTimeAgo(entry.createdAt)}</span>
-              </div>
-            {/each}
-          </div>
-        </div>
+                  </Table.Cell>
+                  <Table.Cell class="text-end">
+                    {#if canManageMembers}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onclick={() => {
+                          removeTarget = member;
+                          removeOpen = true;
+                        }}
+                      >
+                        {common_remove()}
+                      </Button>
+                    {/if}
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </AppTableFrame>
+      {/if}
+
+      <h2 class="text-lg font-medium">{dashboard_recent_activity()}</h2>
+      {#if activityQuery.isPending}
+        <Skeleton shape="table-rows" rows={3} />
+      {:else if activityQuery.error}
+        <ErrorState size="compact" title={dashboard_activity_failed()} retry onRetry={() => void activityQuery.refetch()} />
+      {:else if activityQuery.data && activityQuery.data.length > 0}
+        <ul class="flex flex-col divide-y divide-border rounded-card border border-border">
+          {#each activityQuery.data as entry (entry.id)}
+            <li class="flex items-center justify-between gap-3 p-4">
+              <span class="text-sm">
+                <span class="font-medium"><bdi>{entry.actorName}</bdi></span>
+                <span class="text-muted-foreground">{actionLabel(entry.action)}</span>
+                {#if entry.entityType}
+                  <span class="block text-xs text-muted-foreground">{entry.entityType}</span>
+                {/if}
+              </span>
+              <span class="text-xs text-muted-foreground">{formatTimeAgo(entry.createdAt)}</span>
+            </li>
+          {/each}
+        </ul>
       {:else}
-        <div class="mt-4 rounded-xl border border-white/[0.06] bg-surface p-6">
-          <p class="text-[13px] text-text-muted">No activity recorded yet.</p>
-        </div>
+        <EmptyState size="inline" title={dashboard_no_activity()} />
       {/if}
     </div>
   {/if}
-</div>
+</AppPage>
