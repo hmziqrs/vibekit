@@ -201,6 +201,14 @@ async function resized(png: Uint8Array, source: Size, target: Size, fit: Fit): P
   return open(cropPng(await open(png).resize(covered.width, covered.height).png().bytes(), target));
 }
 
+async function avifBytes(image: Bun.Image, quality: number): Promise<Uint8Array | null> {
+  try {
+    return await image.avif({ quality }).bytes();
+  } catch {
+    return null;
+  }
+}
+
 export async function transformImage(
   bytes: Uint8Array,
   options: TransformOptions,
@@ -210,9 +218,9 @@ export async function transformImage(
   const target = requestedSize(source, options);
   const image = target ? await resized(png, source, target, options.fit ?? "scale-down") : open(png);
   const quality = options.quality ?? 80;
-  const format = options.format ?? "webp";
-  const encoded = format === "avif" ? image.avif({ quality }) : image.webp({ quality });
-  return { bytes: await encoded.bytes(), contentType: `image/${format}` };
+  const avif = options.format === "avif" ? await avifBytes(image, quality) : null;
+  if (avif) return { bytes: avif, contentType: "image/avif" };
+  return { bytes: await image.webp({ quality }).bytes(), contentType: "image/webp" };
 }
 
 export async function writeVariants(storage: StorageClient, key: string, signal?: AbortSignal): Promise<void> {

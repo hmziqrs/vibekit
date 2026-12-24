@@ -140,7 +140,7 @@ function mountPosts(app: ApiApp, { db, search }: Deps): void {
       ...(q ? { q } : {}),
     });
   });
-  const create = { limit: [MUTATE[0], 50] as [string, number] };
+  const create = { limit: ["blog-create", 50] as [string, number] };
   route(
     "POST",
     "",

@@ -27,6 +27,14 @@ const historyOf = (id: string) =>
   deps.db.select().from(blogPostSlugHistory).where(eq(blogPostSlugHistory.postId, id)).all();
 
 describe("blog defects", () => {
+  it("lets an admin bulk-delete right after creating a page of posts", async () => {
+    const who = admin();
+    const ids: string[] = [];
+    for (let post = 0; post < 21; post++) ids.push((await createPost(who)).id);
+    const removed = await call(who, "POST", "/api/blog/bulk-delete", { ids });
+    expect(removed.status).toBe(200);
+  });
+
   it("b:B11 answers 409 for a taken slug and writes no history row", async () => {
     const who = admin();
     const first = await createPost(who);

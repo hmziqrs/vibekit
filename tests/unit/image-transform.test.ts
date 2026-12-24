@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 
 import { parseTransformQuery, transformImage } from "#lib/server/image-variants.server.ts";
 
@@ -63,10 +63,26 @@ describe("transform query", () => {
 });
 
 describe("transformImage", () => {
-  it("encodes AVIF when asked", async () => {
+  it("answers an AVIF request with AVIF, or with WebP where the system cannot encode AVIF", async () => {
     const source = await new Bun.Image(PIXEL).resize(64, 32).png().bytes();
     const result = await transformImage(source, { format: "avif", width: 32 });
-    expect(result.contentType).toBe("image/avif");
-    expect(await new Bun.Image(result.bytes).metadata()).toMatchObject({ width: 32, height: 16 });
+    const isAvif = Buffer.from(result.bytes).toString("latin1", 4, 12) === "ftypavif";
+    expect(result.contentType).toBe(isAvif ? "image/avif" : "image/webp");
+    if (process.platform === "darwin") expect(isAvif).toBe(true);
+    else expect(await new Bun.Image(result.bytes).metadata()).toMatchObject({ width: 32, height: 16 });
+  });
+
+  it("falls back to WebP when the AVIF encoder is missing", async () => {
+    const avif = spyOn(Bun.Image.prototype, "avif").mockImplementation(() => {
+      throw new Error("format not supported on this machine");
+    });
+    try {
+      const source = await new Bun.Image(PIXEL).resize(64, 32).png().bytes();
+      const result = await transformImage(source, { format: "avif", width: 32 });
+      expect(result.contentType).toBe("image/webp");
+      expect(await new Bun.Image(result.bytes).metadata()).toMatchObject({ format: "webp", width: 32, height: 16 });
+    } finally {
+      avif.mockRestore();
+    }
   });
 });
