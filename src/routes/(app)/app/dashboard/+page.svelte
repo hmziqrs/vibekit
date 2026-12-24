@@ -1,258 +1,190 @@
 <script lang="ts">
-  import { getContext } from 'svelte'
-  import type { AuthContext } from '$lib/auth.svelte'
-  import { createQuery } from '@tanstack/svelte-query'
-  import { page } from '$app/state'
-  import type { ItemData } from '$lib/types'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { activity_account_export } from "#lib/paraglide/messages/activity_account_export.js";
+  import { activity_item_create } from "#lib/paraglide/messages/activity_item_create.js";
+  import { activity_item_delete } from "#lib/paraglide/messages/activity_item_delete.js";
+  import { activity_item_update } from "#lib/paraglide/messages/activity_item_update.js";
+  import { common_dismiss } from "#lib/paraglide/messages/common_dismiss.js";
+  import { dashboard_active_items } from "#lib/paraglide/messages/dashboard_active_items.js";
+  import { dashboard_activity_failed } from "#lib/paraglide/messages/dashboard_activity_failed.js";
+  import { dashboard_description } from "#lib/paraglide/messages/dashboard_description.js";
+  import { dashboard_edit_profile } from "#lib/paraglide/messages/dashboard_edit_profile.js";
+  import { dashboard_new_item } from "#lib/paraglide/messages/dashboard_new_item.js";
+  import { dashboard_no_activity } from "#lib/paraglide/messages/dashboard_no_activity.js";
+  import { dashboard_recent_activity } from "#lib/paraglide/messages/dashboard_recent_activity.js";
+  import { dashboard_recent_items } from "#lib/paraglide/messages/dashboard_recent_items.js";
+  import { dashboard_stats_failed } from "#lib/paraglide/messages/dashboard_stats_failed.js";
+  import { dashboard_this_week } from "#lib/paraglide/messages/dashboard_this_week.js";
+  import { dashboard_total_created } from "#lib/paraglide/messages/dashboard_total_created.js";
+  import { dashboard_welcome } from "#lib/paraglide/messages/dashboard_welcome.js";
+  import { dashboard_welcome_banner } from "#lib/paraglide/messages/dashboard_welcome_banner.js";
+  import { items_create_first } from "#lib/paraglide/messages/items_create_first.js";
+  import { items_empty } from "#lib/paraglide/messages/items_empty.js";
+  import { items_load_failed } from "#lib/paraglide/messages/items_load_failed.js";
+  import { role_user } from "#lib/paraglide/messages/role_user.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Plus from "@lucide/svelte/icons/plus";
+  import { createQuery } from "@tanstack/svelte-query";
+  import { getContext } from "svelte";
 
-  const auth = getContext<AuthContext>('auth')
-  const userName = $derived(auth.user?.name ?? 'User')
-  let showWelcomeBanner = $state(page.url.searchParams.get('onboarded') === 'true')
+  import { page } from "$app/state";
+  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { formatTimeAgo } from "#lib/notification-utils.ts";
+  import type { ItemData } from "#lib/types.ts";
+  import { request } from "#src/routes/(app)/errors.ts";
+  import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
+
+  const auth = getContext<AuthContext>("auth");
+  const userName = $derived(auth.user?.name ?? role_user());
+  let showWelcomeBanner = $state(page.url.searchParams.get("onboarded") === "true");
 
   interface Stats {
-    activeItems: number
-    itemsThisWeek: number
-    totalItems: number
+    activeItems: number;
+    itemsThisWeek: number;
+    totalItems: number;
   }
 
   interface AuditEntry {
-    action: string
-    createdAt: string
-    entityId: string
-    entityType: string
-    id: string
-    metadata: string | null
+    action: string;
+    createdAt: string;
+    id: string;
   }
 
   const statsQuery = createQuery(() => ({
-    queryFn: async (): Promise<Stats> => {
-      const res = await fetch('/api/stats')
-      if (!res.ok) throw new Error('Failed to fetch stats')
-      return (await res.json()) as Stats
-    },
-    queryKey: ['stats'],
-  }))
+    queryFn: () => request<Stats>("/api/stats", dashboard_stats_failed()),
+    queryKey: ["stats"],
+  }));
 
   const itemsQuery = createQuery(() => ({
-    queryFn: async (): Promise<ItemData[]> => {
-      const res = await fetch('/api/items?status=active')
-      if (!res.ok) throw new Error('Failed to fetch items')
-      const data = (await res.json()) as { items: ItemData[] }
-      return data.items
-    },
-    queryKey: ['items', 'recent'],
-  }))
+    queryFn: async () => (await request<{ items: ItemData[] }>("/api/items?status=active", items_load_failed())).items,
+    queryKey: ["items", "recent"],
+  }));
 
   const activityQuery = createQuery(() => ({
-    queryFn: async (): Promise<AuditEntry[]> => {
-      const res = await fetch('/api/audit-log?limit=10')
-      if (!res.ok) throw new Error('Failed to fetch activity')
-      const data = (await res.json()) as { entries: AuditEntry[] }
-      return data.entries
-    },
-    queryKey: ['audit-log'],
-  }))
+    queryFn: async () =>
+      (await request<{ entries: AuditEntry[] }>("/api/audit-log?limit=10", dashboard_activity_failed())).entries,
+    queryKey: ["audit-log"],
+  }));
 
-  function formatTimeAgo(dateStr: string) {
-    const diff = Date.now() - new Date(dateStr).getTime()
-    const mins = Math.floor(diff / 60_000)
-    if (mins < 1) return 'just now'
-    if (mins < 60) return `${mins}m ago`
-    const hours = Math.floor(mins / 60)
-    if (hours < 24) return `${hours}h ago`
-    const days = Math.floor(hours / 24)
-    if (days < 7) return `${days}d ago`
-    return formatDate(dateStr, { day: 'numeric', month: 'short', year: 'numeric' })
-  }
+  const stats = $derived([
+    { label: dashboard_active_items(), value: statsQuery.data?.activeItems },
+    { label: dashboard_total_created(), value: statsQuery.data?.totalItems },
+    { label: dashboard_this_week(), value: statsQuery.data?.itemsThisWeek },
+  ]);
 
-  function getActionLabel(action: string) {
-    const labels: Record<string, string> = {
-      'account.export': 'Exported account data',
-      'item.create': 'Created an item',
-      'item.delete': 'Deleted an item',
-      'item.update': 'Updated an item',
-    }
-    return labels[action] ?? action
-  }
-
-  function getActionColor(action: string) {
-    if (action.includes('create')) return 'text-success'
-    if (action.includes('delete')) return 'text-destructive'
-    if (action.includes('update')) return 'text-info'
-    return 'text-text-secondary'
+  function actionLabel(action: string) {
+    const labels: Record<string, () => string> = {
+      "account.export": () => activity_account_export(),
+      "item.create": () => activity_item_create(),
+      "item.delete": () => activity_item_delete(),
+      "item.update": () => activity_item_update(),
+    };
+    return labels[action]?.() ?? action;
   }
 </script>
 
-<div class="mx-auto max-w-5xl">
-  <!-- Onboarding Welcome Banner -->
-  {#if showWelcomeBanner}
-    <div class="mb-6 flex items-center justify-between rounded-xl border border-brand/20 bg-brand/5 px-5 py-3">
-      <p class="text-[14px] text-text-primary">
-        Your account is set up! Start by creating your first item.
-      </p>
-      <button
-        onclick={() => (showWelcomeBanner = false)}
-        class="ms-4 text-text-muted transition-colors hover:text-text-primary"
-        aria-label="Dismiss"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-  {/if}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    {#snippet headerActions()}
+      <Button href="/app/items/new"><Plus class="lucide" aria-hidden="true" />{dashboard_new_item()}</Button>
+      <Button href="/app/profile" variant="outline">{dashboard_edit_profile()}</Button>
+    {/snippet}
+    <AppPageHeader
+      title={dashboard_welcome({ name: userName })}
+      description={dashboard_description()}
+      actions={headerActions}
+    />
 
-  <!-- Welcome -->
-  <div class="mb-8">
-    <h1 class="text-2xl font-semibold text-text-primary">
-      Welcome back, {userName}
-    </h1>
-    <p class="mt-1 text-[14px] text-text-muted">Here is what is happening with your items.</p>
-  </div>
-
-  <!-- Stats -->
-  <div class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    {#if statsQuery.isPending}
-      {#each [1, 2, 3, 4] as skeleton (skeleton)}
-        <div class="h-[88px] animate-pulse rounded-xl border border-white/[0.06] bg-surface"></div>
-      {/each}
-    {:else if statsQuery.error}
-      <div class="col-span-full rounded-xl border border-destructive/20 bg-surface p-6">
-        <p class="text-[14px] text-destructive">Failed to load stats. Please refresh.</p>
-      </div>
-    {:else}
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-6">
-        <p class="text-[13px] text-text-muted">Active Items</p>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">
-          {statsQuery.data?.activeItems ?? 0}
-        </p>
-      </div>
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-6">
-        <p class="text-[13px] text-text-muted">Total Created</p>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">
-          {statsQuery.data?.totalItems ?? 0}
-        </p>
-      </div>
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-6">
-        <p class="text-[13px] text-text-muted">This Week</p>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">
-          {statsQuery.data?.itemsThisWeek ?? 0}
-        </p>
-      </div>
-      <div class="rounded-xl border border-white/[0.06] bg-surface p-6">
-        <p class="text-[13px] text-text-muted">Quick Actions</p>
-        <div class="mt-2 flex gap-2">
-          <a
-            href="/app/items/new"
-            class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-[12px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            New Item
-          </a>
-          <a
-            href="/app/profile"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] px-3 py-1.5 text-[12px] font-medium text-text-muted transition-colors hover:bg-white/[0.04] hover:text-text-primary"
-          >
-            Edit Profile
-          </a>
-        </div>
-      </div>
+    {#if showWelcomeBanner}
+      <Notice tone="success" title={dashboard_welcome_banner()}>
+        {#snippet actions()}
+          <Button size="sm" variant="ghost" onclick={() => (showWelcomeBanner = false)}>{common_dismiss()}</Button>
+        {/snippet}
+      </Notice>
     {/if}
+
+    {#if statsQuery.error}
+      <ErrorState size="compact" title={dashboard_stats_failed()} retry onRetry={() => void statsQuery.refetch()} />
+    {:else}
+      <StatGrid columns={3}>
+        {#each stats as stat (stat.label)}
+          <StatCard
+            label={stat.label}
+            value={String(stat.value ?? 0)}
+            status={statsQuery.isPending ? "pending" : "success"}
+          />
+        {/each}
+      </StatGrid>
+    {/if}
+
+    <Card.Root>
+      <Card.Header><Card.Title>{dashboard_recent_items()}</Card.Title></Card.Header>
+      <Card.Content>
+        {#if itemsQuery.isPending}
+          <Skeleton shape="details" rows={5} />
+        {:else if itemsQuery.error}
+          <ErrorState size="compact" title={items_load_failed()} retry onRetry={() => void itemsQuery.refetch()} />
+        {:else if !itemsQuery.data?.length}
+          <EmptyState title={items_empty()}>
+            {#snippet actions()}
+              <Button href="/app/items/new">{items_create_first()}</Button>
+            {/snippet}
+          </EmptyState>
+        {:else}
+          <ul class="flex flex-col divide-y divide-border">
+            {#each itemsQuery.data.slice(0, 5) as item (item.id)}
+              <li>
+                <a href="/app/items/{item.id}/edit" class="flex items-center justify-between gap-3 py-3">
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm font-medium">{item.name}</span>
+                    <span class="block text-xs text-muted-foreground">
+                      {formatDate(item.createdAt, { day: "numeric", month: "short", year: "numeric" })}
+                    </span>
+                  </span>
+                  <Tag tone={statusTone(item.status)}>{statusLabel(item.status)}</Tag>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Card.Content>
+    </Card.Root>
+
+    <Card.Root>
+      <Card.Header><Card.Title>{dashboard_recent_activity()}</Card.Title></Card.Header>
+      <Card.Content>
+        {#if activityQuery.isPending}
+          <Skeleton shape="details" rows={4} />
+        {:else if activityQuery.error}
+          <ErrorState
+            size="compact"
+            title={dashboard_activity_failed()}
+            retry
+            onRetry={() => void activityQuery.refetch()}
+          />
+        {:else if !activityQuery.data?.length}
+          <EmptyState size="inline" title={dashboard_no_activity()} />
+        {:else}
+          <ul class="flex flex-col gap-3">
+            {#each activityQuery.data.slice(0, 8) as entry (entry.id)}
+              <li class="flex items-center justify-between gap-3">
+                <span class="text-sm">{actionLabel(entry.action)}</span>
+                <span class="text-xs text-muted-foreground">{formatTimeAgo(entry.createdAt)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Card.Content>
+    </Card.Root>
   </div>
-
-  <div class="grid gap-6 lg:grid-cols-5">
-    <!-- Recent Items -->
-    <div class="rounded-xl border border-white/[0.06] bg-surface lg:col-span-3">
-      <div class="border-b border-white/[0.06] px-6 py-4">
-        <h2 class="text-[15px] font-medium text-text-primary">Recent Items</h2>
-      </div>
-
-      {#if itemsQuery.isPending}
-        <div class="space-y-3 p-6">
-          {#each [1, 2, 3, 4, 5] as skeleton (skeleton)}
-            <div class="h-10 animate-pulse rounded-lg bg-white/[0.04]"></div>
-          {/each}
-        </div>
-      {:else if itemsQuery.error}
-        <div class="p-6">
-          <p class="text-[14px] text-destructive">Failed to load items.</p>
-        </div>
-      {:else if !itemsQuery.data?.length}
-        <div class="p-6">
-          <p class="text-[14px] text-text-muted">No items yet.</p>
-          <a
-            href="/app/items/new"
-            class="mt-2 inline-block text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-          >
-            Create your first item
-          </a>
-        </div>
-      {:else}
-        <div class="divide-y divide-white/[0.04]">
-          {#each (itemsQuery.data ?? []).slice(0, 5) as item (item.id)}
-            <a
-              href="/app/items/{item.id}/edit"
-              class="flex items-center justify-between px-6 py-3 transition-colors hover:bg-white/[0.02]"
-            >
-              <div class="min-w-0">
-                <p class="truncate text-[13px] font-medium text-text-primary">{item.name}</p>
-                <p class="mt-0.5 text-[11px] text-text-subtle">{formatDate(item.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-              </div>
-              <span
-                class="ms-4 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium {item.status === 'active'
-                  ? 'bg-success/10 text-success'
-                  : 'bg-warning/10 text-warning'}"
-              >
-                {item.status}
-              </span>
-            </a>
-          {/each}
-        </div>
-      {/if}
-    </div>
-
-    <!-- Activity Feed -->
-    <div class="rounded-xl border border-white/[0.06] bg-surface lg:col-span-2">
-      <div class="border-b border-white/[0.06] px-6 py-4">
-        <h2 class="text-[15px] font-medium text-text-primary">Recent Activity</h2>
-      </div>
-
-      {#if activityQuery.isPending}
-        <div class="space-y-3 p-6">
-          {#each [1, 2, 3, 4] as skeleton (skeleton)}
-            <div class="h-8 animate-pulse rounded-lg bg-white/[0.04]"></div>
-          {/each}
-        </div>
-      {:else if activityQuery.error}
-        <div class="p-6">
-          <p class="text-[14px] text-text-muted">Could not load activity.</p>
-        </div>
-      {:else if !activityQuery.data?.length}
-        <div class="p-6">
-          <p class="text-[14px] text-text-muted">No recent activity.</p>
-        </div>
-      {:else}
-        <div class="divide-y divide-white/[0.04]">
-          {#each (activityQuery.data ?? []).slice(0, 8) as entry (entry.id)}
-            <div class="flex items-start gap-3 px-6 py-3">
-              <div class="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full {getActionColor(entry.action).replace('text-', 'bg-')}"></div>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-[13px] text-text-primary">
-                  {getActionLabel(entry.action)}
-                </p>
-                <p class="mt-0.5 text-[11px] text-text-subtle">
-                  {formatTimeAgo(entry.createdAt)}
-                </p>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
-</div>
+</AppPage>

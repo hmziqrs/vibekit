@@ -1,254 +1,313 @@
-import { subscription } from '$lib/server/db/schema'
-import { getRoleLevel } from '$lib/server/permissions'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from "bun:test";
+import { eq, sql } from "drizzle-orm";
 
-// ── Fix 1: Role hierarchy check in member role change ──────────────────────
+import { acceptInvitation } from "#lib/domains/orgs/invitations.server.ts";
+import { transferOwnership } from "#lib/domains/orgs/service.server.ts";
+import {
+  organization,
+  organizationInvitation,
+  organizationMember,
+  subscription,
+  subscriptionPlan,
+  user,
+} from "#lib/server/db/tables/index.ts";
+import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { getRoleLevel } from "#lib/server/permissions.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-describe('getRoleLevel - role hierarchy levels', () => {
-  it('owner has level 4 (highest)', () => {
-    expect(getRoleLevel('owner')).toBe(4)
-  })
+describe("getRoleLevel - role hierarchy levels", () => {
+  it("owner has level 4 (highest)", () => {
+    expect(getRoleLevel("owner")).toBe(4);
+  });
 
-  it('admin has level 3', () => {
-    expect(getRoleLevel('admin')).toBe(3)
-  })
+  it("admin has level 3", () => {
+    expect(getRoleLevel("admin")).toBe(3);
+  });
 
-  it('member has level 2', () => {
-    expect(getRoleLevel('member')).toBe(2)
-  })
+  it("member has level 2", () => {
+    expect(getRoleLevel("member")).toBe(2);
+  });
 
-  it('viewer has level 1 (lowest)', () => {
-    expect(getRoleLevel('viewer')).toBe(1)
-  })
+  it("viewer has level 1 (lowest)", () => {
+    expect(getRoleLevel("viewer")).toBe(1);
+  });
 
-  it('enforces strict ordering: viewer < member < admin < owner', () => {
-    expect(getRoleLevel('viewer')).toBeLessThan(getRoleLevel('member'))
-    expect(getRoleLevel('member')).toBeLessThan(getRoleLevel('admin'))
-    expect(getRoleLevel('admin')).toBeLessThan(getRoleLevel('owner'))
-  })
+  it("enforces strict ordering: viewer < member < admin < owner", () => {
+    expect(getRoleLevel("viewer")).toBeLessThan(getRoleLevel("member"));
+    expect(getRoleLevel("member")).toBeLessThan(getRoleLevel("admin"));
+    expect(getRoleLevel("admin")).toBeLessThan(getRoleLevel("owner"));
+  });
 
-  it('all levels are distinct positive integers', () => {
-    const levels = (['owner', 'admin', 'member', 'viewer'] as const).map(getRoleLevel)
-    const unique = new Set(levels)
-    expect(unique.size).toBe(4)
+  it("all levels are distinct positive integers", () => {
+    const levels = (["owner", "admin", "member", "viewer"] as const).map(getRoleLevel);
+    const unique = new Set(levels);
+    expect(unique.size).toBe(4);
     for (const level of levels) {
-      expect(level).toBeGreaterThan(0)
+      expect(level).toBeGreaterThan(0);
     }
-  })
-})
+  });
+});
 
-describe('getRoleLevel - prevents privilege escalation', () => {
-  it('admin cannot modify another admin (equal role)', () => {
-    // The guard in the route is: targetLevel >= actorLevel => reject
-    const actorLevel = getRoleLevel('admin')
-    const targetLevel = getRoleLevel('admin')
-    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel)
-  })
+describe("getRoleLevel - prevents privilege escalation", () => {
+  it("admin cannot modify another admin (equal role)", () => {
+    const actorLevel = getRoleLevel("admin");
+    const targetLevel = getRoleLevel("admin");
+    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel);
+  });
 
-  it('admin can modify member (lower role)', () => {
-    // targetLevel >= actorLevel => false => allowed
-    const actorLevel = getRoleLevel('admin')
-    const targetLevel = getRoleLevel('member')
-    expect(targetLevel).toBeLessThan(actorLevel)
-  })
+  it("admin can modify member (lower role)", () => {
+    const actorLevel = getRoleLevel("admin");
+    const targetLevel = getRoleLevel("member");
+    expect(targetLevel).toBeLessThan(actorLevel);
+  });
 
-  it('admin cannot modify owner (higher role)', () => {
-    const actorLevel = getRoleLevel('admin')
-    const targetLevel = getRoleLevel('owner')
-    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel)
-  })
+  it("admin cannot modify owner (higher role)", () => {
+    const actorLevel = getRoleLevel("admin");
+    const targetLevel = getRoleLevel("owner");
+    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel);
+  });
 
-  it('member cannot modify admin', () => {
-    const actorLevel = getRoleLevel('member')
-    const targetLevel = getRoleLevel('admin')
-    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel)
-  })
+  it("member cannot modify admin", () => {
+    const actorLevel = getRoleLevel("member");
+    const targetLevel = getRoleLevel("admin");
+    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel);
+  });
 
-  it('member cannot modify another member (equal role)', () => {
-    const actorLevel = getRoleLevel('member')
-    const targetLevel = getRoleLevel('member')
-    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel)
-  })
+  it("member cannot modify another member (equal role)", () => {
+    const actorLevel = getRoleLevel("member");
+    const targetLevel = getRoleLevel("member");
+    expect(targetLevel).toBeGreaterThanOrEqual(actorLevel);
+  });
 
-  it('member can modify viewer', () => {
-    const actorLevel = getRoleLevel('member')
-    const targetLevel = getRoleLevel('viewer')
-    expect(targetLevel).toBeLessThan(actorLevel)
-  })
+  it("member can modify viewer", () => {
+    const actorLevel = getRoleLevel("member");
+    const targetLevel = getRoleLevel("viewer");
+    expect(targetLevel).toBeLessThan(actorLevel);
+  });
 
-  it('viewer cannot modify anyone', () => {
-    for (const targetRole of ['owner', 'admin', 'member', 'viewer'] as const) {
-      const actorLevel = getRoleLevel('viewer')
-      const targetLevel = getRoleLevel(targetRole)
-      expect(targetLevel).toBeGreaterThanOrEqual(actorLevel)
+  it("viewer cannot modify anyone", () => {
+    for (const targetRole of ["owner", "admin", "member", "viewer"] as const) {
+      const actorLevel = getRoleLevel("viewer");
+      const targetLevel = getRoleLevel(targetRole);
+      expect(targetLevel).toBeGreaterThanOrEqual(actorLevel);
     }
-  })
+  });
 
-  it('owner can modify everyone except themselves', () => {
-    for (const targetRole of ['admin', 'member', 'viewer'] as const) {
-      const actorLevel = getRoleLevel('owner')
-      const targetLevel = getRoleLevel(targetRole)
-      // owner level (4) is highest, so no target can have >= level
-      expect(targetLevel).toBeLessThan(actorLevel)
+  it("owner can modify everyone except themselves", () => {
+    for (const targetRole of ["admin", "member", "viewer"] as const) {
+      const actorLevel = getRoleLevel("owner");
+      const targetLevel = getRoleLevel(targetRole);
+      expect(targetLevel).toBeLessThan(actorLevel);
     }
-  })
-})
+  });
+});
 
-// ── Fix 2: Ownership transfer uses db.batch() ─────────────────────────────
+let db = createTestDb();
 
-describe('Ownership transfer atomicity', () => {
-  it('db.batch is available on mock db concept', () => {
-    // Verify the concept: db.batch accepts an array of statements
-    const batchFn = vi.fn()
-    const db = { batch: batchFn }
-    expect(typeof db.batch).toBe('function')
-  })
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-  it('transfer should batch demote old owner, promote new owner, and update org', () => {
-    // The real route does:
-    //   await db.batch([
-    //     db.update(organizationMember).set({ role: 'admin' }).where(...),   // demote old
-    //     db.update(organizationMember).set({ role: 'owner' }).where(...),   // promote new
-    //     db.update(organization).set({ ownerId: ... }).where(...),          // update org
-    //   ])
-    // We verify the 3-step concept is correctly modeled
-    const statements = [
-      { type: 'demote-old-owner', role: 'admin' },
-      { type: 'promote-new-owner', role: 'owner' },
-      { type: 'update-org-owner-id' },
-    ]
-    expect(statements).toHaveLength(3)
-    expect(statements[0].role).toBe('admin')
-    expect(statements[1].role).toBe('owner')
-    expect(statements[2].type).toBe('update-org-owner-id')
-  })
+function addUsers(...ids: string[]): void {
+  for (const id of ids)
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.test` })
+      .run();
+}
 
-  it('atomic batch ensures no intermediate state where org has no owner', () => {
-    // With db.batch, all 3 statements execute in a single transaction.
-    // If any fails, none are applied, preventing an ownerless org.
-    const batchFn = vi.fn().mockResolvedValue([])
-    const db = { batch: batchFn }
-    db.batch([Promise.resolve(), Promise.resolve(), Promise.resolve()])
-    expect(batchFn).toHaveBeenCalledTimes(1)
-    // One call = one transaction, not 3 separate awaits
-  })
-})
+function addOrg(id: string, deletedDaysAgo?: number): void {
+  const deletedAt = deletedDaysAgo === undefined ? null : new Date(Date.now() - deletedDaysAgo * DAY_MS);
+  db.insert(organization).values({ id, name: id, slug: id, ownerId: "owner", deletedAt }).run();
+}
 
-// ── Fix 3: Invitation acceptance uses db.batch() ───────────────────────────
+function addMember(userId: string, role: "owner" | "member"): void {
+  db.insert(organizationMember).values({ organizationId: "org", userId, role }).run();
+}
 
-describe('Invitation acceptance atomicity', () => {
-  it('accept should batch insert member and update invitation', () => {
-    // The real route does:
-    //   await db.batch([
-    //     db.insert(organizationMember).values({ ... }),
-    //     db.update(organizationInvitation).set({ acceptedAt: ... }).where(...),
-    //   ])
-    const statements = [{ type: 'insert-member' }, { type: 'update-invitation-accepted' }]
-    expect(statements).toHaveLength(2)
-  })
+const roles = () =>
+  Object.fromEntries(
+    db
+      .select()
+      .from(organizationMember)
+      .all()
+      .map((member) => [member.userId, member.role]),
+  );
 
-  it('batch prevents duplicate membership on race condition', () => {
-    // With db.batch, insert member + mark invitation accepted happen atomically.
-    // Two concurrent accepts cannot both insert a member because the batch
-    // serializes the operations within a single D1 transaction.
-    const batchFn = vi.fn().mockResolvedValue([])
-    const db = { batch: batchFn }
-    db.batch([Promise.resolve(), Promise.resolve()])
-    expect(batchFn).toHaveBeenCalledTimes(1)
-  })
+const ownerOf = () => db.select().from(organization).where(eq(organization.id, "org")).get()?.ownerId;
 
-  it('invitation acceptance sets acceptedAt timestamp', () => {
-    const acceptedAt = new Date()
-    expect(acceptedAt).toBeInstanceOf(Date)
-    expect(acceptedAt.getTime()).toBeGreaterThan(0)
-  })
-})
+beforeEach(() => {
+  db = createTestDb();
+  db.delete(subscriptionPlan).run();
+  addUsers("owner", "next", "outsider");
+});
 
-// ── Fix 4: Cron cleanup excludes orgs with active subscriptions ────────────
+describe("Ownership transfer atomicity", () => {
+  beforeEach(() => {
+    addOrg("org");
+    addMember("owner", "owner");
+    addMember("next", "member");
+  });
 
-describe('Cron cleanup subscription protection', () => {
-  it('subscription schema has organizationId field', () => {
-    expect(subscription.organizationId).toBeDefined()
-  })
+  const transfer = (to: string) =>
+    transferOwnership(db, { org: { id: "org", name: "org" }, userId: "owner" } as never, to);
 
-  it('subscription schema has status field', () => {
-    expect(subscription.status).toBeDefined()
-  })
+  it("changes nothing when the target is not a member", async () => {
+    await expect(transfer("outsider")).rejects.toThrow("not a member");
+    expect(roles()).toEqual({ owner: "owner", next: "member" });
+    expect(ownerOf()).toBe("owner");
+  });
 
-  it('subscription status enum includes active and trialing', () => {
-    // The schema defines: enum: ['active', 'canceled', 'incomplete', 'past_due', 'paused', 'trialing']
-    const validStatuses = ['active', 'canceled', 'incomplete', 'past_due', 'paused', 'trialing']
-    for (const status of validStatuses) {
-      expect(validStatuses).toContain(status)
-    }
-  })
+  it("demotes the old owner, promotes the new one and updates the organization", async () => {
+    await transfer("next");
 
-  it('orgs with active subscriptions are excluded from hard delete', () => {
-    // Simulates the cleanup logic:
-    // 1. Query orgs with active/trialing subscriptions
-    const orgsWithActiveSubs = new Set(['org-active', 'org-trialing'])
-    // 2. Get soft-deleted orgs past cutoff
-    const softDeletedOrgs = [
-      { id: 'org-active' },
-      { id: 'org-trialing' },
-      { id: 'org-expired' },
-      { id: 'org-no-sub' },
-    ]
-    // 3. Filter out protected orgs
-    const orgsToDelete = softDeletedOrgs.filter((o) => !orgsWithActiveSubs.has(o.id))
+    expect(roles()).toEqual({ owner: "admin", next: "owner" });
+    expect(ownerOf()).toBe("next");
+  });
 
-    expect(orgsToDelete).toHaveLength(2)
-    expect(orgsToDelete.map((o) => o.id)).toEqual(['org-expired', 'org-no-sub'])
-    expect(orgsToDelete.map((o) => o.id)).not.toContain('org-active')
-    expect(orgsToDelete.map((o) => o.id)).not.toContain('org-trialing')
-  })
+  it("never leaves the organization without an owner when the last write fails", async () => {
+    db.run(sql.raw("CREATE TRIGGER fail_org BEFORE UPDATE ON organization BEGIN SELECT RAISE(ABORT, 'boom'); END"));
 
-  it('orgs with only canceled/past_due subscriptions are NOT protected', () => {
-    const orgsWithActiveSubs = new Set(['org-active'])
-    const softDeletedOrgs = [{ id: 'org-active' }, { id: 'org-canceled' }, { id: 'org-past-due' }]
-    const orgsToDelete = softDeletedOrgs.filter((o) => !orgsWithActiveSubs.has(o.id))
+    await expect(transfer("next")).rejects.toThrow();
+    expect(roles()).toEqual({ owner: "owner", next: "member" });
+    expect(ownerOf()).toBe("owner");
+  });
+});
 
-    expect(orgsToDelete).toHaveLength(2)
-    expect(orgsToDelete.map((o) => o.id)).toEqual(['org-canceled', 'org-past-due'])
-  })
+describe("Invitation acceptance atomicity", () => {
+  beforeEach(() => {
+    addOrg("org");
+    db.insert(organizationInvitation)
+      .values({
+        organizationId: "org",
+        email: "next@example.test",
+        invitedBy: "owner",
+        token: "token",
+        expiresAt: new Date(Date.now() + DAY_MS),
+      })
+      .run();
+  });
 
-  it('empty subscription list means all soft-deleted orgs are eligible for delete', () => {
-    const orgsWithActiveSubs = new Set<string>()
-    const softDeletedOrgs = [{ id: 'org-a' }, { id: 'org-b' }]
-    const orgsToDelete = softDeletedOrgs.filter((o) => !orgsWithActiveSubs.has(o.id))
+  const invitation = () => db.select().from(organizationInvitation).get();
 
-    expect(orgsToDelete).toHaveLength(2)
-  })
+  it("adds the member and marks the invitation accepted together", async () => {
+    db.run(
+      sql.raw(
+        "CREATE TRIGGER fail_accept BEFORE UPDATE ON organization_invitation BEGIN SELECT RAISE(ABORT, 'boom'); END",
+      ),
+    );
 
-  it('cleanup only deletes orgs past the 30-day cutoff', () => {
-    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const recentlyDeleted = { deletedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) }
-    const oldDeleted = { deletedAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000) }
+    await expect(acceptInvitation(db, "next", "token")).rejects.toThrow();
+    expect(roles()).toEqual({});
+    expect(invitation()?.acceptedAt).toBeNull();
+  });
 
-    const shouldDeleteOld = oldDeleted.deletedAt < cutoff
-    const shouldDeleteRecent = recentlyDeleted.deletedAt < cutoff
+  it("refuses a second acceptance without a duplicate membership", async () => {
+    await acceptInvitation(db, "next", "token");
 
-    expect(shouldDeleteOld).toBe(true)
-    expect(shouldDeleteRecent).toBe(false)
-  })
-})
+    await expect(acceptInvitation(db, "next", "token")).rejects.toThrow("already accepted");
+    expect(db.select().from(organizationMember).all()).toHaveLength(1);
+  });
 
-// ── Cross-cutting: permission system consistency ───────────────────────────
+  it("sets the acceptedAt timestamp", async () => {
+    await acceptInvitation(db, "next", "token");
 
-describe('Permission system consistency', () => {
-  it('getRoleLevel values match expected hierarchy for all role combinations', () => {
-    const roles = ['viewer', 'member', 'admin', 'owner'] as const
-    const levels = roles.map((r) => ({ role: r, level: getRoleLevel(r) }))
+    expect(invitation()?.acceptedAt).toBeInstanceOf(Date);
+  });
+});
 
-    // Verify total ordering
+describe("Cron cleanup subscription protection", () => {
+  type Status = typeof subscription.$inferInsert.status;
+
+  function addSubscription(organizationId: string, status: Status): void {
+    db.insert(subscription)
+      .values({ organizationId, planId: "plan", status, currentPeriodEnd: new Date(), currentPeriodStart: new Date() })
+      .run();
+  }
+
+  async function survivors(): Promise<string[]> {
+    await runCleanup(db);
+    return db
+      .select()
+      .from(organization)
+      .all()
+      .map((org) => org.id)
+      .toSorted();
+  }
+
+  beforeEach(() => {
+    db.insert(subscriptionPlan)
+      .values({ id: "plan", name: "Plan", slug: "plan", priceInCents: 1, interval: "month" })
+      .run();
+  });
+
+  it("links a subscription to its organization and removes both together", async () => {
+    addOrg("gone", 45);
+    addSubscription("gone", "canceled");
+
+    await runCleanup(db);
+
+    expect(db.select().from(subscription).all()).toEqual([]);
+  });
+
+  it("keeps an organization with an active subscription", async () => {
+    addOrg("active", 45);
+    addSubscription("active", "active");
+
+    expect(await survivors()).toEqual(["active"]);
+  });
+
+  it("keeps an organization with a trialing subscription", async () => {
+    addOrg("trialing", 45);
+    addSubscription("trialing", "trialing");
+
+    expect(await survivors()).toEqual(["trialing"]);
+  });
+
+  it("keeps only the organizations with a live subscription", async () => {
+    for (const id of ["active", "trialing", "expired", "none"]) addOrg(id, 45);
+    addSubscription("active", "active");
+    addSubscription("trialing", "trialing");
+    addSubscription("expired", "incomplete");
+
+    expect(await survivors()).toEqual(["active", "trialing"]);
+  });
+
+  it("does not protect canceled or past due subscriptions without a Stripe subscription", async () => {
+    for (const id of ["active", "canceled", "past-due"]) addOrg(id, 45);
+    addSubscription("active", "active");
+    addSubscription("canceled", "canceled");
+    addSubscription("past-due", "past_due");
+
+    expect(await survivors()).toEqual(["active"]);
+  });
+
+  it("removes every soft-deleted organization when there are no subscriptions", async () => {
+    addOrg("a", 45);
+    addOrg("b", 45);
+
+    expect(await survivors()).toEqual([]);
+  });
+
+  it("only removes organizations past the 30-day cutoff", async () => {
+    addOrg("recent", 5);
+    addOrg("old", 45);
+    addOrg("live");
+
+    expect(await survivors()).toEqual(["live", "recent"]);
+  });
+});
+
+describe("Permission system consistency", () => {
+  it("getRoleLevel values match expected hierarchy for all role combinations", () => {
+    const ranked = ["viewer", "member", "admin", "owner"] as const;
+    const levels = ranked.map((r) => ({ role: r, level: getRoleLevel(r) }));
+
     for (let i = 0; i < levels.length - 1; i++) {
-      expect(levels[i].level).toBeLessThan(levels[i + 1].level)
+      expect(levels[i]?.level).toBeLessThan(levels[i + 1]?.level ?? 0);
     }
-  })
+  });
 
-  it('no two roles share the same level', () => {
-    const roles = ['viewer', 'member', 'admin', 'owner'] as const
-    const levels = roles.map(getRoleLevel)
-    expect(new Set(levels).size).toBe(roles.length)
-  })
-})
+  it("no two roles share the same level", () => {
+    const ranked = ["viewer", "member", "admin", "owner"] as const;
+    const levels = ranked.map(getRoleLevel);
+    expect(new Set(levels).size).toBe(ranked.length);
+  });
+});

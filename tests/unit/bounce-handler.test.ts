@@ -1,31 +1,37 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { newsletterSubscriber } from "#lib/server/db/tables/index.ts";
+import { handleBounce } from "#lib/server/email/bounce-handler.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-describe('bounce-handler', () => {
-  it('exports handleBounce function', async () => {
-    const mod = await import('$lib/server/email/bounce-handler')
-    expect(typeof mod.handleBounce).toBe('function')
-  })
+function setup() {
+  const db = createTestDb();
+  db.insert(newsletterSubscriber)
+    .values({
+      id: "sub-1",
+      email: "bounced@example.com",
+      status: "confirmed",
+      unsubscribeToken: "token-1",
+      confirmationToken: "confirm-1",
+      updatedAt: new Date(0),
+    })
+    .run();
+  const subscriber = () => db.select().from(newsletterSubscriber).get();
+  return { db, subscriber };
+}
 
-  it('marks subscriber as bounced', async () => {
-    const { handleBounce } = await import('$lib/server/email/bounce-handler')
-    const { db, mocks } = createMockDb({ getResult: { id: 'sub-1' } })
+describe("handleBounce", () => {
+  it("marks subscriber as bounced", async () => {
+    const { db, subscriber } = setup();
+    await handleBounce(db, "bounced@example.com");
+    expect(subscriber()?.status).toBe("bounced");
+    expect(subscriber()?.updatedAt?.getTime()).toBeGreaterThan(0);
+  });
 
-    await handleBounce(db, 'bounced@example.com')
-
-    expect(mocks.updateFn).toHaveBeenCalledTimes(1)
-    const setArg = mocks.setFn.mock.calls[0][0] as Record<string, unknown>
-    expect(setArg.status).toBe('bounced')
-    expect(setArg.updatedAt).toBeInstanceOf(Date)
-  })
-
-  it('does nothing when subscriber not found', async () => {
-    const { handleBounce } = await import('$lib/server/email/bounce-handler')
-    const { db, mocks } = createMockDb({ getResult: null })
-
-    await handleBounce(db, 'unknown@example.com')
-
-    expect(mocks.updateFn).toHaveBeenCalledTimes(0)
-  })
-})
+  it("does nothing when subscriber not found", async () => {
+    const { db, subscriber } = setup();
+    await handleBounce(db, "unknown@example.com");
+    expect(subscriber()?.status).toBe("confirmed");
+    expect(subscriber()?.updatedAt?.getTime()).toBe(0);
+  });
+});

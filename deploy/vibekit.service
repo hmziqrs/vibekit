@@ -1,0 +1,26 @@
+[Unit]
+Description=Vibekit
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=vibekit
+Group=vibekit
+WorkingDirectory=/opt/vibekit
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3000 CONNECTION_IDLE_TIMEOUT=60 BODY_SIZE_LIMIT=52M SHUTDOWN_TIMEOUT=25
+Environment=DATABASE_PATH=/var/lib/vibekit/vibekit.db UPLOAD_DIR=/var/lib/vibekit/uploads CHUNK_TEMP_DIR=/var/lib/vibekit/chunks
+EnvironmentFile=/etc/vibekit/env
+ExecStart=/usr/local/bin/bun --no-env-file build/index.js
+Restart=on-failure
+TimeoutStopSec=35
+StateDirectory=vibekit
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vibekit
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

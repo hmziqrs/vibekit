@@ -1,172 +1,84 @@
 <script lang="ts">
-	import { page } from '$app/state'
-	import favicon from '$lib/assets/favicon.svg'
-	import CircleAlert from '@lucide/svelte/icons/circle-alert'
-	import CloudOff from '@lucide/svelte/icons/cloud-off'
-	import FileX from '@lucide/svelte/icons/file-x'
-	import Lock from '@lucide/svelte/icons/lock'
-	import Server from '@lucide/svelte/icons/server'
-	import ShieldAlert from '@lucide/svelte/icons/shield-alert'
-	import Timer from '@lucide/svelte/icons/timer'
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
+  import NotFoundPage from "@hmziqrs/brand-svelte/blocks/content/not-found-page.svelte";
+  import SiteLayout from "@hmziqrs/brand-svelte/blocks/site/site-layout.svelte";
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
 
-	const status = $derived(page.status)
+  import { page } from "$app/state";
+  import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import { notFoundPage } from "#lib/pages.ts";
+  import { admin_access_required } from "#lib/paraglide/messages/admin_access_required.js";
+  import { error_400_description } from "#lib/paraglide/messages/error_400_description.js";
+  import { error_400_title } from "#lib/paraglide/messages/error_400_title.js";
+  import { error_401_description } from "#lib/paraglide/messages/error_401_description.js";
+  import { error_401_title } from "#lib/paraglide/messages/error_401_title.js";
+  import { error_403_description } from "#lib/paraglide/messages/error_403_description.js";
+  import { error_403_title } from "#lib/paraglide/messages/error_403_title.js";
+  import { error_404_description } from "#lib/paraglide/messages/error_404_description.js";
+  import { error_404_title } from "#lib/paraglide/messages/error_404_title.js";
+  import { error_429_description } from "#lib/paraglide/messages/error_429_description.js";
+  import { error_429_title } from "#lib/paraglide/messages/error_429_title.js";
+  import { error_500_description } from "#lib/paraglide/messages/error_500_description.js";
+  import { error_500_title } from "#lib/paraglide/messages/error_500_title.js";
+  import { error_503_description } from "#lib/paraglide/messages/error_503_description.js";
+  import { error_503_title } from "#lib/paraglide/messages/error_503_title.js";
+  import { error_action_back } from "#lib/paraglide/messages/error_action_back.js";
+  import { error_action_home } from "#lib/paraglide/messages/error_action_home.js";
+  import { error_action_retry } from "#lib/paraglide/messages/error_action_retry.js";
+  import { error_action_sign_in } from "#lib/paraglide/messages/error_action_sign_in.js";
+  import { error_badge } from "#lib/paraglide/messages/error_badge.js";
+  import { error_other_description } from "#lib/paraglide/messages/error_other_description.js";
+  import { error_other_title } from "#lib/paraglide/messages/error_other_title.js";
+  import { deLocalizeUrl } from "#lib/paraglide/runtime.js";
+  import { siteChrome } from "#lib/site-chrome.ts";
 
-	const config = $derived.by(() => {
-		switch (status) {
-			case 400: {
-				return {
-					description: 'The server could not understand your request. Please check the URL and try again.',
-					icon: CircleAlert,
-					primary: { href: '/', label: 'Go back home' },
-					secondary: { action: 'back' as const, label: 'Go back' },
-					title: 'Bad Request',
-				}
-			}
-			case 401: {
-				return {
-					description: 'You need to sign in to access this page.',
-					icon: Lock,
-					primary: { href: '/login', label: 'Sign in' },
-					secondary: { action: 'back' as const, label: 'Go back' },
-					title: 'Unauthorized',
-				}
-			}
-			case 403: {
-				return {
-					description:
-						"You don't have permission to access this resource. Contact the administrator if you believe this is an error.",
-					icon: ShieldAlert,
-					primary: { href: '/', label: 'Go back home' },
-					secondary: { action: 'back' as const, label: 'Go back' },
-					title: 'Forbidden',
-				}
-			}
-			case 404: {
-				return {
-					description:
-						"The page you're looking for doesn't exist or has been moved. Check the URL or go back home.",
-					icon: FileX,
-					primary: { href: '/', label: 'Go back home' },
-					secondary: { action: 'back' as const, label: 'Go back' },
-					title: 'Not Found',
-				}
-			}
-			case 429: {
-				return {
-					description: "You've made too many requests. Please wait a moment and try again.",
-					icon: Timer,
-					primary: { href: '/', label: 'Go back home' },
-					secondary: { action: 'reload' as const, label: 'Try again' },
-					title: 'Too Many Requests',
-				}
-			}
-			case 500: {
-				return {
-					description:
-						'Something went wrong on our end. We are working to fix it. Please try again later.',
-					icon: Server,
-					primary: { action: 'reload' as const, label: 'Try again' },
-					secondary: { href: '/', label: 'Go back home' },
-					title: 'Internal Server Error',
-				}
-			}
-			case 503: {
-				return {
-					description:
-						'The service is temporarily unavailable. This is usually brief — please try again in a moment.',
-					icon: CloudOff,
-					primary: { action: 'reload' as const, label: 'Try again' },
-					secondary: { href: '/', label: 'Go back home' },
-					title: 'Service Unavailable',
-				}
-			}
-			default: {
-				return {
-					description: 'An unexpected error occurred. Please try again.',
-					icon: TriangleAlert,
-					primary: { href: '/', label: 'Go back home' },
-					secondary: { action: 'back' as const, label: 'Go back' },
-					title: 'Something Went Wrong',
-				}
-			}
-		}
-	})
+  const reload = () => location.reload();
+  const back = () => history.back();
 
-	const Icon = $derived(config.icon)
+  const statuses: Record<number, { title: () => string; description: () => string }> = {
+    400: { title: error_400_title, description: error_400_description },
+    401: { title: error_401_title, description: error_401_description },
+    403: { title: error_403_title, description: error_403_description },
+    404: { title: error_404_title, description: error_404_description },
+    429: { title: error_429_title, description: error_429_description },
+    500: { title: error_500_title, description: error_500_description },
+    503: { title: error_503_title, description: error_503_description },
+  };
+
+  const status = $derived(page.status);
+  const config = $derived(statuses[status] ?? { title: error_other_title, description: error_other_description });
+  const retryable = $derived(status === 429 || status === 500 || status === 503);
+  const chrome = $derived(siteChrome());
+  const adminDenied = $derived(status === 403 && deLocalizeUrl(page.url).pathname.startsWith("/admin"));
 </script>
 
-<svelte:head>
-	<title>{status} — {config.title}</title>
-	<link rel="icon" href={favicon} />
-</svelte:head>
+{#snippet navEnd()}<SiteNavEnd />{/snippet}
 
-<div class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-12">
-	<div
-		class="pointer-events-none absolute inset-0 opacity-30"
-		style="background: radial-gradient(ellipse at center, var(--glow-brand) 0%, transparent 60%);"
-	></div>
-
-	<div class="relative text-center">
-		<div
-			class="mb-8 inline-flex h-20 w-20 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03]"
-		>
-			<Icon class="h-10 w-10 text-brand" />
-		</div>
-
-		<div class="mb-4">
-			<span class="text-[13px] font-medium uppercase tracking-wider text-brand">Error {status}</span>
-		</div>
-
-		<h1
-			class="mb-4 text-[clamp(2rem,5vw,3rem)] font-semibold tracking-tight text-text-primary"
-		>
-			{config.title}
-		</h1>
-
-		<p class="mx-auto mb-10 max-w-md text-[15px] leading-relaxed text-text-muted">
-			{config.description}
-		</p>
-
-		<div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
-			{#if 'href' in config.primary}
-				<a
-					href={config.primary.href}
-					class="rounded-xl bg-brand px-7 py-3 text-[14px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover"
-				>
-					{config.primary.label}
-				</a>
-			{:else}
-				<button
-					onclick={() => location.reload()}
-					class="rounded-xl bg-brand px-7 py-3 text-[14px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover"
-				>
-					{config.primary.label}
-				</button>
-			{/if}
-
-			{#if 'href' in config.secondary}
-				<a
-					href={config.secondary.href}
-					class="rounded-xl border border-white/[0.1] bg-white/[0.03] px-7 py-3 text-[14px] font-medium text-text-secondary transition-all hover:border-white/[0.2] hover:text-text-primary"
-				>
-					{config.secondary.label}
-				</a>
-			{:else if config.secondary.action === 'reload'}
-				<button
-					onclick={() => location.reload()}
-					class="rounded-xl border border-white/[0.1] bg-white/[0.03] px-7 py-3 text-[14px] font-medium text-text-secondary transition-all hover:border-white/[0.2] hover:text-text-primary"
-				>
-					{config.secondary.label}
-				</button>
-			{:else}
-				<button
-					onclick={() => history.back()}
-					class="rounded-xl border border-white/[0.1] bg-white/[0.03] px-7 py-3 text-[14px] font-medium text-text-secondary transition-all hover:border-white/[0.2] hover:text-text-primary"
-				>
-					{config.secondary.label}
-				</button>
-			{/if}
-		</div>
-	</div>
-</div>
+<SiteLayout
+  head={{ theme: false, pathname: page.url.pathname, title: `${status} — ${config.title()}`, description: config.description(), noindex: true }}
+  path={page.url.pathname}
+  nav={chrome.nav}
+  footer={chrome.footer}
+  nav-end={navEnd}
+>
+  {#if status === 404}
+    <NotFoundPage data={notFoundPage()} />
+  {:else}
+    <div class="px-4 py-24">
+      <StatusPanel title={adminDenied ? admin_access_required() : config.title()} lede={config.description()}>
+        <p class="text-muted-foreground text-sm">{error_badge({ status })}</p>
+        {#snippet actions()}
+          {#if retryable}
+            <Button onclick={reload}>{error_action_retry()}</Button>
+            <Button href="/" variant="outline">{error_action_home()}</Button>
+          {:else}
+            <Button href={status === 401 ? "/login" : "/"}>
+              {status === 401 ? error_action_sign_in() : error_action_home()}
+            </Button>
+            <Button variant="outline" onclick={back}>{error_action_back()}</Button>
+          {/if}
+        {/snippet}
+      </StatusPanel>
+    </div>
+  {/if}
+</SiteLayout>

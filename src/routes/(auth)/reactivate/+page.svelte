@@ -1,139 +1,123 @@
 <script lang="ts">
-  import { page } from '$app/state'
-  import { goto } from '$app/navigation'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
-  import { createForm } from '@tanstack/svelte-form'
-  import { extractFormError } from '$lib/form-utils'
-  import TanstackField from '$lib/components/tanstack-field.svelte'
-  import { z } from 'zod/v4'
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createForm } from "@tanstack/svelte-form";
+  import { z } from "zod/v4";
+
+  import { page } from "$app/state";
+  import TanstackField from "#lib/app/tanstack-field.svelte";
+  import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { auth_back_to_login } from "#lib/paraglide/messages/auth_back_to_login.js";
+  import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
+  import { auth_password_label } from "#lib/paraglide/messages/auth_password_label.js";
+  import { auth_password_placeholder } from "#lib/paraglide/messages/auth_password_placeholder.js";
+  import { auth_reactivate_dashboard } from "#lib/paraglide/messages/auth_reactivate_dashboard.js";
+  import { auth_reactivate_description } from "#lib/paraglide/messages/auth_reactivate_description.js";
+  import { auth_reactivate_failed } from "#lib/paraglide/messages/auth_reactivate_failed.js";
+  import { auth_reactivate_note } from "#lib/paraglide/messages/auth_reactivate_note.js";
+  import { auth_reactivate_submitting } from "#lib/paraglide/messages/auth_reactivate_submitting.js";
+  import { auth_reactivate_success } from "#lib/paraglide/messages/auth_reactivate_success.js";
+  import { auth_reactivate_title } from "#lib/paraglide/messages/auth_reactivate_title.js";
+  import { auth_generic_error } from "#lib/paraglide/messages/auth_generic_error.js";
+  import { brandkit_auth_email_placeholder } from "#lib/paraglide/messages/brandkit_auth_email_placeholder.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
+  import { email } from "#lib/validators/common.ts";
 
   const reactivateSchema = z.object({
-    email: z.email('Please enter a valid email address'),
-    password: z.string().min(1, 'Password is required'),
-  })
+    email,
+    password: z.string().min(1, "Password is required"),
+  });
 
-  type ReactivateInput = z.infer<typeof reactivateSchema>
+  type ReactivateInput = z.infer<typeof reactivateSchema>;
 
-  let errorMessage = $state('')
-  let reactivated = $state(false)
+  let failure = $state("");
+  let reactivated = $state(false);
 
-  const initialEmail = $derived(page.url.searchParams.get('email') ?? '')
+  const initialEmail = $derived(page.url.searchParams.get("email") ?? "");
 
   const form = createForm(() => ({
     defaultValues: {
       email: initialEmail,
-      password: '',
+      password: "",
     },
     onSubmit: async ({ value }: { value: ReactivateInput }) => {
-      errorMessage = ''
+      failure = "";
       try {
-        const res = await fetch('/api/account/reactivate', {
+        const response = await fetch("/api/account/reactivate", {
           body: JSON.stringify({ email: value.email, password: value.password }),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        })
-        if (!res.ok) {
-          const data = (await res.json()) as { error?: { message?: string } }
-          errorMessage = data.error?.message ?? 'Failed to reactivate account'
-          return { form: errorMessage }
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        if (!response.ok) {
+          const data = (await response.json()) as { error?: { message?: string } };
+          failure = data.error?.message ?? auth_reactivate_failed();
+          return;
         }
-
-        reactivated = true
-        return null
+        reactivated = true;
       } catch {
-        errorMessage = 'Something went wrong'
-        return { form: errorMessage }
+        failure = auth_generic_error();
       }
     },
     validators: {
       onSubmit: reactivateSchema,
     },
-  }))
+  }));
+
+  function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    form.handleSubmit();
+  }
 </script>
 
-<svelte:head>
-	<title>Reactivate Account — Vibekit</title>
-</svelte:head>
+<AuthFrame title={auth_reactivate_title()} description={auth_reactivate_description()}>
+  {#if reactivated}
+    <StatusPanel as="h2" tone="success" title={auth_reactivate_success()}>
+      {#snippet actions()}
+        <Button href={localizeHref("/app/dashboard")}>{auth_reactivate_dashboard()}</Button>
+      {/snippet}
+    </StatusPanel>
+  {:else}
+    <p class="text-sm text-muted-foreground">{auth_reactivate_note()}</p>
 
-<div class="w-full max-w-sm">
-  <Card.Root>
-    <Card.Header>
-      <Card.Title class="text-text-primary">Reactivate account</Card.Title>
-      <Card.Description class="text-text-muted"
-        >Your account is scheduled for deletion. Sign in to restore it.</Card.Description
-      >
-    </Card.Header>
+    <form method="post" novalidate class="flex flex-col gap-3" onsubmit={handleSubmit}>
+      <form.Field name="email">
+        {#snippet children(field)}
+          <TanstackField
+            field={field as never}
+            label={auth_email_label()}
+            type="email"
+            placeholder={brandkit_auth_email_placeholder()}
+            autocomplete="email"
+          />
+        {/snippet}
+      </form.Field>
 
-    <Card.Content>
-      {#if reactivated}
-        <div class="space-y-4">
-          <p class="text-sm text-success">Your account has been reactivated!</p>
-          <Button class="w-full" onclick={() => goto('/app/dashboard')}>Go to dashboard</Button>
-        </div>
-      {:else}
-        <p class="mb-4 text-[13px] text-text-muted">
-          Accounts are permanently deleted after 30 days. Sign in below to cancel deletion and
-          restore your account.
-        </p>
+      <form.Field name="password">
+        {#snippet children(field)}
+          <TanstackField
+            field={field as never}
+            label={auth_password_label()}
+            type="password"
+            placeholder={auth_password_placeholder()}
+            autocomplete="current-password"
+          />
+        {/snippet}
+      </form.Field>
 
-        <form
-          onsubmit={(e: SubmitEvent) => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
-          class="space-y-3"
-          novalidate
-        >
-          <form.Field name="email">
-            {#snippet children(field)}
-              <TanstackField
-                field={field as never}
-                label="Email address"
-                type="email"
-                placeholder="you@example.com"
-                autocomplete="email"
-              />
-            {/snippet}
-          </form.Field>
-
-          <form.Field name="password">
-            {#snippet children(field)}
-              <TanstackField
-                field={field as never}
-                label="Password"
-                type="password"
-                placeholder="Enter your password"
-                autocomplete="current-password"
-              />
-            {/snippet}
-          </form.Field>
-
-          <form.Subscribe selector={(state) => extractFormError(state.errorMap?.onSubmit)}>
-            {#snippet children(formError)}
-              {#if formError}
-                <p class="text-[13px] text-destructive">{formError}</p>
-              {/if}
-            {/snippet}
-          </form.Subscribe>
-
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {#snippet children(isSubmitting)}
-              <Button type="submit" class="w-full" disabled={isSubmitting}>
-                {isSubmitting ? 'Reactivating...' : 'Reactivate account'}
-              </Button>
-            {/snippet}
-          </form.Subscribe>
-        </form>
+      {#if failure}
+        <Notice tone="destructive" title={failure} />
       {/if}
-    </Card.Content>
 
-    {#if !reactivated}
-      <Card.Footer class="justify-center">
-        <a href="/login" class="text-sm text-text-muted transition-colors hover:text-text-primary">
-          Back to login
-        </a>
-      </Card.Footer>
-    {/if}
-  </Card.Root>
-</div>
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {#snippet children(isSubmitting)}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? auth_reactivate_submitting() : auth_reactivate_title()}
+          </Button>
+        {/snippet}
+      </form.Subscribe>
+    </form>
+
+    <Button variant="link" href={localizeHref("/login")}>{auth_back_to_login()}</Button>
+  {/if}
+</AuthFrame>

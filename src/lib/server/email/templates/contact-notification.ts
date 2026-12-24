@@ -1,15 +1,15 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export interface ContactNotificationData {
-  email: string
-  message: string
-  name: string
-  subject: string
+  email: string;
+  message: string;
+  name: string;
+  subject: string;
 }
 
 export function renderContactNotification(data: ContactNotificationData): {
-  html: string
-  text: string
+  html: string;
+  text: string;
 } {
   const bodyHtml = `
     <p style="${textStyles.heading}">New Contact Submission</p>
@@ -32,9 +32,9 @@ export function renderContactNotification(data: ContactNotificationData): {
         <td style="color:#a0a0a5; font-size:14px; line-height:1.6; padding:16px; white-space:pre-wrap;">${escapeHtml(data.message)}</td>
       </tr>
     </table>
-  `
+  `;
   return {
-    html: renderEmail('Contact Form Submission', bodyHtml, `New contact: ${data.subject}`),
+    html: renderEmail("Contact Form Submission", bodyHtml, `New contact: ${data.subject}`),
     text: `New contact submission\n\nName: ${data.name}\nEmail: ${data.email}\nSubject: ${data.subject}\n\n${data.message}`,
-  }
+  };
 }

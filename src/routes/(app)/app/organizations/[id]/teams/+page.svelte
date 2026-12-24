@@ -1,217 +1,177 @@
 <script lang="ts">
-  import { page } from '$app/state'
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
-  import { hasTeamPermission, type OrgRole, type TeamRole } from '$lib/permissions'
-  import { createTeamSchema } from '$lib/validators/team'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
+  import { common_creating } from "#lib/paraglide/messages/common_creating.js";
+  import { common_description } from "#lib/paraglide/messages/common_description.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { common_name } from "#lib/paraglide/messages/common_name.js";
+  import { nav_app_organizations } from "#lib/paraglide/messages/nav_app_organizations.js";
+  import { orgs_load_one_failed } from "#lib/paraglide/messages/orgs_load_one_failed.js";
+  import { teams_create } from "#lib/paraglide/messages/teams_create.js";
+  import { teams_create_failed } from "#lib/paraglide/messages/teams_create_failed.js";
+  import { teams_description } from "#lib/paraglide/messages/teams_description.js";
+  import { teams_description_placeholder } from "#lib/paraglide/messages/teams_description_placeholder.js";
+  import { teams_empty } from "#lib/paraglide/messages/teams_empty.js";
+  import { teams_empty_hint } from "#lib/paraglide/messages/teams_empty_hint.js";
+  import { teams_load_failed } from "#lib/paraglide/messages/teams_load_failed.js";
+  import { teams_name_placeholder } from "#lib/paraglide/messages/teams_name_placeholder.js";
+  import { teams_new } from "#lib/paraglide/messages/teams_new.js";
+  import { teams_title } from "#lib/paraglide/messages/teams_title.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import { Textarea } from "@hmziqrs/brand-svelte/ui/textarea";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+
+  import { page } from "$app/state";
+  import { hasTeamPermission, type OrgRole } from "#lib/permissions.ts";
+  import { createTeamSchema } from "#lib/validators/team.ts";
+  import { errorText, request } from "#src/routes/(app)/errors.ts";
 
   interface Team {
-    createdAt: string
-    description: string | null
-    id: string
-    name: string
-    updatedAt: string
+    description: string | null;
+    id: string;
+    name: string;
   }
 
   interface OrgData {
-    membership: { id: string; joinedAt: string; role: OrgRole }
-    organization: { id: string; name: string; description: string | null; slug: string }
+    membership: { role: OrgRole };
+    organization: { name: string };
   }
 
-  let showCreateForm = $state(false)
-  let createName = $state('')
-  let createDescription = $state('')
-  let creating = $state(false)
-  let error = $state('')
+  let showCreateForm = $state(false);
+  let createName = $state("");
+  let createDescription = $state("");
+  let creating = $state(false);
+  let error = $state("");
+  const queryClient = useQueryClient();
 
-  const queryClient = useQueryClient()
-
-  const orgId = page.params.id
+  const orgId = page.params["id"];
 
   const orgQuery = createQuery(() => ({
-    queryFn: async (): Promise<OrgData> => {
-      const res = await fetch(`/api/orgs/${orgId}`)
-      if (!res.ok) throw new Error('Failed to fetch organization')
-      return (await res.json()) as OrgData
-    },
-    queryKey: ['organization', orgId],
-  }))
+    queryFn: () => request<OrgData>(`/api/orgs/${orgId}`, orgs_load_one_failed()),
+    queryKey: ["organization", orgId],
+  }));
 
   const teamsQuery = createQuery(() => ({
-    queryFn: async (): Promise<Team[]> => {
-      const res = await fetch(`/api/orgs/${orgId}/teams`)
-      if (!res.ok) throw new Error('Failed to fetch teams')
-      const data = (await res.json()) as { teams: Team[] }
-      return data.teams
-    },
-    queryKey: ['teams', orgId],
-  }))
+    queryFn: async () => (await request<{ teams: Team[] }>(`/api/orgs/${orgId}/teams`, teams_load_failed())).teams,
+    queryKey: ["teams", orgId],
+  }));
 
   const canCreate = $derived(
-    Boolean(orgQuery.data && hasTeamPermission(orgQuery.data.membership.role, null, 'team.create'))
-  )
+    orgQuery.data ? hasTeamPermission(orgQuery.data.membership.role, null, "team.create") : false,
+  );
 
-  async function createTeam() {
-    error = ''
-    const parsed = createTeamSchema.safeParse({
-      description: createDescription || undefined,
-      name: createName,
-    })
+  async function createTeam(event: SubmitEvent) {
+    event.preventDefault();
+    error = "";
+    const parsed = createTeamSchema.safeParse({ description: createDescription || undefined, name: createName });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid input'
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    creating = true
-
+    creating = true;
     try {
-      const res = await fetch(`/api/orgs/${orgId}/teams`, {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: { message?: string } }
-        throw new Error(data.error?.message ?? 'Failed to create team')
-      }
-
-      await queryClient.invalidateQueries({ queryKey: ['teams', orgId] })
-      createName = ''
-      createDescription = ''
-      showCreateForm = false
-    } catch (caught) { // oxlint-disable-line unicorn/catch-error-name
-      error = caught instanceof Error ? caught.message : 'Failed to create team'
+      await request(`/api/orgs/${orgId}/teams`, teams_create_failed(), "POST", parsed.data);
+      await queryClient.invalidateQueries({ queryKey: ["teams", orgId] });
+      createName = "";
+      createDescription = "";
+      showCreateForm = false;
+    } catch (caught) {
+      error = errorText(caught, teams_create_failed());
     } finally {
-      creating = false
+      creating = false;
     }
   }
 </script>
 
-<div class="space-y-6">
-  {#if orgQuery.isPending}
-    <div class="animate-pulse space-y-4">
-      <div class="h-4 w-64 rounded bg-white/[0.06]"></div>
-      <div class="h-8 w-48 rounded bg-white/[0.06]"></div>
-      <div class="h-4 w-72 rounded bg-white/[0.06]"></div>
-    </div>
-  {:else if orgQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load organization.</p>
-      <button
-        onclick={() => orgQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else}
-    <div class="flex items-center justify-between">
-      <div>
-        <div class="flex items-center gap-2 text-sm text-text-muted">
-          <a href="/app/organizations" class="hover:text-text-secondary">Organizations</a>
-          <span>/</span>
-          <a href="/app/organizations/{orgId}" class="hover:text-text-secondary">
-            {orgQuery.data?.organization.name ?? '...'}
-          </a>
-          <span>/</span>
-          <span class="text-text-primary">Teams</span>
-        </div>
-        <h1 class="mt-2 text-2xl font-bold text-text-primary">Teams</h1>
-        <p class="mt-1 text-sm text-text-muted">Manage teams within this organization</p>
-      </div>
-      {#if canCreate}
-        <button
-          onclick={() => (showCreateForm = !showCreateForm)}
-          class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover"
-        >
-          {showCreateForm ? 'Cancel' : 'New Team'}
-        </button>
-      {/if}
-    </div>
-  {/if}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    {#if orgQuery.isPending}
+      <Skeleton shape="details" />
+    {:else if orgQuery.error}
+      <ErrorState size="compact" title={orgs_load_one_failed()} retry onRetry={() => void orgQuery.refetch()} />
+    {:else}
+      {#snippet actions()}
+        {#if canCreate}
+          <Button onclick={() => (showCreateForm = !showCreateForm)}>
+            {showCreateForm ? common_cancel() : teams_new()}
+          </Button>
+        {/if}
+      {/snippet}
+      <AppPageHeader
+        title={teams_title()}
+        description={teams_description()} 
+        {actions}
+      />
+      <PageTrail crumbs={[
+          { label: nav_app_organizations(), href: "/app/organizations" },
+          { label: orgQuery.data?.organization.name ?? "…", href: `/app/organizations/${orgId}` },
+          { label: teams_title() },
+        ]} />
+    {/if}
 
-  {#if showCreateForm}
-    <form
-      class="rounded-lg border border-white/[0.06] bg-surface p-6"
-      onsubmit={(e) => { e.preventDefault(); createTeam() }}
-    >
-      <h2 class="mb-4 text-lg font-semibold text-text-primary">Create Team</h2>
-
-      {#if error}
-        <div class="mb-4 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
-      {/if}
-
-      <div class="space-y-4">
-        <div>
-          <label for="team-name" class="mb-1.5 block text-sm font-medium text-text-secondary">Name</label>
-          <input
-            id="team-name"
-            bind:value={createName}
-            class="w-full rounded-lg border border-white/[0.06] bg-surface-base px-4 py-2.5 text-sm text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            placeholder="Engineering"
-            required
-          />
-        </div>
-        <div>
-          <label for="team-desc" class="mb-1.5 block text-sm font-medium text-text-secondary">Description</label>
-          <textarea
-            id="team-desc"
-            bind:value={createDescription}
-            rows={3}
-            class="w-full rounded-lg border border-white/[0.06] bg-surface-base px-4 py-2.5 text-sm text-text-primary placeholder:text-text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            placeholder="What does this team work on?"
-          ></textarea>
-        </div>
-        <div class="flex justify-end">
-          <button
-            type="submit"
-            disabled={creating || !createName.trim()}
-            class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-          >
-            {creating ? 'Creating...' : 'Create Team'}
-          </button>
-        </div>
-      </div>
-    </form>
-  {/if}
-
-  {#if teamsQuery.isPending}
-    <div class="space-y-4">
-      {#each Array(3) as _}
-        <div class="animate-pulse rounded-lg border border-white/[0.06] bg-surface p-6">
-          <div class="h-5 w-48 rounded bg-white/[0.06]"></div>
-          <div class="mt-3 h-4 w-72 rounded bg-white/[0.06]"></div>
-        </div>
-      {/each}
-    </div>
-  {:else if teamsQuery.isError}
-    <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center text-sm text-destructive">
-      Failed to load teams
-    </div>
-  {:else if teamsQuery.data?.length === 0}
-    <div class="rounded-lg border border-white/[0.06] bg-surface p-12 text-center">
-      <p class="text-text-muted">No teams yet</p>
-      <p class="mt-2 text-sm text-text-subtle">Create your first team to start collaborating</p>
-    </div>
-  {:else}
-    <div class="space-y-3">
-      {#each teamsQuery.data ?? [] as teamItem (teamItem.id)}
-        <a
-          href="/app/organizations/{orgId}/teams/{teamItem.id}"
-          class="block rounded-lg border border-white/[0.06] bg-surface p-6 transition-colors hover:border-white/[0.1] hover:bg-surface-deep"
-        >
-          <div class="flex items-start justify-between">
-            <div class="min-w-0 flex-1">
-              <h3 class="text-base font-semibold text-text-primary">{teamItem.name}</h3>
-              {#if teamItem.description}
-                <p class="mt-1.5 text-sm text-text-muted">{teamItem.description}</p>
-              {/if}
+    {#if showCreateForm}
+      <SettingsSection title={teams_create()}>
+        <div class="p-4">
+          <form onsubmit={createTeam} class="flex flex-col gap-4">
+            {#if error}
+              <Notice tone="destructive" title={error} />
+            {/if}
+            <FieldRow for="team-name" label={common_name()}>
+              {#snippet control()}
+                <Input id="team-name" bind:value={createName} placeholder={teams_name_placeholder()} required />
+              {/snippet}
+            </FieldRow>
+            <FieldRow for="team-desc" label={common_description()}>
+              {#snippet control()}
+                <Textarea id="team-desc" bind:value={createDescription} rows={3} placeholder={teams_description_placeholder()} />
+              {/snippet}
+            </FieldRow>
+            <div>
+              <Button type="submit" disabled={creating || !createName.trim()}>
+                {creating ? common_creating() : teams_create()}
+              </Button>
             </div>
-            <svg class="mt-1 shrink-0 text-text-subtle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </div>
-        </a>
-      {/each}
-    </div>
-  {/if}
-</div>
+          </form>
+        </div>
+      </SettingsSection>
+    {/if}
+
+    {#if teamsQuery.isPending}
+      <Skeleton shape="table" rows={3} />
+    {:else if teamsQuery.isError}
+      <ErrorState size="compact" title={teams_load_failed()} retry onRetry={() => void teamsQuery.refetch()} />
+    {:else if teamsQuery.data?.length === 0}
+      <EmptyState title={teams_empty()} description={teams_empty_hint()} />
+    {:else}
+      <AppTableFrame>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>{common_name()}</Table.Head>
+              <Table.Head>{common_description()}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each teamsQuery.data ?? [] as team (team.id)}
+              <Table.Row>
+                <Table.Cell><a href="/app/organizations/{orgId}/teams/{team.id}" class="font-medium">{team.name}</a></Table.Cell>
+                <Table.Cell>{team.description ?? ""}</Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </AppTableFrame>
+    {/if}
+  </div>
+</AppPage>

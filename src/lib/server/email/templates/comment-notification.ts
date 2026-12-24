@@ -1,17 +1,17 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
 export interface CommentNotificationData {
-  commentAuthorName: string
-  commentExcerpt: string
-  postTitle: string
-  postUrl: string
+  commentAuthorName: string;
+  commentExcerpt: string;
+  postTitle: string;
+  postUrl: string;
 }
 
 export function renderCommentNotification(data: CommentNotificationData): {
-  html: string
-  text: string
+  html: string;
+  text: string;
 } {
-  const subject = `New comment on "${escapeHtml(data.postTitle)}" by ${escapeHtml(data.commentAuthorName)}`
+  const subject = `New comment on "${escapeHtml(data.postTitle)}" by ${escapeHtml(data.commentAuthorName)}`;
 
   const bodyHtml = `
     <p style="${textStyles.paragraph}">
@@ -35,7 +35,7 @@ export function renderCommentNotification(data: CommentNotificationData): {
     <p style="${textStyles.muted}">
       You received this notification because someone commented on your post. You can disable these notifications in your settings.
     </p>
-  `
+  `;
 
   const bodyText = `${data.commentAuthorName} commented on your post "${data.postTitle}":
 
@@ -43,10 +43,10 @@ export function renderCommentNotification(data: CommentNotificationData): {
 
 View the comment: ${data.postUrl}
 
-You received this notification because someone commented on your post. You can disable these notifications in your settings.`
+You received this notification because someone commented on your post. You can disable these notifications in your settings.`;
 
   return {
     html: renderEmail(subject, bodyHtml),
     text: bodyText,
-  }
+  };
 }

@@ -1,113 +1,117 @@
-import { describe, expect, it } from 'vitest'
+import { sql } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from "bun:test";
 
-describe('Rate limiter atomic upsert logic', () => {
-  // Simulates the SQL CASE logic in the atomic upsert
-  function simulateAtomicUpsert(
-    existing: { count: number; resetAt: number } | null,
-    now: number,
-    windowMs: number
-  ): { count: number; resetAt: number } {
-    const resetAt = now + windowMs
-    if (!existing) {
-      return { count: 1, resetAt }
-    }
-    const windowExpired = existing.resetAt <= now
-    return {
-      count: windowExpired ? 1 : existing.count + 1,
-      resetAt: windowExpired ? resetAt : existing.resetAt,
-    }
+import { integration, notification, notificationPreference, user } from "#lib/server/db/tables/index.ts";
+import { checkRateLimit } from "#lib/server/http/rate-limit.server.ts";
+import type { SafeFetchInit } from "#lib/server/http/safe-fetch.server.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
+
+process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";
+
+const pinned = mock((_url: string, _init: SafeFetchInit) => Promise.resolve(new Response("ok")));
+await mock.module("#lib/server/http/safe-fetch.server.ts", () => ({ safeFetch: pinned }));
+const { dispatchToIntegrations } = await import("#lib/server/integrations/dispatch.ts");
+
+const temporary = temporaryDatabase();
+afterAll(temporary.remove);
+const { db } = temporary;
+db.insert(user).values({ id: "user-1", name: "U", email: "u@example.test" }).run();
+const output = spyOn(process.stdout, "write");
+
+beforeEach(() => {
+  db.delete(integration).run();
+  pinned.mockClear();
+});
+
+afterEach(() => {
+  setSystemTime();
+});
+afterAll(() => output.mockRestore());
+
+describe("rate limiter atomic upsert", () => {
+  const hit = (key: string) => checkRateLimit(db, { key, limit: 20, windowMs: 60_000 });
+  const at = (seconds: number) => setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, 0, seconds)));
+
+  it("creates a new entry when none exists", () => {
+    at(1);
+
+    expect(hit("fresh")).toMatchObject({ remaining: 19, retryAfterSeconds: 60 });
+  });
+
+  it("increments the count while the window is active", () => {
+    at(1);
+    hit("active");
+    at(5);
+
+    expect(hit("active")).toMatchObject({ remaining: 18, retryAfterSeconds: 56 });
+  });
+
+  it("starts again at 1 when the window expired", () => {
+    at(1);
+    for (let count = 0; count < 25; count++) hit("expired");
+    at(62);
+
+    expect(hit("expired")).toMatchObject({ allowed: true, remaining: 19, retryAfterSeconds: 60 });
+  });
+
+  it("counts two requests at the edge of the limit separately", () => {
+    at(1);
+    for (let count = 0; count < 19; count++) hit("edge");
+
+    expect(hit("edge").allowed).toBe(true);
+    expect(hit("edge").allowed).toBe(false);
+  });
+});
+
+describe("Discord webhook URL validation", () => {
+  async function posted(url: string): Promise<string[]> {
+    db.insert(integration)
+      .values({
+        userId: "user-1",
+        provider: "discord",
+        accessToken: "t",
+        metadata: { discordWebhookUrl: url },
+        scopes: [],
+      })
+      .run();
+    await dispatchToIntegrations(db, "user-1", { title: "Test" });
+    return pinned.mock.calls.map(([target]) => target);
   }
 
-  it('creates new entry when none exists', () => {
-    const result = simulateAtomicUpsert(null, 1000, 60000)
-    expect(result.count).toBe(1)
-    expect(result.resetAt).toBe(61000)
-  })
+  it.each(["https://discord.com/api/webhooks/123/token", "https://discordapp.com/api/webhooks/456/token"])(
+    "posts to %s",
+    async (url) => {
+      expect(await posted(url)).toEqual([url]);
+    },
+  );
 
-  it('increments count when window is active', () => {
-    const existing = { count: 5, resetAt: 61000 }
-    const result = simulateAtomicUpsert(existing, 5000, 60000)
-    expect(result.count).toBe(6)
-    expect(result.resetAt).toBe(61000)
-  })
+  it.each([
+    ["localhost", "https://localhost/webhook"],
+    ["plain HTTP", "http://discord.com/api/webhooks/123/token"],
+    ["another domain", "https://evil.example/webhook"],
+    ["a look-alike domain", "https://discord.com.evil.example/webhook"],
+    ["a cloud metadata address", "https://169.254.169.254/latest/meta-data/"],
+    ["a malformed URL", "not-a-url"],
+  ])("does not post to %s", async (_case, url) => {
+    expect(await posted(url)).toEqual([]);
+  });
+});
 
-  it('resets to 1 when window expired', () => {
-    const existing = { count: 100, resetAt: 5000 }
-    const result = simulateAtomicUpsert(existing, 6000, 60000)
-    expect(result.count).toBe(1)
-    expect(result.resetAt).toBe(66000)
-  })
+describe("notification tables", () => {
+  const columns = (table: string) =>
+    db.all<{ name: string }>(sql.raw(`SELECT name FROM pragma_table_info('${table}')`)).map((row) => row.name);
 
-  it('two concurrent requests within window both increment atomically', () => {
-    const existing = { count: 19, resetAt: 61000 }
-    // Request A
-    const resultA = simulateAtomicUpsert(existing, 5000, 60000)
-    // Request B sees the SAME state (race) but with atomic upsert,
-    // each call gets its own increment
-    const resultB = simulateAtomicUpsert(
-      { count: resultA.count, resetAt: resultA.resetAt },
-      5000,
-      60000
-    )
-    expect(resultA.count).toBe(20)
-    expect(resultB.count).toBe(21)
-  })
-})
-
-describe('Discord webhook URL validation', () => {
-  function isValidDiscordUrl(url: string): boolean {
-    try {
-      const parsed = new URL(url)
-      if (parsed.protocol !== 'https:') return false
-      return parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com'
-    } catch {
-      return false
+  it("stores who a notification is for and whether it was read or archived", () => {
+    for (const column of ["user_id", "archived_at", "read_at", "created_at"]) {
+      expect(columns("notification")).toContain(column);
     }
-  }
+    db.insert(notification).values({ userId: "user-1", type: "info", title: "T" }).run();
+    expect(db.select().from(notification).get()).toMatchObject({ userId: "user-1", archivedAt: null, readAt: null });
+  });
 
-  it('accepts discord.com webhook URLs', () => {
-    expect(isValidDiscordUrl('https://discord.com/api/webhooks/123/token')).toBe(true)
-  })
+  it("supports a push channel preference", () => {
+    db.insert(notificationPreference).values({ userId: "user-1", type: "system", channel: "push" }).run();
 
-  it('accepts discordapp.com webhook URLs', () => {
-    expect(isValidDiscordUrl('https://discordapp.com/api/webhooks/456/token')).toBe(true)
-  })
-
-  it('rejects localhost', () => {
-    expect(isValidDiscordUrl('https://localhost/webhook')).toBe(false)
-  })
-
-  it('rejects HTTP URLs', () => {
-    expect(isValidDiscordUrl('http://discord.com/api/webhooks/123/token')).toBe(false)
-  })
-
-  it('rejects other domains', () => {
-    expect(isValidDiscordUrl('https://evil.com/webhook')).toBe(false)
-    expect(isValidDiscordUrl('https://discord.com.evil.com/webhook')).toBe(false)
-  })
-
-  it('rejects cloud metadata endpoints', () => {
-    expect(isValidDiscordUrl('https://169.254.169.254/latest/meta-data/')).toBe(false)
-  })
-
-  it('rejects malformed URLs', () => {
-    expect(isValidDiscordUrl('not-a-url')).toBe(false)
-  })
-})
-
-describe('Notification table indexes', () => {
-  it('notification table should have userId and archivedAt columns', async () => {
-    const { notification } = await import('$lib/server/db/schema')
-    const columns = Object.keys(notification)
-    expect(columns).toContain('userId')
-    expect(columns).toContain('archivedAt')
-    expect(columns).toContain('readAt')
-    expect(columns).toContain('createdAt')
-  })
-
-  it('notificationPreference table should support push channel', async () => {
-    const { notificationPreference } = await import('$lib/server/db/schema')
-    const columns = Object.keys(notificationPreference)
-    expect(columns).toContain('channel')
-  })
-})
+    expect(db.select().from(notificationPreference).get()).toMatchObject({ channel: "push", enabled: true });
+  });
+});

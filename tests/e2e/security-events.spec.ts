@@ -1,59 +1,51 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from "./html-capture";
 
-import { loginAsAdmin } from './helpers/auth'
+import { loginAsAdmin } from "./helpers/auth";
 
-test.describe('security events', () => {
+test.describe("security events", () => {
   test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page)
-  })
+    await loginAsAdmin(page);
+  });
 
-  test('security activity section loads on settings page', async ({ page }) => {
-    await page.goto('/app/settings')
-    await expect(page.getByText('Security Activity')).toBeVisible()
-    await expect(page.getByText('Recent security events for your account')).toBeVisible()
-  })
+  test("security activity section loads on settings page", async ({ page }) => {
+    await page.goto("/app/settings");
+    await expect(page.getByRole("heading", { name: "Security Activity" })).toBeVisible();
+    await expect(page.getByText("Recent security events for your account")).toBeVisible();
+  });
 
-  test('shows security events after login', async ({ page }) => {
-    await page.goto('/app/settings')
-    await page.waitForTimeout(2000)
+  test("shows security events after login", async ({ page }) => {
+    await page.goto("/app/settings");
 
-    // After logging in, there should be at least a "Sign In" event
-    await expect(page.getByText('Sign In').first()).toBeVisible({ timeout: 5000 })
-  })
+    await expect(page.getByText("Sign In").first()).toBeVisible({ timeout: 5000 });
+  });
 
-  test('security events API returns data', async ({ page }) => {
-    const res = await page.request.get('/api/security-events')
-    expect(res.ok()).toBe(true)
-    const body = await res.json()
-    expect(body).toHaveProperty('events')
-    expect(Array.isArray(body.events)).toBe(true)
-    expect(body.events.length).toBeGreaterThan(0)
-  })
+  test("security events API returns data", async ({ page }) => {
+    const res = await page.request.get("/api/security-events");
+    expect(res.ok()).toBe(true);
+    const body = await res.json();
+    expect(body).toHaveProperty("events");
+    expect(Array.isArray(body.events)).toBe(true);
+    expect(body.events.length).toBeGreaterThan(0);
+  });
 
-  test('event types use formatted labels not snake_case', async ({ page }) => {
-    await page.goto('/app/settings')
-    await page.waitForTimeout(2000)
+  test("event types use formatted labels not snake_case", async ({ page }) => {
+    await page.goto("/app/settings");
 
-    // Raw snake_case values should not appear
-    const rawSnakeCase = await page.getByText(/^(login|login_failed|logout|new_device)$/).count()
-    expect(rawSnakeCase).toBe(0)
-  })
+    const rawSnakeCase = await page.getByText(/^(login|login_failed|logout|new_device)$/).count();
+    expect(rawSnakeCase).toBe(0);
+  });
 
-  test('new device event is created on login', async ({ page }) => {
-    const res = await page.request.get('/api/security-events')
-    const body = await res.json()
-    const hasLoginEvent = body.events.some(
-      (evt: { eventType: string }) => evt.eventType === 'login'
-    )
-    expect(hasLoginEvent).toBe(true)
-  })
+  test("new device event is created on login", async ({ page }) => {
+    const res = await page.request.get("/api/security-events");
+    const body = await res.json();
+    const hasLoginEvent = body.events.some((evt: { eventType: string }) => evt.eventType === "login");
+    expect(hasLoginEvent).toBe(true);
+  });
 
-  test('events include IP address and browser info', async ({ page }) => {
-    await page.goto('/app/settings')
-    await page.waitForTimeout(2000)
+  test("events include IP address and browser info", async ({ page }) => {
+    await page.goto("/app/settings");
 
-    // Events should show browser info (e.g., "Chrome on macOS")
-    const browserInfo = page.getByText(/Chrome on macOS/)
-    await expect(browserInfo.first()).toBeVisible({ timeout: 5000 })
-  })
-})
+    const browserInfo = page.getByText(/Chrome on macOS/);
+    await expect(browserInfo.first()).toBeVisible({ timeout: 5000 });
+  });
+});

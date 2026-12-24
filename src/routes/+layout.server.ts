@@ -1,8 +1,8 @@
-import type { LayoutServerLoad } from './$types'
+import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = async ({ depends, locals }) => {
-  depends('app:auth')
+export const load: LayoutServerLoad = ({ depends, locals }) => {
+  depends("app:auth");
   return {
     user: locals.user ?? null,
-  }
-}
+  };
+};

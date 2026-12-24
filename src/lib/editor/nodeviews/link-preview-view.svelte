@@ -1,91 +1,95 @@
 <script lang="ts">
+  import { editor_preview_failed } from "#lib/paraglide/messages/editor_preview_failed.js";
+  import { editor_preview_fetching } from "#lib/paraglide/messages/editor_preview_fetching.js";
+  import { Spinner } from "@hmziqrs/brand-svelte/ui/spinner";
+
   interface Props {
-    url: string
-    title: string
-    description: string
-    image: string
-    siteName: string
-    fetching: boolean
-    fetchError: boolean
-    onUpdateAttrs: (attrs: Record<string, unknown>) => void
+    url: string;
+    title: string;
+    description: string;
+    image: string;
+    siteName: string;
+    fetching: boolean;
+    fetchError: boolean;
+    onUpdateAttrs: (attrs: Record<string, unknown>) => void;
   }
 
   let {
     url,
-    title = '',
-    description = '',
-    image = '',
-    siteName = '',
+    title = "",
+    description = "",
+    image = "",
+    siteName = "",
     fetching = false,
     fetchError = false,
     onUpdateAttrs,
-  }: Props = $props()
+  }: Props = $props();
 
-  let domain = $derived(() => {
+  const domain = $derived.by(() => {
     try {
-      return new URL(url).hostname
+      return new URL(url).hostname;
     } catch {
-      return url
+      return url;
     }
-  })
+  });
+
+  interface Preview {
+    title?: string;
+    description?: string;
+    image?: string;
+    siteName?: string;
+  }
+
+  async function load(target: string) {
+    onUpdateAttrs({ fetching: true });
+    try {
+      const res = await fetch("/api/blog/link-preview", {
+        body: JSON.stringify({ url: target }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as Preview;
+      onUpdateAttrs({
+        description: data.description ?? "",
+        fetchError: false,
+        fetching: false,
+        image: data.image ?? "",
+        siteName: data.siteName ?? "",
+        title: data.title ?? "",
+      });
+    } catch {
+      onUpdateAttrs({ fetchError: true, fetching: false });
+    }
+  }
 
   $effect(() => {
-    if (!url || fetching || title || fetchError) return
-    onUpdateAttrs({ fetching: true })
-    fetch('/api/blog/link-preview', {
-      body: JSON.stringify({ url }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed')
-        return res.json() as Promise<{
-          title?: string
-          description?: string
-          image?: string
-          siteName?: string
-        }>
-      })
-      .then((data) => {
-        onUpdateAttrs({
-          description: data.description ?? '',
-          fetchError: false,
-          fetching: false,
-          image: data.image ?? '',
-          siteName: data.siteName ?? '',
-          title: data.title ?? '',
-        })
-      })
-      .catch(() => {
-        onUpdateAttrs({ fetchError: true, fetching: false })
-      })
-  })
+    if (url && !fetching && !title && !fetchError) void load(url);
+  });
 </script>
 
-<div class="my-3 rounded-lg border border-border overflow-hidden" contenteditable="false">
+<div class="border-border rounded-card my-4 overflow-hidden border" contenteditable="false">
   {#if fetching}
-    <div class="p-4 flex items-center gap-3">
-      <div class="size-5 border-2 border-brand border-t-transparent rounded-full animate-spin"></div>
-      <span class="text-xs text-text-muted">Fetching preview...</span>
+    <div class="flex items-center gap-3 p-4">
+      <Spinner />
+      <span class="text-muted-foreground text-xs">{editor_preview_fetching()}</span>
     </div>
   {:else if fetchError}
-    <div class="p-4 flex items-center justify-between">
-      <div>
-        <p class="text-xs text-destructive">Failed to fetch preview</p>
-        <a href={url} target="_blank" rel="noopener noreferrer" class="text-xs text-brand hover:underline">{url}</a>
-      </div>
+    <div class="p-4">
+      <p class="text-destructive text-xs">{editor_preview_failed()}</p>
+      <a href={url} target="_blank" rel="noopener noreferrer" class="text-brand-ink text-xs hover:underline">{url}</a>
     </div>
   {:else}
-    <a href={url} target="_blank" rel="noopener noreferrer" class="flex hover:bg-surface/50 transition-colors">
+    <a href={url} target="_blank" rel="noopener noreferrer" class="hover:bg-muted flex">
       {#if image}
-        <img src={image} alt="" class="w-24 h-24 object-cover flex-shrink-0" loading="lazy" />
+        <img src={image} alt="" class="size-24 shrink-0 object-cover" loading="lazy" />
       {/if}
-      <div class="p-3 space-y-1 min-w-0">
-        <p class="text-sm font-medium text-text-primary truncate">{title || domain()}</p>
+      <div class="flex min-w-0 flex-col gap-1 p-3">
+        <p class="truncate text-sm font-medium">{title || domain}</p>
         {#if description}
-          <p class="text-xs text-text-muted line-clamp-2">{description}</p>
+          <p class="text-muted-foreground line-clamp-2 text-xs">{description}</p>
         {/if}
-        <p class="text-[11px] text-text-faint">{siteName || domain()}</p>
+        <p class="text-muted-foreground text-xs">{siteName || domain}</p>
       </div>
     </a>
   {/if}

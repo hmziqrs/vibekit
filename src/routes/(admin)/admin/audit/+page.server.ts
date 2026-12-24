@@ -1,18 +1,19 @@
-import { auditLog, user } from '$lib/server/db/schema'
-import { escapeLike } from '$lib/server/escape-like'
-import type { DrizzleDb } from '$lib/server/services/types'
-import { desc, eq, like, sql } from 'drizzle-orm'
+import { desc, eq } from "drizzle-orm";
 
-import type { PageServerLoad } from './$types'
+import { likeContains } from "#lib/server/escape-like.ts";
+import { dbCount } from "#lib/server/db/helpers.server.ts";
+import { auditLog, user } from "#lib/server/db/tables/index.ts";
+
+import type { PageServerLoad } from "./$types";
+
+const PAGE_SIZE = 50;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  const db = locals.services.db as DrizzleDb
-  const action = url.searchParams.get('action')
-  const page = Math.max(1, Number(url.searchParams.get('page') || '1'))
-  const limit = 50
-  const offset = (page - 1) * limit
-
-  const actionFilter = action ? like(auditLog.action, `%${escapeLike(action)}%`) : undefined
+  const { db } = locals.deps;
+  const action = url.searchParams.get("action");
+  const requested = Number(url.searchParams.get("page") ?? "1");
+  const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
+  const filter = action ? likeContains(auditLog.action, action) : undefined;
 
   const logs = await db
     .select({
@@ -26,17 +27,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     })
     .from(auditLog)
     .leftJoin(user, eq(auditLog.userId, user.id))
-    .where(actionFilter)
+    .where(filter)
     .orderBy(desc(auditLog.createdAt))
-    .limit(limit)
-    .offset(offset)
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
 
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(auditLog)
-    .where(actionFilter)
-
-  const totalPages = Math.ceil(Number(count) / limit)
-
-  return { logs, page, totalPages }
-}
+  return { logs, page, pageSize: PAGE_SIZE, total: await dbCount(db, auditLog, filter) };
+};

@@ -1,329 +1,303 @@
 <script lang="ts">
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
-  import { createApiKeySchema } from '$lib/validators/api-key'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { api_keys_action_failed } from "#lib/paraglide/messages/api_keys_action_failed.js";
+  import { api_keys_create } from "#lib/paraglide/messages/api_keys_create.js";
+  import { api_keys_create_failed } from "#lib/paraglide/messages/api_keys_create_failed.js";
+  import { api_keys_create_title } from "#lib/paraglide/messages/api_keys_create_title.js";
+  import { api_keys_delete_body } from "#lib/paraglide/messages/api_keys_delete_body.js";
+  import { api_keys_delete_title } from "#lib/paraglide/messages/api_keys_delete_title.js";
+  import { api_keys_description } from "#lib/paraglide/messages/api_keys_description.js";
+  import { api_keys_empty } from "#lib/paraglide/messages/api_keys_empty.js";
+  import { api_keys_last_used } from "#lib/paraglide/messages/api_keys_last_used.js";
+  import { api_keys_load_failed } from "#lib/paraglide/messages/api_keys_load_failed.js";
+  import { api_keys_name_placeholder } from "#lib/paraglide/messages/api_keys_name_placeholder.js";
+  import { api_keys_new_hint } from "#lib/paraglide/messages/api_keys_new_hint.js";
+  import { api_keys_new_title } from "#lib/paraglide/messages/api_keys_new_title.js";
+  import { api_keys_per_minute } from "#lib/paraglide/messages/api_keys_per_minute.js";
+  import { api_keys_rate_limit_label } from "#lib/paraglide/messages/api_keys_rate_limit_label.js";
+  import { api_keys_rate_limit_placeholder } from "#lib/paraglide/messages/api_keys_rate_limit_placeholder.js";
+  import { api_keys_requests } from "#lib/paraglide/messages/api_keys_requests.js";
+  import { api_keys_revoke_body } from "#lib/paraglide/messages/api_keys_revoke_body.js";
+  import { api_keys_revoke_title } from "#lib/paraglide/messages/api_keys_revoke_title.js";
+  import { api_keys_revoked } from "#lib/paraglide/messages/api_keys_revoked.js";
+  import { api_keys_rotate } from "#lib/paraglide/messages/api_keys_rotate.js";
+  import { api_keys_rotate_body } from "#lib/paraglide/messages/api_keys_rotate_body.js";
+  import { api_keys_rotate_title } from "#lib/paraglide/messages/api_keys_rotate_title.js";
+  import { api_keys_scope_admin } from "#lib/paraglide/messages/api_keys_scope_admin.js";
+  import { api_keys_scope_delete_items } from "#lib/paraglide/messages/api_keys_scope_delete_items.js";
+  import { api_keys_scope_read_billing } from "#lib/paraglide/messages/api_keys_scope_read_billing.js";
+  import { api_keys_scope_read_blog } from "#lib/paraglide/messages/api_keys_scope_read_blog.js";
+  import { api_keys_scope_read_items } from "#lib/paraglide/messages/api_keys_scope_read_items.js";
+  import { api_keys_scope_read_orgs } from "#lib/paraglide/messages/api_keys_scope_read_orgs.js";
+  import { api_keys_scope_read_teams } from "#lib/paraglide/messages/api_keys_scope_read_teams.js";
+  import { api_keys_scope_write_billing } from "#lib/paraglide/messages/api_keys_scope_write_billing.js";
+  import { api_keys_scope_write_blog } from "#lib/paraglide/messages/api_keys_scope_write_blog.js";
+  import { api_keys_scope_write_items } from "#lib/paraglide/messages/api_keys_scope_write_items.js";
+  import { api_keys_scope_write_orgs } from "#lib/paraglide/messages/api_keys_scope_write_orgs.js";
+  import { api_keys_scope_write_teams } from "#lib/paraglide/messages/api_keys_scope_write_teams.js";
+  import { api_keys_scopes } from "#lib/paraglide/messages/api_keys_scopes.js";
+  import { api_keys_usage } from "#lib/paraglide/messages/api_keys_usage.js";
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_copy } from "#lib/paraglide/messages/common_copy.js";
+  import { common_created_on } from "#lib/paraglide/messages/common_created_on.js";
+  import { common_creating } from "#lib/paraglide/messages/common_creating.js";
+  import { common_delete } from "#lib/paraglide/messages/common_delete.js";
+  import { common_dismiss } from "#lib/paraglide/messages/common_dismiss.js";
+  import { common_expires_on } from "#lib/paraglide/messages/common_expires_on.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { common_name } from "#lib/paraglide/messages/common_name.js";
+  import { common_never } from "#lib/paraglide/messages/common_never.js";
+  import { common_revoke } from "#lib/paraglide/messages/common_revoke.js";
+  import { nav_app_api_keys } from "#lib/paraglide/messages/nav_app_api_keys.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import { Checkbox } from "@hmziqrs/brand-svelte/ui/checkbox";
+  import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { createApiKeySchema } from "#lib/validators/api-key.ts";
+  import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
 
   interface ApiKey {
-    createdAt: string
-    expiresAt: string | null
-    id: string
-    keyPrefix: string
-    lastUsedAt: string | null
-    name: string
-    rateLimit: number | null
-    requestCount: number
-    revokedAt: string | null
-    scopes: string[]
+    createdAt: string;
+    expiresAt: string | null;
+    id: string;
+    keyPrefix: string;
+    lastUsedAt: string | null;
+    name: string;
+    rateLimit: number | null;
+    requestCount: number;
+    revokedAt: string | null;
+    scopes: string[];
   }
 
-  const SCOPES = [
-    { label: 'Read Items', value: 'read:items' },
-    { label: 'Write Items', value: 'write:items' },
-    { label: 'Delete Items', value: 'delete:items' },
-    { label: 'Read Billing', value: 'read:billing' },
-    { label: 'Write Billing', value: 'write:billing' },
-    { label: 'Read Organizations', value: 'read:organizations' },
-    { label: 'Write Organizations', value: 'write:organizations' },
-    { label: 'Read Teams', value: 'read:teams' },
-    { label: 'Write Teams', value: 'write:teams' },
-    { label: 'Read Blog', value: 'read:blog' },
-    { label: 'Write Blog', value: 'write:blog' },
-    { label: 'Admin (Full Access)', value: 'admin' },
-  ]
+  type KeyAction = "rotate" | "revoke" | "delete";
 
-  let creating = $state(false)
-  let rotating = $state(false)
-  let revokingOrDeleting = $state(false)
-  let name = $state('')
-  let selectedScopes = $state<string[]>(['read:items'])
-  let rateLimit = $state('')
-  let newKey = $state<string | null>(null)
-  let error = $state('')
+  const scopes = $derived([
+    { label: api_keys_scope_read_items(), value: "read:items" },
+    { label: api_keys_scope_write_items(), value: "write:items" },
+    { label: api_keys_scope_delete_items(), value: "delete:items" },
+    { label: api_keys_scope_read_billing(), value: "read:billing" },
+    { label: api_keys_scope_write_billing(), value: "write:billing" },
+    { label: api_keys_scope_read_orgs(), value: "read:organizations" },
+    { label: api_keys_scope_write_orgs(), value: "write:organizations" },
+    { label: api_keys_scope_read_teams(), value: "read:teams" },
+    { label: api_keys_scope_write_teams(), value: "write:teams" },
+    { label: api_keys_scope_read_blog(), value: "read:blog" },
+    { label: api_keys_scope_write_blog(), value: "write:blog" },
+    { label: api_keys_scope_admin(), value: "admin" },
+  ]);
 
-  const queryClient = useQueryClient()
+  let creating = $state(false);
+  let name = $state("");
+  let selectedScopes = $state<string[]>(["read:items"]);
+  let rateLimit = $state("");
+  let newKey = $state<string | null>(null);
+  let error = $state("");
+  let confirmOpen = $state(false);
+  let pending = $state<{ action: KeyAction; key: ApiKey } | null>(null);
+
+  const queryClient = useQueryClient();
 
   const keysQuery = createQuery(() => ({
-    queryFn: async (): Promise<ApiKey[]> => {
-      const res = await fetch('/api/api-keys')
-      if (!res.ok) return []
-      const data = (await res.json()) as { keys: ApiKey[] }
-      return data.keys
-    },
-    queryKey: ['api-keys'],
-  }))
+    queryFn: async () => (await request<{ keys: ApiKey[] }>("/api/api-keys", api_keys_load_failed())).keys,
+    queryKey: ["api-keys"],
+  }));
 
-  async function handleCreate() {
-    error = ''
-    const payload: Record<string, unknown> = {
+  const confirmText = $derived.by(() => {
+    if (pending?.action === "rotate") return { title: api_keys_rotate_title(), label: api_keys_rotate(), body: api_keys_rotate_body() };
+    if (pending?.action === "revoke") return { title: api_keys_revoke_title(), label: common_revoke(), body: api_keys_revoke_body() };
+    return { title: api_keys_delete_title(), label: common_delete(), body: api_keys_delete_body() };
+  });
+
+  async function handleCreate(event: SubmitEvent) {
+    event.preventDefault();
+    error = "";
+    const limit = Number(rateLimit);
+    const parsed = createApiKeySchema.safeParse({
       name: name.trim(),
       scopes: selectedScopes,
-    }
-    if (rateLimit && Number(rateLimit) > 0) {
-      payload.rateLimit = Number(rateLimit)
-    }
-    const parsed = createApiKeySchema.safeParse(payload)
+      ...(limit > 0 ? { rateLimit: limit } : undefined),
+    });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid input'
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
-    creating = true
+    creating = true;
     try {
-      const res = await fetch('/api/api-keys', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string }
-        error = data.error ?? 'Failed to create API key'
-        return
-      }
-      const data = (await res.json()) as { key: string }
-      newKey = data.key
-      name = ''
-      selectedScopes = ['read:items']
-      rateLimit = ''
-      await queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-    } catch {
-      error = 'Network error'
+      const data = await request<{ key: string }>("/api/api-keys", api_keys_create_failed(), "POST", parsed.data);
+      newKey = data.key;
+      name = "";
+      selectedScopes = ["read:items"];
+      rateLimit = "";
+      await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
+    } catch (caught) {
+      error = errorText(caught, api_keys_create_failed());
     } finally {
-      creating = false
+      creating = false;
     }
   }
 
-  async function handleRotate(keyId: string) {
-    rotating = true
-    error = ''
-    try {
-      const res = await fetch(`/api/api-keys/${keyId}/rotate`, { method: 'POST' })
-      if (!res.ok) {
-        error = 'Failed to rotate key'
-        return
-      }
-      const data = (await res.json()) as { key: string }
-      newKey = data.key
-      await queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-    } catch {
-      error = 'Network error'
-    } finally {
-      rotating = false
-    }
+  function ask(action: KeyAction, key: ApiKey) {
+    pending = { action, key };
+    confirmOpen = true;
   }
 
-  async function handleRevoke(keyId: string) {
-    if (revokingOrDeleting) return
-    revokingOrDeleting = true
-    error = ''
-    try {
-      const res = await fetch(`/api/api-keys/${keyId}/revoke`, { method: 'POST' })
-      if (!res.ok) {
-        error = 'Failed to revoke key'
-        return
+  function runPending() {
+    return attempt(async () => {
+      if (!pending) return;
+      const { action, key } = pending;
+      if (action === "delete") {
+        await request(`/api/api-keys/${key.id}`, api_keys_action_failed(), "DELETE");
+      } else {
+        const data = await request<{ key?: string }>(`/api/api-keys/${key.id}/${action}`, api_keys_action_failed(), "POST");
+        if (data.key) newKey = data.key;
       }
-      await queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-    } catch {
-      error = 'Network error'
-    } finally {
-      revokingOrDeleting = false
-    }
-  }
-
-  async function handleDelete(keyId: string) {
-    if (revokingOrDeleting) return
-    revokingOrDeleting = true
-    error = ''
-    try {
-      const res = await fetch(`/api/api-keys/${keyId}`, { method: 'DELETE' })
-      if (!res.ok) {
-        error = 'Failed to delete key'
-        return
-      }
-      await queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-    } catch {
-      error = 'Network error'
-    } finally {
-      revokingOrDeleting = false
-    }
+      await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
+    }, api_keys_action_failed());
   }
 
   function toggleScope(scope: string) {
     selectedScopes = selectedScopes.includes(scope)
       ? selectedScopes.filter((s) => s !== scope)
-      : [...selectedScopes, scope]
+      : [...selectedScopes, scope];
   }
 
-  function formatNullableDate(date: string | null): string {
-    if (!date) return 'Never'
-    return formatDate(date)
+  function dateOrNever(date: string | null): string {
+    return date ? formatDate(date) : common_never();
   }
 </script>
 
-<div class="space-y-6">
-  <div>
-    <h1 class="text-text-primary text-xl font-semibold">API Keys</h1>
-    <p class="text-text-muted mt-1">Manage API keys for programmatic access to your account.</p>
-  </div>
+<ConfirmAction
+  bind:open={confirmOpen}
+  title={confirmText.title}
+  description={confirmText.body}
+  confirmLabel={confirmText.label}
+  onConfirm={runPending}
+/>
 
-  {#if error}
-    <div class="bg-destructive/10 text-destructive rounded-lg p-3 text-sm">{error}</div>
-  {/if}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={nav_app_api_keys()} description={api_keys_description()} />
 
-  {#if newKey}
-    <div class="border-brand/30 rounded-lg border bg-surface p-4">
-      <p class="text-text-primary text-sm font-medium">New API Key Created</p>
-      <p class="text-text-muted mt-1 text-xs">
-        Copy this key now. You won't be able to see it again.
-      </p>
-      <div class="bg-surface-elevated mt-2 flex items-center gap-2 rounded p-3">
-        <code class="text-text-primary flex-1 overflow-auto text-xs">{newKey}</code>
-        <button
-          class="text-text-muted hover:text-brand shrink-0 text-xs"
-          onclick={() => navigator.clipboard.writeText(newKey!)}
-        >
-          Copy
-        </button>
-      </div>
-      <button
-        class="text-text-muted hover:text-brand mt-2 text-xs"
-        onclick={() => (newKey = null)}
-      >
-        Dismiss
-      </button>
-    </div>
-  {/if}
+    {#if error}
+      <Notice tone="destructive" title={error} />
+    {/if}
 
-  <!-- Create form -->
-  <div class="border-border rounded-lg border bg-surface p-4">
-    <h2 class="text-text-primary text-sm font-medium">Create New API Key</h2>
-    <div class="mt-3 space-y-3">
-      <div>
-        <label for="api-key-name" class="text-text-muted mb-1 block text-xs">Name</label>
-        <input
-          id="api-key-name"
-          bind:value={name}
-          class="border-border bg-surface-base text-text-primary w-full rounded-md border px-3 py-2 text-sm"
-          placeholder="e.g., Production API Key"
-          type="text"
-        />
-      </div>
-      <div>
-        <span class="text-text-muted mb-1 block text-xs">Scopes</span>
-        <div class="flex flex-wrap gap-2">
-          {#each SCOPES as scope}
-            <button
-              class="rounded-full px-3 py-1 text-xs transition-colors {selectedScopes.includes(scope.value)
-                ? 'bg-brand text-brand-foreground'
-                : 'bg-surface-deep text-text-muted hover:bg-surface-elevated'}"
-              onclick={() => toggleScope(scope.value)}
-            >
-              {scope.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div>
-        <label for="api-key-rate-limit" class="text-text-muted mb-1 block text-xs">Rate Limit (req/min, optional)</label>
-        <input
-          id="api-key-rate-limit"
-          bind:value={rateLimit}
-          class="border-border bg-surface-base text-text-primary w-full rounded-md border px-3 py-2 text-sm"
-          placeholder="Leave empty for default"
-          type="number"
-        />
-      </div>
-      <button
-        class="bg-brand text-brand-foreground rounded-md px-4 py-2 text-sm transition-colors hover:bg-brand-hover disabled:opacity-50"
-        disabled={creating || !name.trim() || selectedScopes.length === 0}
-        onclick={handleCreate}
-      >
-        {creating ? 'Creating...' : 'Create Key'}
-      </button>
-    </div>
-  </div>
+    {#if newKey}
+      <Notice tone="success" title={api_keys_new_title()}>
+        <p class="text-sm">{api_keys_new_hint()}</p>
+        <code class="mt-2 block break-all" dir="ltr">{newKey}</code>
+        {#snippet actions()}
+          <Button size="sm" onclick={() => navigator.clipboard.writeText(newKey ?? "")}>{common_copy()}</Button>
+          <Button size="sm" variant="ghost" onclick={() => (newKey = null)}>{common_dismiss()}</Button>
+        {/snippet}
+      </Notice>
+    {/if}
 
-  <!-- Keys list -->
-  {#if keysQuery.isPending}
-    <div class="space-y-3">
-      {#each Array(3) as _}
-        <div class="h-12 animate-pulse rounded-lg bg-white/[0.04]"></div>
-      {/each}
-    </div>
-  {:else if keysQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load API keys.</p>
-      <button
-        onclick={() => keysQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if keysQuery.data && keysQuery.data.length > 0}
-    <div class="space-y-3">
-      {#each keysQuery.data as keyItem (keyItem.id)}
-        <div
-          class="border-border rounded-lg border bg-surface p-4 {keyItem.revokedAt
-            ? 'opacity-60'
-            : ''}"
-        >
-          <div class="flex items-start justify-between">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="text-text-primary text-sm font-medium">{keyItem.name}</span>
-                <code class="bg-surface-elevated rounded px-2 py-0.5 text-xs">{keyItem.keyPrefix}...</code>
-                {#if keyItem.revokedAt}
-                  <span class="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive text-xs">
-                    Revoked
-                  </span>
-                {/if}
-              </div>
-              <div class="text-text-muted mt-1 flex flex-wrap gap-1">
-                {#each keyItem.scopes as scope}
-                  <span class="bg-surface-deep rounded px-1.5 py-0.5 text-xs">{scope}</span>
-                {/each}
-              </div>
-              <div class="text-text-muted mt-2 flex gap-4 text-xs">
-                <span>Created: {formatNullableDate(keyItem.createdAt)}</span>
-                <span>Last used: {formatNullableDate(keyItem.lastUsedAt)}</span>
-                <span>Requests: {keyItem.requestCount}</span>
-                {#if keyItem.rateLimit}
-                  <span>Rate limit: {keyItem.rateLimit}/min</span>
-                {/if}
-                {#if keyItem.expiresAt}
-                  <span>Expires: {formatNullableDate(keyItem.expiresAt)}</span>
-                {/if}
-              </div>
+    <SettingsSection title={api_keys_create_title()}>
+      <div class="p-4">
+        <form onsubmit={handleCreate} class="flex flex-col gap-4">
+          <FieldRow for="api-key-name" label={common_name()}>
+            {#snippet control()}
+              <Input id="api-key-name" bind:value={name} placeholder={api_keys_name_placeholder()} />
+            {/snippet}
+          </FieldRow>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="text-sm font-medium">{api_keys_scopes()}</legend>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+              {#each scopes as scope (scope.value)}
+                <label class="flex items-center gap-2 text-sm">
+                  <Checkbox checked={selectedScopes.includes(scope.value)} onCheckedChange={() => toggleScope(scope.value)} />
+                  {scope.label}
+                </label>
+              {/each}
             </div>
-            <div class="flex gap-2">
-              {#if !keyItem.revokedAt}
-                <button
-                  class="text-text-muted hover:text-text-primary text-xs"
-                  disabled={rotating}
-                  onclick={() => handleRotate(keyItem.id)}
-                >
-                  Rotate
-                </button>
-                <button
-                  class="text-text-muted hover:text-destructive text-xs"
-                  disabled={revokingOrDeleting}
-                  onclick={() => handleRevoke(keyItem.id)}
-                >
-                  Revoke
-                </button>
-              {/if}
-              <button
-                class="text-text-muted hover:text-destructive text-xs"
-                disabled={revokingOrDeleting}
-                onclick={() => handleDelete(keyItem.id)}
-              >
-                Delete
-              </button>
-            </div>
+          </fieldset>
+          <FieldRow for="api-key-rate-limit" label={api_keys_rate_limit_label()}>
+            {#snippet control()}
+              <Input id="api-key-rate-limit" type="number" bind:value={rateLimit} placeholder={api_keys_rate_limit_placeholder()} />
+            {/snippet}
+          </FieldRow>
+          <div>
+            <Button type="submit" disabled={creating || !name.trim() || selectedScopes.length === 0}>
+              {creating ? common_creating() : api_keys_create()}
+            </Button>
           </div>
-        </div>
-      {/each}
-    </div>
-  {:else}
-    <p class="text-text-muted text-sm">No API keys yet. Create one above to get started.</p>
-  {/if}
-</div>
+        </form>
+      </div>
+    </SettingsSection>
+
+    {#if keysQuery.isPending}
+      <Skeleton shape="table" rows={3} />
+    {:else if keysQuery.error}
+      <ErrorState size="compact" title={api_keys_load_failed()} retry onRetry={() => void keysQuery.refetch()} />
+    {:else if keysQuery.data && keysQuery.data.length > 0}
+      <AppTableFrame>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>{common_name()}</Table.Head>
+              <Table.Head>{api_keys_scopes()}</Table.Head>
+              <Table.Head>{api_keys_usage()}</Table.Head>
+              <Table.Head class="text-end">{common_actions()}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each keysQuery.data as key (key.id)}
+              <Table.Row>
+                <Table.Cell>
+                  <span class="block font-medium">{key.name}</span>
+                  <code class="text-xs" dir="ltr">{key.keyPrefix}…</code>
+                  {#if key.revokedAt}
+                    <Tag tone="destructive">{api_keys_revoked()}</Tag>
+                  {/if}
+                </Table.Cell>
+                <Table.Cell>
+                  <span class="flex flex-wrap gap-1">
+                    {#each key.scopes as scope (scope)}
+                      <Tag><bdi dir="ltr">{scope}</bdi></Tag>
+                    {/each}
+                  </span>
+                </Table.Cell>
+                <Table.Cell>
+                  <span class="flex flex-col text-xs text-muted-foreground">
+                    <span>{common_created_on({ date: dateOrNever(key.createdAt) })}</span>
+                    <span>{api_keys_last_used({ date: dateOrNever(key.lastUsedAt) })}</span>
+                    <span>{api_keys_requests({ total: key.requestCount })}</span>
+                    {#if key.rateLimit}
+                      <span>{api_keys_per_minute({ total: key.rateLimit })}</span>
+                    {/if}
+                    {#if key.expiresAt}
+                      <span>{common_expires_on({ date: dateOrNever(key.expiresAt) })}</span>
+                    {/if}
+                  </span>
+                </Table.Cell>
+                <Table.Cell class="text-end">
+                  {#if !key.revokedAt}
+                    <Button size="sm" variant="ghost" onclick={() => ask("rotate", key)}>{api_keys_rotate()}</Button>
+                    <Button size="sm" variant="ghost" onclick={() => ask("revoke", key)}>{common_revoke()}</Button>
+                  {/if}
+                  <Button size="sm" variant="ghost" onclick={() => ask("delete", key)}>{common_delete()}</Button>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </AppTableFrame>
+    {:else}
+      <EmptyState title={api_keys_empty()} />
+    {/if}
+  </div>
+</AppPage>

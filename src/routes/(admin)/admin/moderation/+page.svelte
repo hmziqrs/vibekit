@@ -1,379 +1,307 @@
 <script lang="ts">
-  import ConfirmDialog from '$lib/components/confirm-dialog.svelte'
-  import FilterTabs from '$lib/components/filter-tabs.svelte'
-  import { formatDate } from '$lib/i18n.svelte'
-  import { cn } from '$lib/utils'
-  import { createQuery } from '@tanstack/svelte-query'
+  import { admin_comments_spam } from "#lib/paraglide/messages/admin_comments_spam.js";
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_all } from "#lib/paraglide/messages/admin_common_all.js";
+  import { admin_common_cancel } from "#lib/paraglide/messages/admin_common_cancel.js";
+  import { admin_common_confirm } from "#lib/paraglide/messages/admin_common_confirm.js";
+  import { admin_common_pending } from "#lib/paraglide/messages/admin_common_pending.js";
+  import { admin_common_saving } from "#lib/paraglide/messages/admin_common_saving.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_reports_all_types } from "#lib/paraglide/messages/admin_reports_all_types.js";
+  import { admin_reports_anonymous } from "#lib/paraglide/messages/admin_reports_anonymous.js";
+  import { admin_reports_blog_post } from "#lib/paraglide/messages/admin_reports_blog_post.js";
+  import { admin_reports_by } from "#lib/paraglide/messages/admin_reports_by.js";
+  import { admin_reports_contact } from "#lib/paraglide/messages/admin_reports_contact.js";
+  import { admin_reports_date } from "#lib/paraglide/messages/admin_reports_date.js";
+  import { admin_reports_dismiss } from "#lib/paraglide/messages/admin_reports_dismiss.js";
+  import { admin_reports_dismiss_body } from "#lib/paraglide/messages/admin_reports_dismiss_body.js";
+  import { admin_reports_dismiss_title } from "#lib/paraglide/messages/admin_reports_dismiss_title.js";
+  import { admin_reports_dismissed } from "#lib/paraglide/messages/admin_reports_dismissed.js";
+  import { admin_reports_empty } from "#lib/paraglide/messages/admin_reports_empty.js";
+  import { admin_reports_harassment } from "#lib/paraglide/messages/admin_reports_harassment.js";
+  import { admin_reports_id } from "#lib/paraglide/messages/admin_reports_id.js";
+  import { admin_reports_inappropriate } from "#lib/paraglide/messages/admin_reports_inappropriate.js";
+  import { admin_reports_item } from "#lib/paraglide/messages/admin_reports_item.js";
+  import { admin_reports_load_failed } from "#lib/paraglide/messages/admin_reports_load_failed.js";
+  import { admin_reports_misinformation } from "#lib/paraglide/messages/admin_reports_misinformation.js";
+  import { admin_reports_note } from "#lib/paraglide/messages/admin_reports_note.js";
+  import { admin_reports_note_label } from "#lib/paraglide/messages/admin_reports_note_label.js";
+  import { admin_reports_note_placeholder } from "#lib/paraglide/messages/admin_reports_note_placeholder.js";
+  import { admin_reports_organization } from "#lib/paraglide/messages/admin_reports_organization.js";
+  import { admin_reports_other } from "#lib/paraglide/messages/admin_reports_other.js";
+  import { admin_reports_reason } from "#lib/paraglide/messages/admin_reports_reason.js";
+  import { admin_reports_report } from "#lib/paraglide/messages/admin_reports_report.js";
+  import { admin_reports_reporter } from "#lib/paraglide/messages/admin_reports_reporter.js";
+  import { admin_reports_resolve } from "#lib/paraglide/messages/admin_reports_resolve.js";
+  import { admin_reports_resolve_body } from "#lib/paraglide/messages/admin_reports_resolve_body.js";
+  import { admin_reports_resolve_failed } from "#lib/paraglide/messages/admin_reports_resolve_failed.js";
+  import { admin_reports_resolve_title } from "#lib/paraglide/messages/admin_reports_resolve_title.js";
+  import { admin_reports_resolved } from "#lib/paraglide/messages/admin_reports_resolved.js";
+  import { admin_reports_row_actions } from "#lib/paraglide/messages/admin_reports_row_actions.js";
+  import { admin_reports_subtitle } from "#lib/paraglide/messages/admin_reports_subtitle.js";
+  import { admin_reports_team } from "#lib/paraglide/messages/admin_reports_team.js";
+  import { admin_reports_title } from "#lib/paraglide/messages/admin_reports_title.js";
+  import { admin_reports_total } from "#lib/paraglide/messages/admin_reports_total.js";
+  import { admin_reports_type } from "#lib/paraglide/messages/admin_reports_type.js";
+  import { admin_reports_type_filter } from "#lib/paraglide/messages/admin_reports_type_filter.js";
+  import { admin_users_column_user } from "#lib/paraglide/messages/admin_users_column_user.js";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import RowActions from "@hmziqrs/brand-svelte/blocks/app/table/row-actions.svelte";
+  import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import TabStrip from "@hmziqrs/brand-svelte/components/tab-strip.svelte";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import * as Dialog from "@hmziqrs/brand-svelte/ui/dialog";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { attempt, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { pageParam, param, setQuery } from "#src/routes/(admin)/_admin/query.ts";
+  import SelectField from "#src/routes/(admin)/_admin/select-field.svelte";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
+  import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
 
   interface ReportRow {
-    id: string
-    entityType: string
-    entityId: string
-    reason: string
-    description: string | null
-    status: string
-    reporterName: string | null
-    reporterEmail: string | null
-    resolutionNote: string | null
-    resolvedAt: string | null
-    resolverName: string | null
-    resolverEmail: string | null
-    createdAt: string
+    id: string;
+    entityType: string;
+    entityId: string;
+    reason: string;
+    description: string | null;
+    status: string;
+    reporterName: string | null;
+    reporterEmail: string | null;
+    resolutionNote: string | null;
+    resolverName: string | null;
+    createdAt: string;
   }
 
-  let statusFilter = $state('pending')
-  let entityTypeFilter = $state('')
-  let pageNum = $state(1)
-  let openMenuId = $state<string | null>(null)
-  let resolveTarget = $state<ReportRow | null>(null)
-  let showResolveDialog = $state(false)
-  let resolveStatus = $state<'resolved' | 'dismissed'>('resolved')
-  let resolutionNote = $state('')
-  let resolving = $state(false)
-  let mutationError = $state('')
+  interface Stats {
+    dismissed: number;
+    pending: number;
+    resolved: number;
+    total: number;
+  }
 
-  const statusTabs = [
-    { label: 'Pending', value: 'pending' },
-    { label: 'Resolved', value: 'resolved' },
-    { label: 'Dismissed', value: 'dismissed' },
-    { label: 'All', value: '' },
-  ]
+  const PAGE_SIZE = 20;
 
-  const entityTypeOptions = [
-    { label: 'All Types', value: '' },
-    { label: 'Blog Post', value: 'blogPost' },
-    { label: 'Contact', value: 'contactSubmission' },
-    { label: 'Item', value: 'item' },
-    { label: 'Organization', value: 'organization' },
-    { label: 'Team', value: 'team' },
-    { label: 'User', value: 'user' },
-  ]
+  let resolveTarget = $state<ReportRow | null>(null);
+  let resolveStatus = $state<"resolved" | "dismissed">("resolved");
+  let note = $state("");
+  let resolving = $state(false);
+  let mutationError = $state("");
 
-  const reportsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if (statusFilter) params.set('status', statusFilter)
-      if (entityTypeFilter) params.set('entityType', entityTypeFilter)
-      params.set('page', String(pageNum))
-      params.set('limit', '20')
-      const res = await fetch(`/api/admin/reports?${params}`)
-      if (!res.ok) throw new Error('Failed to fetch reports')
-      return res.json() as Promise<{ reports: ReportRow[]; total: number; page: number }>
-    },
-    queryKey: ['admin', 'reports', { entityType: entityTypeFilter, page: pageNum, status: statusFilter }],
-    retry: 1,
-  }))
+  const statusFilter = $derived(param("status", "pending"));
+  const entityType = $derived(param("entityType"));
+  const pageNum = $derived(pageParam());
+
+  const reportsQuery = createQuery(() => {
+    const params = new URLSearchParams({ page: String(pageNum), limit: String(PAGE_SIZE) });
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (entityType) params.set("entityType", entityType);
+    return {
+      queryFn: () =>
+        getJson<{ reports: ReportRow[]; total: number }>(`/api/admin/reports?${params}`, admin_reports_load_failed()),
+      queryKey: ["admin", "reports", { entityType, page: pageNum, status: statusFilter }],
+      retry: 1,
+    };
+  });
 
   const statsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/admin/reports/stats')
-      if (!res.ok) throw new Error('Failed to fetch stats')
-      return res.json() as Promise<{
-        dismissed: number
-        pending: number
-        resolved: number
-        reviewing: number
-        total: number
-      }>
-    },
-    queryKey: ['admin', 'reports', 'stats'],
+    queryFn: () => getJson<Stats>("/api/admin/reports/stats", admin_reports_load_failed()),
+    queryKey: ["admin", "reports", "stats"],
     refetchInterval: 30_000,
     retry: 1,
-  }))
+  }));
 
-  const totalPages = $derived(reportsQuery.data ? Math.ceil(reportsQuery.data.total / 20) : 1)
+  const reasonLabels: Record<string, () => string> = {
+    harassment: admin_reports_harassment,
+    inappropriate: admin_reports_inappropriate,
+    misinformation: admin_reports_misinformation,
+    other: admin_reports_other,
+    spam: admin_comments_spam,
+  };
 
-  const statusColors: Record<string, string> = {
-    dismissed: 'bg-muted/15 text-text-muted',
-    pending: 'bg-warning/15 text-warning',
-    resolved: 'bg-success/15 text-success',
-    reviewing: 'bg-info/15 text-info',
+  const entityLabels: Record<string, () => string> = {
+    blogPost: admin_reports_blog_post,
+    contactSubmission: admin_reports_contact,
+    item: admin_reports_item,
+    organization: admin_reports_organization,
+    team: admin_reports_team,
+    user: admin_users_column_user,
+  };
+
+  const reason = (value: string) => reasonLabels[value]?.() ?? value;
+  const entity = (value: string) => entityLabels[value]?.() ?? value;
+
+  function openResolve(report: ReportRow, status: "resolved" | "dismissed") {
+    resolveTarget = report;
+    resolveStatus = status;
+    note = "";
+    mutationError = "";
   }
 
-  const reasonLabels: Record<string, string> = {
-    harassment: 'Harassment',
-    inappropriate: 'Inappropriate',
-    misinformation: 'Misinformation',
-    other: 'Other',
-    spam: 'Spam',
+  async function resolve() {
+    if (!resolveTarget) return;
+    const { id } = resolveTarget;
+    resolving = true;
+    mutationError = await attempt(async () => {
+      await send(`/api/admin/reports/${id}`, "PATCH", admin_reports_resolve_failed(), {
+        resolutionNote: note,
+        status: resolveStatus,
+      });
+      resolveTarget = null;
+      await Promise.all([reportsQuery.refetch(), statsQuery.refetch()]);
+    });
+    resolving = false;
   }
 
-  const entityTypeLabels: Record<string, string> = {
-    blogPost: 'Blog Post',
-    contactSubmission: 'Contact',
-    item: 'Item',
-    organization: 'Organization',
-    team: 'Team',
-    user: 'User',
-  }
+  const tabs = $derived([
+    { value: "pending", label: admin_common_pending() },
+    { value: "resolved", label: admin_reports_resolved() },
+    { value: "dismissed", label: admin_reports_dismissed() },
+    { value: "all", label: admin_common_all() },
+  ]);
 
-  function closeMenus() {
-    openMenuId = null
-  }
+  const typeOptions = $derived([
+    { value: "", label: admin_reports_all_types() },
+    ...Object.entries(entityLabels).map(([value, label]) => ({ value, label: label() })),
+  ]);
 
-  function openResolveDialog(report: ReportRow, action: 'resolved' | 'dismissed') {
-    resolveTarget = report
-    resolveStatus = action
-    resolutionNote = ''
-    showResolveDialog = true
-    openMenuId = null
-  }
-
-  async function handleResolve() {
-    if (!resolveTarget) return
-    try {
-      mutationError = ''
-      resolving = true
-      const res = await fetch(`/api/admin/reports/${resolveTarget.id}`, {
-        body: JSON.stringify({ resolutionNote, status: resolveStatus }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      resolving = false
-      if (res.ok) {
-        showResolveDialog = false
-        resolveTarget = null
-        reportsQuery.refetch()
-        statsQuery.refetch()
-      } else {
-        mutationError = 'Failed to resolve report. Please try again.'
-      }
-    } catch (error) {
-      resolving = false
-      mutationError = error instanceof Error ? error.message : 'Failed to resolve report.'
-    }
-  }
-
-  function toggleMenu(id: string, e: Event) {
-    e.stopPropagation()
-    openMenuId = openMenuId === id ? null : id
-  }
-
-  $effect(() => {
-    void statusFilter
-    void entityTypeFilter
-    pageNum = 1
-  })
+  const columns = $derived([
+    { key: "report", label: admin_reports_report() },
+    { key: "type", label: admin_reports_type() },
+    { key: "reason", label: admin_reports_reason() },
+    { key: "status", label: admin_common_status() },
+    { key: "reporter", label: admin_reports_reporter() },
+    { key: "date", label: admin_reports_date() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 </script>
 
-<svelte:window onclick={closeMenus} onkeydown={(e: KeyboardEvent) => { if (e.key === 'Escape') closeMenus() }} />
-
-<ConfirmDialog
-  bind:open={showResolveDialog}
-  title={resolveStatus === 'resolved' ? 'Resolve Report' : 'Dismiss Report'}
-  confirmLabel={resolving ? 'Saving...' : 'Confirm'}
-  variant={resolveStatus === 'resolved' ? 'default' : 'danger'}
-  onConfirm={handleResolve}
-  disabled={resolving || !resolutionNote.trim()}
->
-  {#if resolveTarget}
-    <div class="space-y-3">
-      <p class="text-[13px] text-text-muted">
-        {resolveStatus === 'resolved'
-          ? 'Mark this report as resolved with a note explaining the action taken.'
-          : 'Dismiss this report as not requiring action.'}
+{#snippet cell(report: ReportRow, key: string)}
+  {#if key === "report"}
+    <div class="max-w-48">
+      <p class="text-muted-foreground truncate text-xs" title={report.entityId}>
+        {admin_reports_id({ id: report.entityId.slice(0, 8) })}
       </p>
-      <div class="rounded-lg border border-white/[0.06] bg-surface-base p-3">
-        <p class="text-[12px] text-text-subtle">
-          {entityTypeLabels[resolveTarget.entityType] ?? resolveTarget.entityType}
-          &middot;
-          {reasonLabels[resolveTarget.reason] ?? resolveTarget.reason}
+      {#if report.description}
+        <p class="truncate" title={report.description}>{report.description}</p>
+      {/if}
+      {#if report.resolutionNote}
+        <p class="text-muted-foreground truncate text-xs" title={report.resolutionNote}>
+          {admin_reports_note({ note: report.resolutionNote })}
         </p>
-        {#if resolveTarget.description}
-          <p class="mt-1 text-[13px] text-text-secondary">{resolveTarget.description}</p>
-        {/if}
-      </div>
-      <textarea aria-label="Resolution note"
-        bind:value={resolutionNote}
-        class="w-full rounded-lg border border-white/[0.06] bg-surface-base px-3 py-2 text-[13px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-        rows="3"
-        placeholder="Resolution note (required)..."
-        maxlength="500"
-      ></textarea>
+      {/if}
     </div>
-  {/if}
-</ConfirmDialog>
-
-{#if mutationError}
-  <p class="mb-4 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
-{/if}
-
-<h1 class="text-2xl font-bold text-text-primary">Content Moderation</h1>
-<p class="mt-1 text-[14px] text-text-muted">Review and manage reported content.</p>
-
-<!-- Stats -->
-{#if statsQuery.data}
-  <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-4">
-      <p class="text-[12px] font-medium uppercase tracking-wider text-text-subtle">Pending</p>
-      <p class="mt-1 text-2xl font-bold text-warning">{statsQuery.data.pending}</p>
-    </div>
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-4">
-      <p class="text-[12px] font-medium uppercase tracking-wider text-text-subtle">Dismissed</p>
-      <p class="mt-1 text-2xl font-bold text-text-muted">{statsQuery.data.dismissed}</p>
-    </div>
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-4">
-      <p class="text-[12px] font-medium uppercase tracking-wider text-text-subtle">Resolved</p>
-      <p class="mt-1 text-2xl font-bold text-success">{statsQuery.data.resolved}</p>
-    </div>
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-4">
-      <p class="text-[12px] font-medium uppercase tracking-wider text-text-subtle">Total</p>
-      <p class="mt-1 text-2xl font-bold text-text-primary">{statsQuery.data.total}</p>
-    </div>
-  </div>
-{/if}
-
-<!-- Filters -->
-<div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <div class="flex items-center gap-3">
-    <select
-      aria-label="Filter by entity type"
-      class="rounded-lg border border-white/[0.06] bg-surface px-3 py-2 text-[13px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-      bind:value={entityTypeFilter}
-    >
-      {#each entityTypeOptions as opt (opt.value)}
-        <option value={opt.value}>{opt.label}</option>
-      {/each}
-    </select>
-  </div>
-  <FilterTabs tabs={statusTabs} bind:active={statusFilter} />
-</div>
-
-<!-- Table -->
-<div class="mt-6 overflow-x-auto rounded-xl border border-white/[0.06] bg-surface">
-  {#if reportsQuery.isPending}
-    <div class="space-y-3 p-6">
-      {#each Array(5) as _}
-        <div class="h-16 w-full animate-pulse rounded bg-white/[0.06]"></div>
-      {/each}
-    </div>
-  {:else if reportsQuery.error}
-    <div class="p-6 text-center">
-      <p class="text-[13px] text-destructive">Failed to load reports. Please try again.</p>
-      <button
-        class="mt-3 text-[13px] text-brand hover:underline"
-        onclick={() => reportsQuery.refetch()}
-      >Retry</button>
-    </div>
-  {:else if !reportsQuery.data?.reports.length}
-    <div class="p-6 text-center">
-      <p class="text-[13px] text-text-muted">No reports found.</p>
-    </div>
-  {:else}
-    <table class="w-full min-w-[740px]">
-      <thead>
-        <tr class="border-b border-white/[0.06]">
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Report</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Type</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Reason</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Status</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Reporter</th>
-          <th class="px-5 py-3 text-start text-[12px] font-medium uppercase tracking-wider text-text-subtle">Date</th>
-          <th class="px-5 py-3 text-end text-[12px] font-medium uppercase tracking-wider text-text-subtle">Actions</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-white/[0.04]">
-        {#each reportsQuery.data.reports as report (report.id)}
-          <tr class="transition-colors hover:bg-white/[0.02]">
-            <td class="px-5 py-3.5">
-              <div class="max-w-[200px]">
-                <p class="truncate text-[12px] text-text-subtle" title={report.entityId}>
-                  ID: {report.entityId.slice(0, 8)}...
-                </p>
-                {#if report.description}
-                  <p class="mt-0.5 truncate text-[13px] text-text-secondary" title={report.description}>
-                    {report.description}
-                  </p>
-                {/if}
-                {#if report.resolutionNote}
-                  <p class="mt-0.5 truncate text-[11px] text-text-faint" title={report.resolutionNote}>
-                    Note: {report.resolutionNote}
-                  </p>
-                {/if}
-              </div>
-            </td>
-            <td class="px-5 py-3.5">
-              <span class="rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-text-muted">
-                {entityTypeLabels[report.entityType] ?? report.entityType}
-              </span>
-            </td>
-            <td class="px-5 py-3.5 text-[13px] text-text-secondary">
-              {reasonLabels[report.reason] ?? report.reason}
-            </td>
-            <td class="px-5 py-3.5">
-              <span
-                class={cn(
-                  'inline-block rounded-full px-2 py-0.5 text-[11px] font-medium',
-                  statusColors[report.status] ?? 'bg-white/[0.06] text-text-muted',
-                )}
-              >
-                {report.status}
-              </span>
-            </td>
-            <td class="px-5 py-3.5">
-              <div>
-                <p class="text-[13px] text-text-secondary">{report.reporterName || 'Anonymous'}</p>
-                {#if report.reporterEmail}
-                  <p class="text-[11px] text-text-faint">{report.reporterEmail}</p>
-                {/if}
-              </div>
-            </td>
-            <td class="px-5 py-3.5 text-[12px] text-text-subtle">
-              {formatDate(report.createdAt)}
-            </td>
-            <td class="px-5 py-3.5 text-end">
-              {#if report.status === 'pending'}
-                <div class="relative inline-block">
-                  <button
-                    class="rounded-md p-1.5 text-text-muted transition-colors hover:bg-white/[0.04] hover:text-text-primary"
-                    onclick={(e) => toggleMenu(report.id, e)}
-                    aria-label="Report actions"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" />
-                    </svg>
-                  </button>
-                  {#if openMenuId === report.id}
-                    <div class="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-white/[0.06] bg-surface py-1 shadow-lg">
-                      <button
-                        class="w-full px-4 py-2 text-start text-[12px] text-success hover:bg-white/[0.04]"
-                        onclick={() => openResolveDialog(report, 'resolved')}
-                      >Resolve</button>
-                      <button
-                        class="w-full px-4 py-2 text-start text-[12px] text-warning hover:bg-white/[0.04]"
-                        onclick={() => openResolveDialog(report, 'dismissed')}
-                      >Dismiss</button>
-                    </div>
-                  {/if}
-                </div>
-              {:else if report.resolverName}
-                <span class="text-[11px] text-text-faint">by {report.resolverName}</span>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-
-    <!-- Pagination -->
-    {#if totalPages > 1}
-      <div class="flex items-center justify-between border-t border-white/[0.06] px-5 py-3">
-        <p class="text-[12px] text-text-subtle">
-          Page {pageNum} of {totalPages}
-        </p>
-        <div class="flex gap-2">
-          <button
-            class="rounded-lg border border-white/[0.06] px-3 py-1.5 text-[12px] text-text-muted transition-colors hover:bg-white/[0.04] disabled:opacity-40"
-            disabled={pageNum <= 1}
-            onclick={() => (pageNum -= 1)}
-          >Previous</button>
-          <button
-            class="rounded-lg border border-white/[0.06] px-3 py-1.5 text-[12px] text-text-muted transition-colors hover:bg-white/[0.04] disabled:opacity-40"
-            disabled={pageNum >= totalPages}
-            onclick={() => (pageNum += 1)}
-          >Next</button>
-        </div>
-      </div>
+  {:else if key === "type"}
+    <Tag variant="outline">{entity(report.entityType)}</Tag>
+  {:else if key === "reason"}
+    {reason(report.reason)}
+  {:else if key === "status"}
+    <StatusTag status={report.status} />
+  {:else if key === "reporter"}
+    <p>{report.reporterName || admin_reports_anonymous()}</p>
+    {#if report.reporterEmail}
+      <p class="text-muted-foreground text-xs">{report.reporterEmail}</p>
     {/if}
+  {:else if key === "date"}
+    <span class="text-muted-foreground">{formatDate(report.createdAt)}</span>
+  {:else if report.status === "pending" || report.status === "reviewing"}
+    <RowActions
+      label={admin_reports_row_actions()}
+      items={[
+        { label: admin_reports_resolve(), onSelect: () => openResolve(report, "resolved") },
+        { label: admin_reports_dismiss(), onSelect: () => openResolve(report, "dismissed") },
+      ]}
+    />
+  {:else if report.resolverName}
+    <span class="text-muted-foreground text-xs">{admin_reports_by({ name: report.resolverName })}</span>
   {/if}
-</div>
+{/snippet}
+
+<Dialog.Root open={resolveTarget !== null} onOpenChange={(open) => !open && (resolveTarget = null)}>
+  <Dialog.Content>
+    {#if resolveTarget}
+      <Dialog.Header>
+        <Dialog.Title>
+          {resolveStatus === "resolved" ? admin_reports_resolve_title() : admin_reports_dismiss_title()}
+        </Dialog.Title>
+        <Dialog.Description>
+          {resolveStatus === "resolved" ? admin_reports_resolve_body() : admin_reports_dismiss_body()}
+        </Dialog.Description>
+      </Dialog.Header>
+      <p class="text-muted-foreground text-sm">{entity(resolveTarget.entityType)} · {reason(resolveTarget.reason)}</p>
+      {#if resolveTarget.description}
+        <p class="text-sm">{resolveTarget.description}</p>
+      {/if}
+      <TextField
+        label={admin_reports_note_label()}
+        placeholder={admin_reports_note_placeholder()}
+        multiline
+        maxlength={500}
+        bind:value={note}
+      />
+      {#if mutationError}
+        <Notice tone="destructive" title={mutationError} />
+      {/if}
+      <Dialog.Footer>
+        <Button variant="outline" onclick={() => (resolveTarget = null)}>{admin_common_cancel()}</Button>
+        <Button disabled={resolving || !note.trim()} onclick={resolve}>
+          {resolving ? admin_common_saving() : admin_common_confirm()}
+        </Button>
+      </Dialog.Footer>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_reports_title()} description={admin_reports_subtitle()} />
+    {#if statsQuery.data}
+      <StatGrid columns={4}>
+        <StatCard label={admin_common_pending()} value={String(statsQuery.data.pending)} />
+        <StatCard label={admin_reports_dismissed()} value={String(statsQuery.data.dismissed)} />
+        <StatCard label={admin_reports_resolved()} value={String(statsQuery.data.resolved)} />
+        <StatCard label={admin_reports_total()} value={String(statsQuery.data.total)} />
+      </StatGrid>
+    {/if}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <SelectField
+        label={admin_reports_type_filter()}
+        hideLabel
+        value={entityType}
+        options={typeOptions}
+        onChange={(value) => setQuery({ entityType: value, page: "" })}
+      />
+      <TabStrip
+        driver="pressed"
+        label={admin_common_status()}
+        items={tabs}
+        value={statusFilter}
+        onvaluechange={(value: string) => setQuery({ status: value, page: "" })}
+      />
+    </div>
+    <ListTable
+      {columns}
+      {cell}
+      rows={reportsQuery.data?.reports ?? []}
+      status={reportsQuery.status}
+      errorTitle={admin_reports_load_failed()}
+      onRetry={() => reportsQuery.refetch()}
+      emptyText={admin_reports_empty()}
+    />
+    {#if reportsQuery.data && reportsQuery.data.total > PAGE_SIZE}
+      <TablePagination
+        page={pageNum}
+        pageSize={PAGE_SIZE}
+        total={reportsQuery.data.total}
+        onPage={(next: number) => setQuery({ page: next })}
+      />
+    {/if}
+  </div>
+</AppPage>

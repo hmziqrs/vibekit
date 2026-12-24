@@ -7,13 +7,13 @@ info:
   version: 1.0.0
   contact:
     name: Vibekit Support
-    url: https://vibekit.dev/support
+    url: https://vibekit.link/support
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
 
 servers:
-  - url: https://vibekit.dev
+  - url: https://vibekit.link
     description: Production
   - url: http://localhost:5173
     description: Local development
@@ -64,7 +64,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: 'API key with prefix: vk_*'
+      description: "API key with prefix: vk_*"
   schemas:
     Error:
       type: object
@@ -341,7 +341,6 @@ components:
           type: string
 
 paths:
-  # ── Health ──────────────────────────────────────────────
   /api/health:
     get:
       tags: [Authentication]
@@ -349,7 +348,7 @@ paths:
       description: Returns API health status
       security: []
       responses:
-        '200':
+        "200":
           description: API is healthy
           content:
             application/json:
@@ -361,21 +360,20 @@ paths:
                   timestamp:
                     type: string
 
-  # ── Items ───────────────────────────────────────────────
   /api/items:
     get:
       tags: [Items]
       summary: List items
       description: Retrieve all items owned by the authenticated user
       responses:
-        '200':
+        "200":
           description: List of items
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Item'
+                  $ref: "#/components/schemas/Item"
     post:
       tags: [Items]
       summary: Create item
@@ -394,18 +392,18 @@ paths:
               required:
                 - title
       responses:
-        '201':
+        "201":
           description: Item created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Item'
-        '400':
+                $ref: "#/components/schemas/Item"
+        "400":
           description: Validation error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
 
   /api/items/{id}:
     get:
@@ -420,13 +418,13 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
+        "200":
           description: Item details
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Item'
-        '404':
+                $ref: "#/components/schemas/Item"
+        "404":
           description: Item not found
     patch:
       tags: [Items]
@@ -449,12 +447,12 @@ paths:
                 title:
                   type: string
       responses:
-        '200':
+        "200":
           description: Updated item
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Item'
+                $ref: "#/components/schemas/Item"
     delete:
       tags: [Items]
       summary: Delete item
@@ -466,17 +464,16 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
+        "200":
           description: Item deleted
 
-  # ── API Keys ────────────────────────────────────────────
   /api/api-keys:
     get:
       tags: [API Keys]
       summary: List API keys
       description: Retrieve all API keys owned by the authenticated user
       responses:
-        '200':
+        "200":
           description: List of API keys
           content:
             application/json:
@@ -486,7 +483,7 @@ paths:
                   keys:
                     type: array
                     items:
-                      $ref: '#/components/schemas/ApiKey'
+                      $ref: "#/components/schemas/ApiKey"
     post:
       tags: [API Keys]
       summary: Create API key
@@ -526,7 +523,7 @@ paths:
                 - name
                 - scopes
       responses:
-        '201':
+        "201":
           description: API key created
           content:
             application/json:
@@ -564,7 +561,7 @@ paths:
                   items:
                     type: string
       responses:
-        '200':
+        "200":
           description: Updated
 
   /api/api-keys/{id}/rotate:
@@ -579,7 +576,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Key rotated
           content:
             application/json:
@@ -602,7 +599,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Key revoked
 
   /api/api-keys/{id}/usage:
@@ -616,16 +613,15 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Usage logs
 
-  # ── Webhooks ────────────────────────────────────────────
   /api/webhooks:
     get:
       tags: [Webhooks]
       summary: List webhook endpoints
       responses:
-        '200':
+        "200":
           description: List of endpoints
           content:
             application/json:
@@ -635,7 +631,7 @@ paths:
                   endpoints:
                     type: array
                     items:
-                      $ref: '#/components/schemas/WebhookEndpoint'
+                      $ref: "#/components/schemas/WebhookEndpoint"
     post:
       tags: [Webhooks]
       summary: Create webhook endpoint
@@ -662,7 +658,7 @@ paths:
                 - events
                 - url
       responses:
-        '201':
+        "201":
           description: Endpoint created
           content:
             application/json:
@@ -703,7 +699,7 @@ paths:
                 url:
                   type: string
       responses:
-        '200':
+        "200":
           description: Updated
     delete:
       tags: [Webhooks]
@@ -715,7 +711,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Deleted
 
   /api/webhooks/{id}/test:
@@ -730,7 +726,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Test sent
 
   /api/webhooks/{id}/deliveries:
@@ -750,7 +746,7 @@ paths:
             default: 50
             maximum: 100
       responses:
-        '200':
+        "200":
           description: Delivery history
           content:
             application/json:
@@ -760,23 +756,22 @@ paths:
                   deliveries:
                     type: array
                     items:
-                      $ref: '#/components/schemas/WebhookDelivery'
+                      $ref: "#/components/schemas/WebhookDelivery"
 
-  # ── Organizations ───────────────────────────────────────
   /api/orgs:
     get:
       tags: [Organizations]
       summary: List organizations
       description: List all organizations the authenticated user belongs to
       responses:
-        '200':
+        "200":
           description: List of organizations
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Organization'
+                  $ref: "#/components/schemas/Organization"
     post:
       tags: [Organizations]
       summary: Create organization
@@ -796,7 +791,7 @@ paths:
               required:
                 - name
       responses:
-        '201':
+        "201":
           description: Organization created
 
   /api/orgs/{orgId}:
@@ -810,7 +805,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Organization details
     patch:
       tags: [Organizations]
@@ -832,7 +827,7 @@ paths:
                 name:
                   type: string
       responses:
-        '200':
+        "200":
           description: Updated
     delete:
       tags: [Organizations]
@@ -844,7 +839,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Deleted
 
   /api/orgs/{orgId}/members:
@@ -858,7 +853,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Member list
 
   /api/orgs/{orgId}/members/invite:
@@ -888,10 +883,9 @@ paths:
                 - email
                 - role
       responses:
-        '200':
+        "200":
           description: Invitation sent
 
-  # ── Teams ───────────────────────────────────────────────
   /api/orgs/{orgId}/teams:
     get:
       tags: [Teams]
@@ -903,7 +897,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: List of teams
     post:
       tags: [Teams]
@@ -928,7 +922,7 @@ paths:
               required:
                 - name
       responses:
-        '201':
+        "201":
           description: Team created
 
   /api/orgs/{orgId}/teams/{teamId}:
@@ -947,7 +941,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Team details
     patch:
       tags: [Teams]
@@ -974,7 +968,7 @@ paths:
                 name:
                   type: string
       responses:
-        '200':
+        "200":
           description: Updated
     delete:
       tags: [Teams]
@@ -991,10 +985,9 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Deleted
 
-  # ── Blog ────────────────────────────────────────────────
   /api/blog:
     get:
       tags: [Blog]
@@ -1020,14 +1013,14 @@ paths:
           in: query
           schema:
             type: string
-            enum: ['-createdAt', '-publishedAt', 'createdAt', 'publishedAt']
-            default: '-createdAt'
+            enum: ["-createdAt", "-publishedAt", "createdAt", "publishedAt"]
+            default: "-createdAt"
         - name: tag
           in: query
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Paginated list of posts
           content:
             application/json:
@@ -1037,7 +1030,7 @@ paths:
                   posts:
                     type: array
                     items:
-                      $ref: '#/components/schemas/BlogPost'
+                      $ref: "#/components/schemas/BlogPost"
                   total:
                     type: integer
     post:
@@ -1070,7 +1063,7 @@ paths:
               required:
                 - title
       responses:
-        '201':
+        "201":
           description: Post created
 
   /api/blog/search:
@@ -1089,10 +1082,9 @@ paths:
             type: integer
             default: 20
       responses:
-        '200':
+        "200":
           description: Search results
 
-  # ── Notifications ───────────────────────────────────────
   /api/notifications:
     get:
       tags: [Notifications]
@@ -1109,7 +1101,7 @@ paths:
             type: integer
             default: 0
       responses:
-        '200':
+        "200":
           description: Paginated notifications
           content:
             application/json:
@@ -1119,14 +1111,14 @@ paths:
                   notifications:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Notification'
+                      $ref: "#/components/schemas/Notification"
 
   /api/notifications/unread-count:
     get:
       tags: [Notifications]
       summary: Get unread count
       responses:
-        '200':
+        "200":
           description: Unread notification count
           content:
             application/json:
@@ -1141,7 +1133,7 @@ paths:
       tags: [Notifications]
       summary: Mark all as read
       responses:
-        '200':
+        "200":
           description: All notifications marked as read
 
   /api/notifications/{id}/read:
@@ -1155,18 +1147,16 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Marked as read
 
-  # ── Billing ─────────────────────────────────────────────
   /api/billing/plans:
     get:
       tags: [Billing]
       summary: List billing plans
-      security: []
-      description: List all active billing plans (public endpoint)
+      description: List all active billing plans
       responses:
-        '200':
+        "200":
           description: List of plans
           content:
             application/json:
@@ -1176,14 +1166,14 @@ paths:
                   plans:
                     type: array
                     items:
-                      $ref: '#/components/schemas/BillingPlan'
+                      $ref: "#/components/schemas/BillingPlan"
 
   /api/billing/subscription:
     get:
       tags: [Billing]
       summary: Get current subscription
       responses:
-        '200':
+        "200":
           description: Current subscription details
 
   /api/billing/checkout:
@@ -1206,7 +1196,7 @@ paths:
               required:
                 - planId
       responses:
-        '200':
+        "200":
           description: Checkout session URL
           content:
             application/json:
@@ -1216,7 +1206,6 @@ paths:
                   url:
                     type: string
 
-  # ── Newsletter ──────────────────────────────────────────
   /api/newsletter/subscribe:
     post:
       tags: [Newsletter]
@@ -1235,12 +1224,11 @@ paths:
               required:
                 - email
       responses:
-        '200':
+        "200":
           description: Subscribed (confirmation email sent)
-        '429':
+        "429":
           description: Rate limited
 
-  # ── Analytics ───────────────────────────────────────────
   /api/analytics/view:
     post:
       tags: [Analytics]
@@ -1262,10 +1250,9 @@ paths:
               required:
                 - path
       responses:
-        '200':
+        "200":
           description: Recorded
 
-  # ── Reports ─────────────────────────────────────────────
   /api/reports:
     post:
       tags: [Reports]
@@ -1292,10 +1279,9 @@ paths:
                 - category
                 - reason
       responses:
-        '201':
+        "201":
           description: Report created
 
-  # ── Admin: Users ────────────────────────────────────────
   /api/admin/users:
     get:
       tags: [Users]
@@ -1323,7 +1309,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Paginated user list
           content:
             application/json:
@@ -1333,7 +1319,7 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/User'
+                      $ref: "#/components/schemas/User"
 
   /api/admin/users/{id}/ban:
     post:
@@ -1357,10 +1343,9 @@ paths:
                 reason:
                   type: string
       responses:
-        '200':
+        "200":
           description: User banned
 
-  # ── Admin: Webhooks ─────────────────────────────────────
   /api/admin/webhooks/deliveries:
     get:
       tags: [Webhooks]
@@ -1381,7 +1366,7 @@ paths:
             type: string
             enum: [failed, pending, retrying, success]
       responses:
-        '200':
+        "200":
           description: All deliveries across all endpoints
 
   /api/admin/webhooks/{deliveryId}/retry:
@@ -1395,7 +1380,7 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Delivery retried
-        '404':
+        "404":
           description: Delivery not found

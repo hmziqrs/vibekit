@@ -1,23 +1,33 @@
 <script lang="ts">
-  import FileX from '@lucide/svelte/icons/file-x'
-  import Server from '@lucide/svelte/icons/server'
+  import { error_404_description } from "#lib/paraglide/messages/error_404_description.js";
+  import { error_404_title } from "#lib/paraglide/messages/error_404_title.js";
+  import { error_500_description } from "#lib/paraglide/messages/error_500_description.js";
+  import { error_500_title } from "#lib/paraglide/messages/error_500_title.js";
+  import { error_503_description } from "#lib/paraglide/messages/error_503_description.js";
+  import { error_503_title } from "#lib/paraglide/messages/error_503_title.js";
+  import { shell_back_to_dashboard } from "#lib/paraglide/messages/shell_back_to_dashboard.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import { page } from "$app/state";
 
-  import ErrorPageLayout from '$lib/components/error-page-layout.svelte'
-
-  const statuses = {
-    404: { description: "The page you're looking for doesn't exist.", icon: FileX, title: 'Not Found' },
-    500: { description: 'Something went wrong. Please try again later.', icon: Server, title: 'Server Error' },
-    503: {
-      description: 'The service is temporarily unavailable. Please try again in a moment.',
-      icon: Server,
-      title: 'Maintenance Mode',
-    },
-  }
 </script>
 
-<ErrorPageLayout
-  homeHref="/app/dashboard"
-  homeLabel="Back to Dashboard"
-  {statuses}
-  fallbackIcon={Server}
+{#snippet actions()}
+  <Button href="/app/dashboard">{shell_back_to_dashboard()}</Button>
+{/snippet}
+
+<ErrorState
+  size="page"
+  kind={page.status === 404 ? "not-found" : "failed"}
+  title={page.status === 404
+    ? error_404_title()
+    : page.status === 503
+      ? error_503_title()
+      : error_500_title()}
+  description={page.status === 404
+    ? error_404_description()
+    : page.status === 503
+      ? error_503_description()
+      : error_500_description()}
+  {actions}
 />

@@ -1,0 +1,134 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import ts from "typescript";
+
+const FILES = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  "README.md",
+  "package.json",
+  "bun.lock",
+  "bunfig.toml",
+  "tsconfig.json",
+  "vite.config.ts",
+  "brand.config.ts",
+  "hyper.lock.json",
+  ".env.example",
+];
+const DIRECTORIES = ["deploy", "drizzle", "messages", "project.inlang", "static", "scripts", "tests/e2e", "src"];
+const SOURCES = [
+  "src/app.html",
+  "src/app.css",
+  "src/app.d.ts",
+  "src/hooks.ts",
+  "src/hooks.server.ts",
+  "src/api.server.ts",
+  "src/jobs.server.ts",
+  "src/routes",
+  "src/lib",
+];
+const ABSENT = ["docs", "src/app.ts"];
+const AGENTS_MAX_LINES = 60;
+const AGENTS_HEADINGS = ["## Map", "## Domain files", "## Directions", "## Frozen"];
+const DOMAINS_ROOT = "src/lib/domains";
+const DOMAINS = [
+  "analytics",
+  "announcements",
+  "api-keys",
+  "audit",
+  "auth",
+  "billing",
+  "blog",
+  "comments",
+  "config",
+  "contact",
+  "dashboard",
+  "experiments",
+  "feature-flags",
+  "integrations",
+  "items",
+  "media",
+  "moderation",
+  "newsletter",
+  "notifications",
+  "orgs",
+  "search",
+  "site-index",
+  "system",
+  "users",
+  "waitlist",
+  "webhooks",
+];
+const DOMAIN_REQUIRED = ["contract.ts", "service.server.ts"];
+const PUBLIC_ENTRY = /\/(contract|service\.server)(\.ts)?$/;
+const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
+const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+
+const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
+const isDirectory = (path: string) => existsSync(path) && statSync(path).isDirectory();
+const text = (path: string) => (isFile(path) ? readFileSync(path, "utf8") : "");
+
+function agentsFailures(): string[] {
+  const lines = text("AGENTS.md").replace(/\n$/, "").split("\n");
+  return [
+    ...(lines.length > AGENTS_MAX_LINES ? [`AGENTS.md has ${lines.length} lines`] : []),
+    ...(lines[0] === "# AGENTS.md" ? [] : ["AGENTS.md first line"]),
+    ...AGENTS_HEADINGS.filter((heading) => !lines.includes(heading)).map((heading) => `AGENTS.md lacks ${heading}`),
+  ];
+}
+
+function domainFolders(): string[] {
+  if (!isDirectory(DOMAINS_ROOT)) return [];
+  return readdirSync(DOMAINS_ROOT).filter((name) => isDirectory(`${DOMAINS_ROOT}/${name}`));
+}
+
+function folderFailures(): string[] {
+  const found = domainFolders();
+  return [
+    ...DOMAINS.filter((name) => !found.includes(name)).map((name) => `missing domain ${name}`),
+    ...found.filter((name) => !DOMAINS.includes(name)).map((name) => `unknown domain ${name}`),
+  ];
+}
+
+function specifiers(path: string): string[] {
+  const source = text(path);
+  const script = path.endsWith(".svelte")
+    ? [...source.matchAll(SCRIPT_BLOCK)].map((match) => match[1]).join("\n")
+    : source;
+  return ts.preProcessFile(script, true, true).importedFiles.map((imported) => imported.fileName);
+}
+
+function forbidden(domain: string, specifier: string): boolean {
+  if (specifier.startsWith("../") || specifier.includes("/../")) return true;
+  const other = OTHER_DOMAIN.exec(specifier)?.[1];
+  if (other === undefined || other === domain) return false;
+  return !(specifier.startsWith("#lib/") && PUBLIC_ENTRY.test(specifier));
+}
+
+function importFailures(): string[] {
+  const paths = [...new Bun.Glob("**/*.{ts,svelte}").scanSync({ cwd: DOMAINS_ROOT })].toSorted();
+  return paths.flatMap((path) => {
+    const domain = path.split("/")[0] ?? "";
+    return specifiers(`${DOMAINS_ROOT}/${path}`)
+      .filter((specifier) => forbidden(domain, specifier))
+      .map((specifier) => `${DOMAINS_ROOT}/${path} imports ${specifier}`);
+  });
+}
+
+const checks: string[][] = [
+  [...FILES.filter((path) => !isFile(path)), ...DIRECTORIES.filter((path) => !isDirectory(path))],
+  SOURCES.filter((path) => !existsSync(path)),
+  ABSENT.filter((path) => existsSync(path)),
+  text("CLAUDE.md") === "@AGENTS.md\n" ? [] : ["CLAUDE.md is not exactly @AGENTS.md and one LF"],
+  agentsFailures(),
+  folderFailures(),
+  domainFolders().flatMap((name) =>
+    DOMAIN_REQUIRED.map((file) => `${DOMAINS_ROOT}/${name}/${file}`).filter((path) => !isFile(path)),
+  ),
+  importFailures(),
+];
+
+const failures = checks.flatMap((details, index) => details.map((detail) => `FAIL ${index + 1}: ${detail}`));
+
+for (const failure of failures) console.log(failure);
+if (failures.length === 0) console.log("structure ok");
+process.exit(failures.length > 0 ? 1 : 0);

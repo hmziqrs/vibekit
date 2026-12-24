@@ -1,69 +1,75 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { describe, expect, it } from "bun:test";
 
-import { createSectionSchema, updatePostSchema } from '$lib/validators/blog'
-import { describe, expect, it } from 'vitest'
+import * as tables from "#lib/server/db/tables/index.ts";
+import { createSectionSchema, updatePostSchema } from "#lib/validators/blog.ts";
+import { load as loadAuthor } from "#src/routes/(blog)/blog/author/[slug]/+page.server.ts";
+import { load as loadSection } from "#src/routes/(blog)/blog/section/[slug]/+page.server.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-describe('blog sections (news/magazine categories)', () => {
-  it('schema defines blog_section with unique slug and sort order', async () => {
-    const schemaSource = readFileSync(resolve(process.cwd(), 'src/lib/server/db/schema.ts'), 'utf8')
-    expect(schemaSource).toContain('blogSection = sqliteTable(')
-    expect(schemaSource).toContain("'blog_section'")
-    expect(schemaSource).toContain("'sort_order'")
-    expect(schemaSource).toContain("sectionId: text('section_id')")
-  })
+function blog() {
+  const db = createTestDb();
+  db.insert(tables.user)
+    .values([
+      { id: "ann", name: "Ann", email: "ann@example.com", profileSlug: "ann-writes" },
+      { id: "bob", name: "Bob", email: "bob@example.com" },
+    ])
+    .run();
+  db.insert(tables.blogSection).values({ id: "politics", name: "Politics", slug: "politics" }).run();
+  db.insert(tables.blogPost)
+    .values([
+      { id: "a", authorId: "ann", title: "In", slug: "in", status: "published", sectionId: "politics" },
+      { id: "b", authorId: "bob", title: "Out", slug: "out", status: "published" },
+    ])
+    .run();
+  return db;
+}
 
-  it('migration file exists for sections and author slugs', async () => {
-    const migrationSource = readFileSync(
-      resolve(process.cwd(), 'drizzle/0046_sections_author_slug.sql'),
-      'utf8'
-    )
-    expect(migrationSource).toContain('CREATE TABLE IF NOT EXISTS `blog_section`')
-    expect(migrationSource).toContain('ADD COLUMN `section_id`')
-    expect(migrationSource).toContain('ADD COLUMN `profile_slug`')
-    expect(migrationSource).toContain('user_profile_slug_unique')
-  })
+type Page = { posts: { slug: string }[] };
 
-  it('hono API exposes section CRUD', async () => {
-    const honoSource = readFileSync(resolve(process.cwd(), 'src/lib/server/hono/index.ts'), 'utf8')
-    expect(honoSource).toContain('validate(createSectionSchema)')
-    expect(honoSource).toContain('validate(updateSectionSchema)')
-    expect(honoSource).toContain("'/sections'")
-    expect(honoSource).toContain("'/sections/:id'")
-  })
+async function visit(load: typeof loadSection | typeof loadAuthor, slug: string) {
+  const event = { locals: { deps: { db: blog() } }, params: { slug }, url: new URL("http://localhost/blog") };
+  const data = (await load(event as never)) as unknown as Page;
+  return data.posts.map((post) => post.slug);
+}
 
-  it('public section browse route exists', async () => {
-    expect(
-      readFileSync(
-        resolve(process.cwd(), 'src/routes/(blog)/blog/section/[slug]/+page.server.ts'),
-        'utf8'
-      )
-    ).toContain('eq(blogPost.sectionId, section.id)')
-  })
+describe("blog sections (news/magazine categories)", () => {
+  it("keeps section slugs unique and orders sections by sort order", () => {
+    const db = blog();
+    const duplicate = () => db.insert(tables.blogSection).values({ id: "p2", name: "P", slug: "politics" }).run();
+    expect(duplicate).toThrow();
+    expect(db.select().from(tables.blogSection).get()?.sortOrder).toBe(0);
+  });
 
-  it('author profile page route exists and falls back to user id', async () => {
-    const authorPage = readFileSync(
-      resolve(process.cwd(), 'src/routes/(blog)/blog/author/[slug]/+page.server.ts'),
-      'utf8'
-    )
-    expect(authorPage).toContain('eq(user.profileSlug, slug)')
-    expect(authorPage).toContain('eq(user.id, slug)')
-  })
+  it("migrates author slugs as a unique column", () => {
+    const db = blog();
+    const duplicate = () =>
+      db.insert(tables.user).values({ id: "c", name: "C", email: "c@example.com", profileSlug: "ann-writes" }).run();
+    expect(duplicate).toThrow();
+  });
 
-  it('createSectionSchema validates name and slug', () => {
-    const ok = createSectionSchema.safeParse({ name: 'Politics', slug: 'politics' })
-    expect(ok.success).toBe(true)
+  it("lists only the section's posts on its public page", async () => {
+    expect(await visit(loadSection, "politics")).toEqual(["in"]);
+  });
 
-    const badSlug = createSectionSchema.safeParse({ name: 'Politics', slug: 'Not A Slug!' })
-    expect(badSlug.success).toBe(false)
+  it("finds an author by profile slug and falls back to the user id", async () => {
+    expect(await visit(loadAuthor, "ann-writes")).toEqual(["in"]);
+    expect(await visit(loadAuthor, "bob")).toEqual(["out"]);
+  });
 
-    const missingName = createSectionSchema.safeParse({ slug: 'politics' })
-    expect(missingName.success).toBe(false)
-  })
+  it("createSectionSchema validates name and slug", () => {
+    const ok = createSectionSchema.safeParse({ name: "Politics", slug: "politics" });
+    expect(ok.success).toBe(true);
 
-  it('post update schema accepts a nullable sectionId', () => {
-    expect(updatePostSchema.safeParse({ sectionId: 'abc' }).success).toBe(true)
-    expect(updatePostSchema.safeParse({ sectionId: null }).success).toBe(true)
-    expect(updatePostSchema.safeParse({ sectionId: '' }).success).toBe(false)
-  })
-})
+    const badSlug = createSectionSchema.safeParse({ name: "Politics", slug: "Not A Slug!" });
+    expect(badSlug.success).toBe(false);
+
+    const missingName = createSectionSchema.safeParse({ slug: "politics" });
+    expect(missingName.success).toBe(false);
+  });
+
+  it("post update schema accepts a nullable sectionId", () => {
+    expect(updatePostSchema.safeParse({ sectionId: "abc" }).success).toBe(true);
+    expect(updatePostSchema.safeParse({ sectionId: null }).success).toBe(true);
+    expect(updatePostSchema.safeParse({ sectionId: "" }).success).toBe(false);
+  });
+});

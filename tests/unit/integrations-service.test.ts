@@ -1,264 +1,159 @@
-import type { AppDb } from '$lib/server/services/types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { eq } from "drizzle-orm";
 
-import { createMockDb } from '../helpers/mock-db'
+import { decryptToken } from "#lib/server/crypto.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { integration, organization, user } from "#lib/server/db/tables/index.ts";
+import {
+  checkIntegrationHealth,
+  createIntegration,
+  disconnectIntegration,
+  getIntegration,
+  listAllIntegrations,
+  listIntegrations,
+  updateIntegrationTokens,
+} from "#lib/server/integrations/service.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-// Mock the crypto module so encrypt/decrypt are identity functions in tests
-vi.mock('$lib/server/crypto', () => ({
-  decryptToken: vi.fn((t: string) => Promise.resolve(t)),
-  encryptToken: vi.fn((t: string) => Promise.resolve(t)),
-}))
+process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";
 
-type MockDb = AppDb & {
-  _insertFn: ReturnType<typeof vi.fn>
-  _setFn: ReturnType<typeof vi.fn>
-  _updateFn: ReturnType<typeof vi.fn>
-  _valuesFn: ReturnType<typeof vi.fn>
-  _whereFn: ReturnType<typeof vi.fn>
-}
+let db: Db;
+let remove: () => void;
 
-function createMockDbWithRows(rows: Record<string, unknown>[] = []): MockDb {
-  const { db, mocks } = createMockDb({ allResult: rows })
-
-  // Make where() thenable so bare await resolves to rows
-  const originalWhereFn = mocks.whereFn
-  const whereResult: Record<string, unknown> = {
-    limit: mocks.limitFn,
-    orderBy: mocks.orderByFn,
+beforeEach(() => {
+  remove?.();
+  ({ db, remove } = temporaryDatabase());
+  for (const id of ["user-1", "user-2"]) {
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.test` })
+      .run();
   }
-  whereResult.then = (resolve: (v: unknown) => void) => Promise.resolve(rows).then(resolve)
-  whereResult.catch = () => rows
-  originalWhereFn.mockReturnValue(whereResult)
+  db.insert(organization).values({ id: "org-1", name: "Org", slug: "org", ownerId: "user-1" }).run();
+});
 
-  return {
-    ...db,
-    _insertFn: mocks.insertFn,
-    _setFn: mocks.setFn,
-    _updateFn: mocks.updateFn,
-    _valuesFn: mocks.valuesFn,
-    _whereFn: mocks.whereFn,
-  } as unknown as MockDb
-}
+const connect = (overrides: Partial<Parameters<typeof createIntegration>[1]> = {}) =>
+  createIntegration(db, { accessToken: "token", provider: "github", scopes: ["repo"], userId: "user-1", ...overrides });
 
-describe('integrations service module', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+const stored = (id: string) => {
+  const row = db.select().from(integration).where(eq(integration.id, id)).get();
+  if (!row) throw new Error("no integration");
+  return row;
+};
 
-  it('exports all required functions', { timeout: 30_000 }, async () => {
-    const mod = await import('$lib/server/integrations/service')
-    expect(typeof mod.listIntegrations).toBe('function')
-    expect(typeof mod.createIntegration).toBe('function')
-    expect(typeof mod.updateIntegrationTokens).toBe('function')
-    expect(typeof mod.disconnectIntegration).toBe('function')
-    expect(typeof mod.getIntegration).toBe('function')
-    expect(typeof mod.checkIntegrationHealth).toBe('function')
-    expect(typeof mod.listAllIntegrations).toBe('function')
-  })
-})
+const answer = (response: Response) =>
+  spyOn(globalThis, "fetch").mockImplementation(Object.assign(() => Promise.resolve(response), fetch));
 
-describe('createIntegration', () => {
-  it('inserts integration with correct values', async () => {
-    const { createIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows()
+describe("createIntegration", () => {
+  it("stores the connection with an encrypted token", async () => {
+    const result = await connect({ accessToken: "ghp_test123", scopes: ["repo", "user"] });
+    const row = stored(result.id);
+    expect(result.provider).toBe("github");
+    expect(row).toMatchObject({ provider: "github", scopes: ["repo", "user"], status: "active", userId: "user-1" });
+    expect(row.accessToken).not.toContain("ghp_test123");
+    expect(await decryptToken(row.accessToken)).toBe("ghp_test123");
+  });
 
-    const result = await createIntegration(db, {
-      accessToken: 'ghp_test123',
-      provider: 'github',
-      scopes: ['repo', 'user'],
-      userId: 'user-1',
-    })
-
-    expect(result.provider).toBe('github')
-    expect(result.id).toBeDefined()
-    expect(db._insertFn).toHaveBeenCalledTimes(1)
-    const values = db._valuesFn.mock.calls[0][0] as Record<string, unknown>
-    expect(values.provider).toBe('github')
-    expect(values.accessToken).toBe('ghp_test123')
-    expect(values.scopes).toEqual(['repo', 'user'])
-    expect(values.status).toBe('active')
-    expect(values.userId).toBe('user-1')
-  })
-
-  it('accepts optional fields', async () => {
-    const { createIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows()
-    const expiresAt = new Date('2026-12-01')
-
-    await createIntegration(db, {
-      accessToken: 'xoxb-test',
+  it("accepts optional fields", async () => {
+    const expiresAt = new Date("2026-12-01T00:00:00Z");
+    const { id } = await connect({
       expiresAt,
-      externalAccountId: 'T12345',
-      metadata: { teamName: 'My Team' },
-      organizationId: 'org-1',
-      provider: 'slack',
-      refreshToken: 'refresh-123',
-      scopes: ['chat:read'],
-      userId: 'user-1',
-    })
+      externalAccountId: "T12345",
+      metadata: { teamName: "My Team" },
+      organizationId: "org-1",
+      provider: "slack",
+      refreshToken: "refresh-123",
+    });
+    const row = stored(id);
+    expect(row).toMatchObject({ tokenExpiresAt: expiresAt, externalAccountId: "T12345", organizationId: "org-1" });
+    expect(await decryptToken(String(row.refreshToken))).toBe("refresh-123");
+  });
+});
 
-    const values = db._valuesFn.mock.calls[0][0] as Record<string, unknown>
-    expect(values.tokenExpiresAt).toEqual(expiresAt)
-    expect(values.externalAccountId).toBe('T12345')
-    expect(values.organizationId).toBe('org-1')
-    expect(values.refreshToken).toBe('refresh-123')
-  })
-})
+describe("disconnectIntegration", () => {
+  it("sets status to disconnected and erases the tokens", async () => {
+    const { id } = await connect({ refreshToken: "r" });
+    expect(await disconnectIntegration(db, id, "user-1")).toEqual({ id });
+    const row = stored(id);
+    expect(row).toMatchObject({ status: "disconnected", refreshToken: null });
+    expect(await decryptToken(row.accessToken)).toBe("");
+    expect(await listIntegrations(db, "user-1")).toEqual([]);
+  });
 
-describe('disconnectIntegration', () => {
-  it('sets status to disconnected', async () => {
-    const { disconnectIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([{ id: 'int-1' }])
+  it("returns null for another user's integration", async () => {
+    const { id } = await connect();
+    expect(await disconnectIntegration(db, id, "user-2")).toBeNull();
+    expect(stored(id).status).toBe("active");
+  });
+});
 
-    const result = await disconnectIntegration(db, 'int-1', 'user-1')
+describe("updateIntegrationTokens", () => {
+  it("updates token fields and sets status to active", async () => {
+    const { id } = await connect();
+    await disconnectIntegration(db, id, "user-1");
+    const expiresAt = new Date("2027-01-01T00:00:00Z");
+    await updateIntegrationTokens(db, id, { accessToken: "new-token", expiresAt, refreshToken: "new-refresh" });
+    const row = stored(id);
+    expect(row).toMatchObject({ tokenExpiresAt: expiresAt, status: "active" });
+    expect(row.lastSyncedAt).toBeInstanceOf(Date);
+    expect(await decryptToken(row.accessToken)).toBe("new-token");
+    expect(await decryptToken(String(row.refreshToken))).toBe("new-refresh");
+  });
+});
 
-    expect(result).toEqual({ id: 'int-1' })
-    const setArg = db._setFn.mock.calls[0][0] as Record<string, unknown>
-    expect(setArg.status).toBe('disconnected')
-    expect(setArg.accessToken).toBe('')
-    expect(setArg.refreshToken).toBeNull()
-  })
+describe("getIntegration", () => {
+  it("returns the owner's integration", async () => {
+    const { id } = await connect();
+    expect(await getIntegration(db, id, "user-1")).toMatchObject({ id, provider: "github" });
+  });
 
-  it('returns null when integration not found', async () => {
-    const { disconnectIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([])
+  it("returns null when not found or not owned", async () => {
+    const { id } = await connect();
+    expect(await getIntegration(db, "int-missing", "user-1")).toBeNull();
+    expect(await getIntegration(db, id, "user-2")).toBeNull();
+  });
+});
 
-    const result = await disconnectIntegration(db, 'int-missing', 'user-1')
+describe("checkIntegrationHealth", () => {
+  const future = new Date("2099-01-01T00:00:00Z");
 
-    expect(result).toBeNull()
-  })
-})
+  it("returns active status for valid integration", async () => {
+    const { id } = await connect({ expiresAt: future });
+    const spy = answer(Response.json({ ok: true }));
+    expect(await checkIntegrationHealth(db, id)).toEqual({ id, provider: "github", status: "active" });
+    spy.mockRestore();
+  });
 
-describe('updateIntegrationTokens', () => {
-  it('updates token fields and sets status to active', async () => {
-    const { updateIntegrationTokens } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows()
-    const expiresAt = new Date('2027-01-01')
+  it("returns expired status when token is expired", async () => {
+    const { id } = await connect({ expiresAt: new Date("2020-01-01T00:00:00Z"), provider: "slack" });
+    expect((await checkIntegrationHealth(db, id))?.status).toBe("expired");
+    expect(stored(id).status).toBe("expired");
+  });
 
-    await updateIntegrationTokens(db, 'int-1', {
-      accessToken: 'new-token',
-      expiresAt,
-      refreshToken: 'new-refresh',
-    })
+  it("returns error status when provider ping fails", async () => {
+    const { id } = await connect({ expiresAt: future });
+    const spy = answer(new Response(null, { status: 401 }));
+    expect((await checkIntegrationHealth(db, id))?.status).toBe("error");
+    spy.mockRestore();
+  });
 
-    const setArg = db._setFn.mock.calls[0][0] as Record<string, unknown>
-    expect(setArg.accessToken).toBe('new-token')
-    expect(setArg.tokenExpiresAt).toEqual(expiresAt)
-    expect(setArg.refreshToken).toBe('new-refresh')
-    expect(setArg.status).toBe('active')
-    expect(setArg.lastSyncedAt).toBeInstanceOf(Date)
-  })
-})
+  it("returns null when integration not found", async () => {
+    expect(await checkIntegrationHealth(db, "int-missing")).toBeNull();
+  });
+});
 
-describe('getIntegration', () => {
-  it('returns integration row', async () => {
-    const { getIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([{ id: 'int-1', provider: 'github' }])
+describe("listAllIntegrations", () => {
+  it("returns every user's integrations", async () => {
+    await connect();
+    await connect({ userId: "user-2" });
+    expect(await listAllIntegrations(db)).toHaveLength(2);
+  });
 
-    const result = await getIntegration(db, 'int-1', 'user-1')
-
-    expect(result).toEqual({ id: 'int-1', provider: 'github' })
-  })
-
-  it('returns null when not found', async () => {
-    const { getIntegration } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([])
-
-    const result = await getIntegration(db, 'int-missing', 'user-1')
-
-    expect(result).toBeNull()
-  })
-})
-
-describe('checkIntegrationHealth', () => {
-  it('returns active status for valid integration', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ ok: true }),
-    } as Response)
-
-    const { checkIntegrationHealth } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([
-      {
-        accessToken: 'valid-token',
-        id: 'int-1',
-        provider: 'github',
-        status: 'active',
-        tokenExpiresAt: new Date('2099-01-01'),
-      },
-    ])
-
-    const result = await checkIntegrationHealth(db, 'int-1')
-
-    expect(result).toEqual({ id: 'int-1', provider: 'github', status: 'active' })
-    fetchSpy.mockRestore()
-  })
-
-  it('returns expired status when token is expired', async () => {
-    const { checkIntegrationHealth } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([
-      {
-        accessToken: 'expired-token',
-        id: 'int-2',
-        provider: 'slack',
-        status: 'active',
-        tokenExpiresAt: new Date('2020-01-01'),
-      },
-    ])
-
-    const result = await checkIntegrationHealth(db, 'int-2')
-
-    expect(result?.status).toBe('expired')
-  })
-
-  it('returns error status when provider ping fails', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false } as Response)
-
-    vi.resetModules()
-    const { checkIntegrationHealth } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([
-      {
-        accessToken: 'bad-token',
-        id: 'int-3',
-        provider: 'github',
-        status: 'active',
-        tokenExpiresAt: new Date('2099-01-01'),
-      },
-    ])
-
-    const result = await checkIntegrationHealth(db, 'int-3')
-
-    expect(result?.status).toBe('error')
-    fetchSpy.mockRestore()
-  })
-
-  it('returns null when integration not found', async () => {
-    const { checkIntegrationHealth } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([])
-
-    const result = await checkIntegrationHealth(db, 'int-missing')
-
-    expect(result).toBeNull()
-  })
-})
-
-describe('listAllIntegrations', () => {
-  it('returns integrations with default limit', async () => {
-    const { listAllIntegrations } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([{ id: 'int-1' }])
-
-    const result = await listAllIntegrations(db)
-
-    expect(result).toEqual([{ id: 'int-1' }])
-  })
-
-  it('accepts filter options', async () => {
-    const { listAllIntegrations } = await import('$lib/server/integrations/service')
-    const db = createMockDbWithRows([{ id: 'int-1' }])
-
-    await listAllIntegrations(db, { limit: 10, provider: 'github', status: 'active' })
-
-    // The where function should have been called with filter conditions
-    expect(db._whereFn).toHaveBeenCalled()
-  })
-})
+  it("applies provider, status and limit filters", async () => {
+    await connect();
+    await connect();
+    await connect({ provider: "slack" });
+    expect(await listAllIntegrations(db, { provider: "github", status: "active" })).toHaveLength(2);
+    expect(await listAllIntegrations(db, { limit: 1, provider: "github" })).toHaveLength(1);
+    expect(await listAllIntegrations(db, { status: "disconnected" })).toEqual([]);
+  });
+});

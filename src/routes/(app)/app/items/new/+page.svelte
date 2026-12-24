@@ -1,105 +1,78 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { createForm } from '@tanstack/svelte-form'
-  import { extractFormError } from '$lib/form-utils'
-  import TanstackField from '$lib/components/tanstack-field.svelte'
-  import { createItemSchema } from '$lib/validators/item'
+  import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
+  import { common_creating } from "#lib/paraglide/messages/common_creating.js";
+  import { common_description } from "#lib/paraglide/messages/common_description.js";
+  import { common_name } from "#lib/paraglide/messages/common_name.js";
+  import { items_create } from "#lib/paraglide/messages/items_create.js";
+  import { items_create_description } from "#lib/paraglide/messages/items_create_description.js";
+  import { items_create_failed } from "#lib/paraglide/messages/items_create_failed.js";
+  import { items_description_placeholder } from "#lib/paraglide/messages/items_description_placeholder.js";
+  import { items_name_placeholder } from "#lib/paraglide/messages/items_name_placeholder.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import { createForm } from "@tanstack/svelte-form";
 
-  interface FormInput { description: string; name: string }
+  import { goto } from "$app/navigation";
+  import TanstackField from "#lib/app/tanstack-field.svelte";
+  import { extractFormError } from "#lib/form-utils.ts";
+  import { createItemSchema } from "#lib/validators/item.ts";
+  import { errorText, request } from "#src/routes/(app)/errors.ts";
 
   const form = createForm(() => ({
-    defaultValues: {
-      description: '',
-      name: '',
-    },
-    onSubmit: async ({ value }: { value: FormInput }) => {
+    defaultValues: { description: "", name: "" },
+    onSubmit: async ({ value }: { value: { description: string; name: string } }) => {
       try {
-        const payload = {
+        await request("/api/items", items_create_failed(), "POST", {
           description: value.description.trim() || undefined,
           name: value.name,
-        }
-        const res = await fetch('/api/items', {
-          body: JSON.stringify(payload),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        })
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string }
-          return {
-            form: body.error || 'Failed to create item',
-          }
-        }
-        goto('/app/items')
-        return null
+        });
+        await goto("/app/items");
+        return null;
       } catch (error) {
-        return {
-          form: error instanceof Error ? error.message : 'Something went wrong',
-        }
+        return { form: errorText(error, items_create_failed()) };
       }
     },
-    validators: {
-      onSubmit: createItemSchema as never,
-    },
-  }))
+    validators: { onSubmit: createItemSchema as never },
+  }));
 </script>
 
-<div class="mx-auto max-w-2xl">
-  <h1 class="text-2xl font-semibold text-text-primary">Create Item</h1>
-  <p class="mt-1 text-[14px] text-text-muted">Add a new item to your collection.</p>
-
-  <div class="mt-6 rounded-xl border border-white/[0.06] bg-surface p-6">
-    <form onsubmit={form.handleSubmit} class="space-y-5" novalidate>
+<AppPage width="narrow">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={items_create()} description={items_create_description()} />
+    <form onsubmit={form.handleSubmit} novalidate class="flex flex-col gap-4">
       <form.Field name="name">
         {#snippet children(field)}
-          <TanstackField
-            field={field as never}
-            label="Name"
-            placeholder="Item name"
-          />
+          <TanstackField field={field as never} label={common_name()} placeholder={items_name_placeholder()} />
         {/snippet}
       </form.Field>
-
       <form.Field name="description">
         {#snippet children(field)}
           <TanstackField
             field={field as never}
-            label="Description"
+            label={common_description()}
             type="textarea"
             rows={4}
-            placeholder="Optional description"
+            placeholder={items_description_placeholder()}
           />
         {/snippet}
       </form.Field>
-
       <form.Subscribe selector={(state) => extractFormError(state.errorMap?.onSubmit)}>
-        {#snippet children(errorMessage)}
-          {#if errorMessage}
-            <div class="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3">
-              <p class="text-[13px] text-destructive">{errorMessage}</p>
-            </div>
+        {#snippet children(message)}
+          {#if message}
+            <Notice tone="destructive" title={message} />
           {/if}
         {/snippet}
       </form.Subscribe>
-
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {#snippet children(isSubmitting)}
-          <div class="flex gap-2 pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              class="rounded-lg bg-brand px-4 py-2 text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-            >
-              {isSubmitting ? 'Creating...' : 'Create Item'}
-            </button>
-            <a
-              href="/app/items"
-              class="rounded-lg px-4 py-2 text-[13px] font-medium text-text-muted transition-colors hover:bg-white/[0.04] hover:text-text-primary"
-            >
-              Cancel
-            </a>
+          <div class="flex gap-3">
+            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? common_creating() : items_create()}</Button>
+            <Button href="/app/items" variant="outline">{common_cancel()}</Button>
           </div>
         {/snippet}
       </form.Subscribe>
     </form>
   </div>
-</div>
+</AppPage>

@@ -1,200 +1,149 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query'
+  import { admin_common_recent_activity } from "#lib/paraglide/messages/admin_common_recent_activity.js";
+  import { admin_dashboard_active_users } from "#lib/paraglide/messages/admin_dashboard_active_users.js";
+  import { admin_dashboard_item_created } from "#lib/paraglide/messages/admin_dashboard_item_created.js";
+  import { admin_dashboard_item_deleted } from "#lib/paraglide/messages/admin_dashboard_item_deleted.js";
+  import { admin_dashboard_item_updated } from "#lib/paraglide/messages/admin_dashboard_item_updated.js";
+  import { admin_dashboard_items_hint } from "#lib/paraglide/messages/admin_dashboard_items_hint.js";
+  import { admin_dashboard_load_failed } from "#lib/paraglide/messages/admin_dashboard_load_failed.js";
+  import { admin_dashboard_logged_in } from "#lib/paraglide/messages/admin_dashboard_logged_in.js";
+  import { admin_dashboard_member_invited } from "#lib/paraglide/messages/admin_dashboard_member_invited.js";
+  import { admin_dashboard_member_removed } from "#lib/paraglide/messages/admin_dashboard_member_removed.js";
+  import { admin_dashboard_no_activity } from "#lib/paraglide/messages/admin_dashboard_no_activity.js";
+  import { admin_dashboard_org_created } from "#lib/paraglide/messages/admin_dashboard_org_created.js";
+  import { admin_dashboard_org_deleted } from "#lib/paraglide/messages/admin_dashboard_org_deleted.js";
+  import { admin_dashboard_org_updated } from "#lib/paraglide/messages/admin_dashboard_org_updated.js";
+  import { admin_dashboard_posts_hint } from "#lib/paraglide/messages/admin_dashboard_posts_hint.js";
+  import { admin_dashboard_registered } from "#lib/paraglide/messages/admin_dashboard_registered.js";
+  import { admin_dashboard_share_hint } from "#lib/paraglide/messages/admin_dashboard_share_hint.js";
+  import { admin_dashboard_subtitle } from "#lib/paraglide/messages/admin_dashboard_subtitle.js";
+  import { admin_dashboard_title } from "#lib/paraglide/messages/admin_dashboard_title.js";
+  import { admin_dashboard_users_hint } from "#lib/paraglide/messages/admin_dashboard_users_hint.js";
+  import { admin_dashboard_users_hint_suspended } from "#lib/paraglide/messages/admin_dashboard_users_hint_suspended.js";
+  import { admin_dashboard_view_all } from "#lib/paraglide/messages/admin_dashboard_view_all.js";
+  import { admin_posts_title } from "#lib/paraglide/messages/admin_posts_title.js";
+  import { admin_user_items } from "#lib/paraglide/messages/admin_user_items.js";
+  import { admin_users_title } from "#lib/paraglide/messages/admin_users_title.js";
+  import { time_days_ago } from "#lib/paraglide/messages/time_days_ago.js";
+  import { time_hours_ago } from "#lib/paraglide/messages/time_hours_ago.js";
+  import { time_just_now } from "#lib/paraglide/messages/time_just_now.js";
+  import { time_minutes_ago } from "#lib/paraglide/messages/time_minutes_ago.js";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { getJson } from "#src/routes/(admin)/_admin/api.ts";
 
   interface AdminStats {
-    audit: {
-      action: string
-      createdAt: string
-      entityId: string | null
-      entityType: string | null
-      id: string
-      metadata: Record<string, unknown> | null
-      userName: string
-    }[]
-    items: { active: number; total: number }
-    posts: { draft: number; published: number; total: number }
-    users: { active: number; newThisWeek: number; suspended: number; total: number }
+    audit: { action: string; createdAt: string; entityType: string | null; id: string; userName: string }[];
+    items: { active: number; total: number };
+    posts: { draft: number; published: number; total: number };
+    users: { active: number; newThisWeek: number; suspended: number; total: number };
   }
 
   const statsQuery = createQuery(() => ({
-    queryFn: async (): Promise<AdminStats> => {
-      const res = await fetch('/api/admin/stats')
-      if (!res.ok) throw new Error('Failed to fetch stats')
-      return (await res.json()) as AdminStats
-    },
-    queryKey: ['admin', 'stats'],
+    queryFn: () => getJson<AdminStats>("/api/admin/stats", admin_dashboard_load_failed()),
+    queryKey: ["admin", "stats"],
     retry: 1,
-  }))
+  }));
 
-  function getActionColor(action: string): string {
-    const colors: Record<string, string> = {
-      'item.create': 'text-success',
-      'item.delete': 'text-destructive',
-      'item.update': 'text-info',
-      'organization.create': 'text-success',
-      'organization.delete': 'text-destructive',
-      'organization.update': 'text-info',
-      'user.login': 'text-brand',
-      'user.register': 'text-success',
-    }
-    return colors[action] ?? 'text-text-secondary'
+  function timeAgo(value: string): string {
+    const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60_000);
+    if (minutes < 1) return time_just_now();
+    if (minutes < 60) return time_minutes_ago({ count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return time_hours_ago({ count: hours });
+    return time_days_ago({ count: Math.floor(hours / 24) });
   }
 
-  function formatTimeAgo(dateStr: string): string {
-    const diff = Date.now() - new Date(dateStr).getTime()
-    const minutes = Math.floor(diff / 60_000)
-    if (minutes < 1) return 'just now'
-    if (minutes < 60) return `${minutes}m ago`
-    const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h ago`
-    const days = Math.floor(hours / 24)
-    return `${days}d ago`
-  }
+  const actionLabels: Record<string, () => string> = {
+    "item.create": admin_dashboard_item_created,
+    "item.delete": admin_dashboard_item_deleted,
+    "item.update": admin_dashboard_item_updated,
+    "organization.create": admin_dashboard_org_created,
+    "organization.delete": admin_dashboard_org_deleted,
+    "organization.member.invite": admin_dashboard_member_invited,
+    "organization.member.remove": admin_dashboard_member_removed,
+    "organization.update": admin_dashboard_org_updated,
+    "user.login": admin_dashboard_logged_in,
+    "user.register": admin_dashboard_registered,
+  };
 
-  function formatAction(action: string): string {
-    const labels: Record<string, string> = {
-      'item.create': 'Created item',
-      'item.delete': 'Deleted item',
-      'item.update': 'Updated item',
-      'organization.create': 'Created organization',
-      'organization.delete': 'Deleted organization',
-      'organization.member.invite': 'Invited member',
-      'organization.member.remove': 'Removed member',
-      'organization.update': 'Updated organization',
-      'user.login': 'Logged in',
-      'user.register': 'Registered',
-    }
-    return labels[action] ?? action
+  function share(stats: AdminStats): number {
+    return stats.users.total > 0 ? Math.round((stats.users.active / stats.users.total) * 100) : 0;
   }
 </script>
 
-<div class="space-y-8">
-  <div>
-    <h1 class="text-2xl font-bold text-text-primary">Admin Dashboard</h1>
-    <p class="mt-1 text-[14px] text-text-muted">Overview of your application.</p>
-  </div>
-
-  {#if statsQuery.isPending}
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {#each Array(4) as _}
-        <div class="animate-pulse rounded-xl border border-border bg-surface p-6">
-          <div class="h-4 w-20 rounded bg-muted"></div>
-          <div class="mt-3 h-8 w-16 rounded bg-muted"></div>
-        </div>
-      {/each}
-    </div>
-  {:else if statsQuery.isError}
-    <div class="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center text-sm text-destructive">
-      Failed to load dashboard stats
-    </div>
-  {:else if statsQuery.data}
-    {@const stats = statsQuery.data}
-
-    <!-- Stat cards -->
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <!-- Users -->
-      <div class="rounded-xl border border-border bg-surface p-6">
-        <div class="flex items-center justify-between">
-          <p class="text-[13px] text-text-muted">Users</p>
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-brand">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-            </svg>
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">{stats.users.total}</p>
-        <div class="mt-1 flex items-center gap-2">
-          <span class="text-[12px] text-success">+{stats.users.newThisWeek} this week</span>
-          {#if stats.users.suspended > 0}
-            <span class="text-[12px] text-destructive">{stats.users.suspended} suspended</span>
-          {/if}
-        </div>
-      </div>
-
-      <!-- Blog Posts -->
-      <div class="rounded-xl border border-border bg-surface p-6">
-        <div class="flex items-center justify-between">
-          <p class="text-[13px] text-text-muted">Blog Posts</p>
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-brand">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-            </svg>
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">{stats.posts.total}</p>
-        <div class="mt-1 flex items-center gap-2">
-          <span class="text-[12px] text-success">{stats.posts.published} published</span>
-          <span class="text-[12px] text-text-subtle">{stats.posts.draft} drafts</span>
-        </div>
-      </div>
-
-      <!-- Items -->
-      <div class="rounded-xl border border-border bg-surface p-6">
-        <div class="flex items-center justify-between">
-          <p class="text-[13px] text-text-muted">Items</p>
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-brand">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-            </svg>
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">{stats.items.total}</p>
-        <span class="text-[12px] text-success">{stats.items.active} active</span>
-      </div>
-
-      <!-- Active Users -->
-      <div class="rounded-xl border border-border bg-surface p-6">
-        <div class="flex items-center justify-between">
-          <p class="text-[13px] text-text-muted">Active Users</p>
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/10">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-brand">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-semibold text-text-primary">{stats.users.active}</p>
-        <span class="text-[12px] text-text-subtle">{stats.users.total > 0 ? Math.round((stats.users.active / stats.users.total) * 100) : 0}% of total</span>
-      </div>
-    </div>
-
-    <!-- Recent Activity -->
-    <div>
-      <div class="flex items-center justify-between">
-        <h2 class="text-[16px] font-semibold text-text-primary">Recent Activity</h2>
-        <a href="/admin/audit" class="text-[13px] text-brand hover:underline">View all</a>
-      </div>
-      {#if stats.audit.length === 0}
-        <div class="mt-4 rounded-xl border border-border bg-surface p-6">
-          <p class="text-[13px] text-text-muted">No activity recorded yet.</p>
-        </div>
-      {:else}
-        <div class="mt-4 overflow-hidden rounded-xl border border-border bg-surface">
-          <div class="divide-y divide-white/[0.04]">
-            {#each stats.audit as entry (entry.id)}
-              <div class="flex items-center justify-between px-4 py-3">
-                <div class="flex items-center gap-3">
-                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-text-secondary">
-                    {entry.userName.charAt(0).toUpperCase()}
-                  </div>
+<AppPage width="wide">
+  <div class="flex flex-col gap-8">
+    <AppPageHeader title={admin_dashboard_title()} description={admin_dashboard_subtitle()} />
+    {#if statsQuery.isPending}
+      <Skeleton shape="stats" />
+    {:else if statsQuery.isError}
+      <ErrorState size="section" title={admin_dashboard_load_failed()} retry onRetry={() => void statsQuery.refetch()} />
+    {:else}
+      {const stats = $derived(statsQuery.data)}
+      <StatGrid columns={4}>
+        <StatCard
+          label={admin_users_title()}
+          value={String(stats.users.total)}
+          hint={stats.users.suspended > 0
+            ? admin_dashboard_users_hint_suspended({ added: stats.users.newThisWeek, suspended: stats.users.suspended })
+            : admin_dashboard_users_hint({ added: stats.users.newThisWeek })}
+        />
+        <StatCard
+          label={admin_posts_title()}
+          value={String(stats.posts.total)}
+          hint={admin_dashboard_posts_hint({ published: stats.posts.published, drafts: stats.posts.draft })}
+        />
+        <StatCard
+          label={admin_user_items()}
+          value={String(stats.items.total)}
+          hint={admin_dashboard_items_hint({ active: stats.items.active })}
+        />
+        <StatCard
+          label={admin_dashboard_active_users()}
+          value={String(stats.users.active)}
+          hint={admin_dashboard_share_hint({ percent: share(stats) })}
+        />
+      </StatGrid>
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>{admin_common_recent_activity()}</Card.Title>
+          <Card.Action>
+            <Button variant="link" href="/admin/audit">{admin_dashboard_view_all()}</Button>
+          </Card.Action>
+        </Card.Header>
+        <Card.Content>
+          {#if stats.audit.length === 0}
+            <EmptyState size="inline" title={admin_dashboard_no_activity()} />
+          {:else}
+            <ul class="divide-border divide-y">
+              {#each stats.audit as entry (entry.id)}
+                <li class="flex items-center justify-between gap-3 py-3 text-sm">
                   <div>
-                    <p class="text-[13px] text-text-primary">
+                    <p>
                       <span class="font-medium">{entry.userName}</span>
-                      <span class="ms-1 {getActionColor(entry.action)}">{formatAction(entry.action)}</span>
+                      <span class="text-muted-foreground ms-1">{actionLabels[entry.action]?.() ?? entry.action}</span>
                     </p>
                     {#if entry.entityType}
-                      <p class="text-[11px] text-text-subtle">{entry.entityType}</p>
+                      <p class="text-muted-foreground text-xs">{entry.entityType}</p>
                     {/if}
                   </div>
-                </div>
-                <span class="shrink-0 text-[11px] text-text-faint">{formatTimeAgo(entry.createdAt)}</span>
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/if}
-    </div>
-  {/if}
-</div>
+                  <span class="text-muted-foreground shrink-0 text-xs">{timeAgo(entry.createdAt)}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    {/if}
+  </div>
+</AppPage>

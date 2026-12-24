@@ -1,0 +1,19 @@
+import type { RequestHandler } from "./$types";
+
+import { formFile } from "#lib/domains/media/request.server.ts";
+import { uploadFile } from "#lib/domains/media/uploads.server.ts";
+import { apiEndpoint } from "#lib/server/http/errors.server.ts";
+import { rateLimitRule, routeSecurity, UPLOAD_BODY_LIMIT_BYTES } from "#lib/server/http/route-meta.server.ts";
+import { validateImageUpload } from "#lib/server/upload.ts";
+
+export const _security = routeSecurity("POST", {
+  access: "admin",
+  rateLimit: rateLimitRule("upload", 10),
+  bodyLimitBytes: UPLOAD_BODY_LIMIT_BYTES,
+});
+
+export const POST: RequestHandler = apiEndpoint(async (event) => {
+  const file = await formFile(event, "file");
+  const { key, url } = await uploadFile(event.locals.deps, file, { validate: validateImageUpload });
+  return Response.json({ key, url }, { status: 201 });
+});

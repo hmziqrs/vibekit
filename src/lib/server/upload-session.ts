@@ -1,39 +1,45 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
-import { uploadSession } from '$lib/server/db/schema'
-import type { DrizzleDb } from '$lib/server/services/types'
-import { uuid } from '$lib/server/uuid'
-import { and, desc, eq, lt } from 'drizzle-orm'
+import type { Db } from "#lib/server/db/client.server.ts";
+import { uploadSession } from "#lib/server/db/tables/index.ts";
+import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
+import { ApiError } from "#lib/server/http/errors.server.ts";
+import { uuid } from "#lib/server/uuid.ts";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
-const MAX_FILE_SIZE = 500 * 1024 * 1024 // 500MB
-const MIN_CHUNK_SIZE = 1024 * 1024 // 1MB
-const MAX_CHUNK_SIZE = 50 * 1024 * 1024 // 50MB
-const CHUNK_TEMP_DIR = process.env.CHUNK_TEMP_DIR ?? 'data/chunks'
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const ASSEMBLY_LEASE_MS = 5 * 60 * 1000;
+const MAX_FILE_SIZE = 500 * 1024 * 1024;
+const MIN_CHUNK_SIZE = 1024 * 1024;
+const MAX_CHUNK_SIZE = 50 * 1024 * 1024;
+
+function chunkDirectory(sessionId: string): string {
+  return join(Bun.env["CHUNK_TEMP_DIR"] ?? "data/chunks", sessionId);
+}
 
 export async function createUploadSession(
-  db: DrizzleDb,
+  db: Db,
   input: {
-    chunkSize: number
-    fileName: string
-    fileSize: number
-    fileType: string
-    userId: string
-  }
+    chunkSize: number;
+    fileName: string;
+    fileSize: number;
+    fileType: string;
+    userId: string;
+  },
 ) {
   if (input.fileSize > MAX_FILE_SIZE) {
-    throw new Error(`File size exceeds maximum of ${MAX_FILE_SIZE / 1024 / 1024}MB`)
+    throw new Error(`File size exceeds maximum of ${MAX_FILE_SIZE / 1024 / 1024}MB`);
   }
   if (input.chunkSize < MIN_CHUNK_SIZE || input.chunkSize > MAX_CHUNK_SIZE) {
     throw new Error(
-      `Chunk size must be between ${MIN_CHUNK_SIZE / 1024 / 1024}MB and ${MAX_CHUNK_SIZE / 1024 / 1024}MB`
-    )
+      `Chunk size must be between ${MIN_CHUNK_SIZE / 1024 / 1024}MB and ${MAX_CHUNK_SIZE / 1024 / 1024}MB`,
+    );
   }
 
-  const totalChunks = Math.ceil(input.fileSize / input.chunkSize)
-  const id = uuid()
-  const now = new Date()
+  const totalChunks = Math.ceil(input.fileSize / input.chunkSize);
+  const id = uuid();
+  const now = new Date();
 
   await db.insert(uploadSession).values({
     chunkSize: input.chunkSize,
@@ -42,159 +48,169 @@ export async function createUploadSession(
     fileSize: input.fileSize,
     fileType: input.fileType,
     id,
-    status: 'pending',
+    status: "pending",
     totalChunks,
     userId: input.userId,
-  })
+  });
 
   return {
     chunkSize: input.chunkSize,
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
     id,
     totalChunks,
-  }
+  };
 }
 
-export async function getUploadSession(db: DrizzleDb, sessionId: string) {
-  const rows = await db.select().from(uploadSession).where(eq(uploadSession.id, sessionId))
-  return (rows[0] as Record<string, unknown> | undefined) ?? null
+export async function getUploadSession(db: Db, sessionId: string) {
+  const rows = await db.select().from(uploadSession).where(eq(uploadSession.id, sessionId));
+  return (rows[0] as Record<string, unknown> | undefined) ?? null;
 }
 
-export async function recordChunk(
-  db: DrizzleDb,
-  input: { sessionId: string; chunkIndex: number },
-  chunkData?: Uint8Array
-) {
-  const { sessionId, chunkIndex } = input
-  // Validate sessionId format to prevent path traversal in temp directory
+export async function recordChunk(db: Db, input: { sessionId: string; chunkIndex: number }, chunkData?: Uint8Array) {
+  const { sessionId, chunkIndex } = input;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
-    throw new Error('Invalid session ID format')
+    throw new BadRequestError("Invalid session ID format");
   }
-  const session = await getUploadSession(db, sessionId)
-  if (!session) throw new Error('Upload session not found')
-  if (session.status === 'expired') throw new Error('Upload session has expired')
-  if (session.status === 'complete') throw new Error('Upload session already completed')
-
-  const receivedChunks = (session.receivedChunks as number[]) ?? []
-  if (receivedChunks.includes(chunkIndex)) {
-    return { complete: false, receivedChunks, totalChunks: session.totalChunks as number }
+  const session = await getUploadSession(db, sessionId);
+  if (!session) throw new NotFoundError("Upload session not found");
+  const expiresAt = session.expiresAt as Date | undefined;
+  if (session.status === "expired" || (expiresAt && expiresAt < new Date())) {
+    throw new ApiError(410, "gone", "Upload session has expired");
   }
+  if (session.status === "complete" || session.status === "assembling")
+    throw new ConflictError("Upload session already completed");
 
-  // Store chunk data to temp directory if provided
+  const totalChunks = session.totalChunks as number;
+  const receivedChunks = (session.receivedChunks as number[]) ?? [];
+  if (receivedChunks.includes(chunkIndex)) return { complete: false, receivedChunks, totalChunks };
+
   if (chunkData) {
-    const sessionDir = join(CHUNK_TEMP_DIR, sessionId)
-    await mkdir(sessionDir, { recursive: true })
-    await writeFile(join(sessionDir, `${chunkIndex}.chunk`), chunkData)
+    const sessionDir = chunkDirectory(sessionId);
+    await mkdir(sessionDir, { recursive: true });
+    await writeFile(join(sessionDir, `${chunkIndex}.chunk`), chunkData);
   }
 
-  const updatedChunks = [...receivedChunks, chunkIndex].toSorted((a, b) => a - b)
-  const totalChunks = session.totalChunks as number
-  const isComplete = updatedChunks.length === totalChunks
-
+  const merged = sql`(select value from json_each(coalesce(${uploadSession.receivedChunks}, '[]')) union select ${chunkIndex})`;
   await db
     .update(uploadSession)
     .set({
-      receivedChunks: updatedChunks,
-      status: isComplete ? 'complete' : 'uploading',
+      receivedChunks: sql`(select json_group_array(value) from (select value from ${merged} order by value))`,
+      status: sql`case when (select count(*) from ${merged}) >= ${uploadSession.totalChunks} then 'complete' else 'uploading' end`,
       updatedAt: new Date(),
     })
-    .where(eq(uploadSession.id, sessionId))
+    .where(eq(uploadSession.id, sessionId));
 
-  return { complete: isComplete, receivedChunks: updatedChunks, totalChunks }
+  const current = await getUploadSession(db, sessionId);
+  const stored = (current?.receivedChunks as number[] | undefined) ?? [];
+  const updatedChunks = [...new Set([...stored, chunkIndex])].toSorted((a, b) => a - b);
+  return { complete: updatedChunks.length >= totalChunks, receivedChunks: updatedChunks, totalChunks };
 }
 
-export async function completeUploadSession(db: DrizzleDb, sessionId: string, storageKey: string) {
+export function claimAssembly(db: Db, sessionId: string): boolean {
+  const abandoned = and(
+    eq(uploadSession.status, "assembling"),
+    lt(uploadSession.updatedAt, new Date(Date.now() - ASSEMBLY_LEASE_MS)),
+  );
+  const claimed = db
+    .update(uploadSession)
+    .set({ status: "assembling", updatedAt: new Date() })
+    .where(
+      and(
+        eq(uploadSession.id, sessionId),
+        isNull(uploadSession.storageKey),
+        or(eq(uploadSession.status, "complete"), abandoned),
+      ),
+    )
+    .returning({ id: uploadSession.id })
+    .all();
+  return claimed.length > 0;
+}
+
+export function releaseAssembly(db: Db, sessionId: string): void {
+  db.update(uploadSession)
+    .set({ status: "complete", updatedAt: new Date() })
+    .where(and(eq(uploadSession.id, sessionId), eq(uploadSession.status, "assembling")))
+    .run();
+}
+
+export async function completeUploadSession(db: Db, sessionId: string, storageKey: string) {
   await db
     .update(uploadSession)
-    .set({ status: 'complete', storageKey, updatedAt: new Date() })
-    .where(eq(uploadSession.id, sessionId))
+    .set({ status: "complete", storageKey, updatedAt: new Date() })
+    .where(eq(uploadSession.id, sessionId));
 }
 
-export async function failUploadSession(db: DrizzleDb, sessionId: string) {
+export async function failUploadSession(db: Db, sessionId: string) {
   await db
     .update(uploadSession)
-    .set({ status: 'failed', updatedAt: new Date() })
-    .where(eq(uploadSession.id, sessionId))
+    .set({ status: "failed", updatedAt: new Date() })
+    .where(eq(uploadSession.id, sessionId));
 }
 
-export async function listUploadSessions(
-  db: DrizzleDb,
-  userId: string,
-  options?: { status?: string }
-) {
-  const conditions = [eq(uploadSession.userId, userId)]
+export async function listUploadSessions(db: Db, userId: string, options?: { status?: string }) {
+  const conditions = [eq(uploadSession.userId, userId)];
   if (options?.status) {
     conditions.push(
-      eq(
-        uploadSession.status,
-        options.status as 'complete' | 'expired' | 'failed' | 'pending' | 'uploading'
-      )
-    )
+      eq(uploadSession.status, options.status as "complete" | "expired" | "failed" | "pending" | "uploading"),
+    );
   }
   return db
     .select()
     .from(uploadSession)
     .where(and(...conditions))
-    .orderBy(desc(uploadSession.createdAt))
+    .orderBy(desc(uploadSession.createdAt));
 }
 
-export async function cleanupExpiredSessions(db: DrizzleDb) {
-  const now = new Date()
+export async function cleanupExpiredSessions(db: Db) {
+  const now = new Date();
   await db
     .update(uploadSession)
-    .set({ status: 'expired', updatedAt: new Date() })
-    .where(lt(uploadSession.expiresAt, now))
+    .set({ status: "expired", updatedAt: new Date() })
+    .where(and(lt(uploadSession.expiresAt, now), isNull(uploadSession.storageKey)));
 }
 
-export async function deleteUploadSession(db: DrizzleDb, sessionId: string) {
-  await db.delete(uploadSession).where(eq(uploadSession.id, sessionId))
+export async function deleteUploadSession(db: Db, sessionId: string) {
+  await db.delete(uploadSession).where(eq(uploadSession.id, sessionId));
 }
 
 export function getUploadProgress(session: Record<string, unknown>) {
-  const received = (session.receivedChunks as number[]) ?? []
-  const total = session.totalChunks as number
+  const received = (session.receivedChunks as number[]) ?? [];
+  const total = session.totalChunks as number;
   return {
     percent: total > 0 ? Math.round((received.length / total) * 100) : 0,
     receivedChunks: received.length,
     totalChunks: total,
-  }
+  };
 }
 
-export async function assembleChunks(db: DrizzleDb, sessionId: string): Promise<Uint8Array | null> {
-  const session = await getUploadSession(db, sessionId)
-  if (!session || session.status !== 'complete') return null
+export async function assembleChunks(db: Db, sessionId: string): Promise<Uint8Array | null> {
+  const session = await getUploadSession(db, sessionId);
+  if (!session || (session.status !== "complete" && session.status !== "assembling")) return null;
 
-  const receivedChunks = (session.receivedChunks as number[]) ?? []
-  const sessionDir = join(CHUNK_TEMP_DIR, sessionId)
+  const receivedChunks = (session.receivedChunks as number[]) ?? [];
+  const sessionDir = chunkDirectory(sessionId);
 
-  const parts: Uint8Array[] = []
-  for (const idx of receivedChunks) {
-    try {
-      // oxlint-disable-next-line no-await-in-loop
-      const data = await readFile(join(sessionDir, `${idx}.chunk`))
-      parts.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
-    } catch {
-      return null
-    }
+  let parts: Uint8Array[];
+  try {
+    parts = await Promise.all(receivedChunks.map((index) => readFile(join(sessionDir, `${index}.chunk`))));
+  } catch {
+    return null;
   }
 
-  // Combine all chunks into a single buffer
-  const totalLength = parts.reduce((sum, p) => sum + p.length, 0)
-  const assembled = new Uint8Array(totalLength)
-  let offset = 0
+  const totalLength = parts.reduce((sum, p) => sum + p.length, 0);
+  const assembled = new Uint8Array(totalLength);
+  let offset = 0;
   for (const part of parts) {
-    assembled.set(part, offset)
-    offset += part.length
+    assembled.set(part, offset);
+    offset += part.length;
   }
 
-  return assembled
+  return assembled;
 }
 
 export async function cleanupChunks(sessionId: string) {
-  const sessionDir = join(CHUNK_TEMP_DIR, sessionId)
+  const sessionDir = chunkDirectory(sessionId);
   try {
-    await rm(sessionDir, { force: true, recursive: true })
-  } catch {
-    // Directory may not exist
-  }
+    await rm(sessionDir, { force: true, recursive: true });
+  } catch {}
 }

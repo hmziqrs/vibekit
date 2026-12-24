@@ -1,203 +1,165 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createKey, createUser, deps, ORIGIN, send, sessionCookie } from "#root/tests/http/gateway-harness.ts";
+import { describe, expect, it } from "bun:test";
 
-vi.mock('$lib/server/db/schema', () => ({
-  pushSubscription: {
-    auth: 'auth',
-    createdAt: 'createdAt',
-    endpoint: 'endpoint',
-    id: 'id',
-    p256dh: 'p256dh',
-    userAgent: 'userAgent',
-    userId: 'userId',
-  },
-}))
+import { uploadAvatar } from "#lib/domains/media/uploads.server.ts";
+import { resolveRedirectUrl } from "#lib/server/billing/stripe.ts";
+import { pushSubscription } from "#lib/server/db/tables/index.ts";
+import { getUserPushSubscriptions } from "#lib/server/push.ts";
 
-describe('route security checks', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+async function call(userId: string, path: string, method = "GET", body?: unknown) {
+  const text = body === undefined ? "" : JSON.stringify(body);
+  return send(path, {
+    method,
+    ...(text ? { body: text } : {}),
+    headers: {
+      cookie: sessionCookie(userId),
+      origin: ORIGIN,
+      ...(method === "GET" ? {} : { "content-length": String(Buffer.byteLength(text)) }),
+      ...(text ? { "content-type": "application/json" } : {}),
+    },
+  });
+}
 
-  describe('push unsubscribe ownership', () => {
-    it('allows unsubscribe when endpoint belongs to user', async () => {
-      const { unsubscribeFromPush } = await import('$lib/server/push')
-      const deleteFn = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
-      const db = { delete: deleteFn } as never
-      await unsubscribeFromPush(db, 'https://push.example.com/sub/user1-endpoint')
-      expect(deleteFn).toHaveBeenCalled()
-    })
+function addSubscription(userId: string): string {
+  const endpoint = `https://push.example.com/sub/${Bun.randomUUIDv7()}`;
+  deps.db.insert(pushSubscription).values({ userId, endpoint, auth: "a", p256dh: "k" }).run();
+  return endpoint;
+}
 
-    it('subscription list returns only user subscriptions', async () => {
-      const { getUserPushSubscriptions } = await import('$lib/server/push')
-      const userSubs = [
-        { endpoint: 'https://push.example.com/sub/a', id: 'sub-1', userId: 'user-1' },
-      ]
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue(userSubs),
-            }),
-          }),
-        }),
-      } as never
-      const result = await getUserPushSubscriptions(db, 'user-1')
-      expect(result).toHaveLength(1)
-      expect(result[0].userId).toBe('user-1')
-    })
+describe("push unsubscribe ownership", () => {
+  const unsubscribe = (userId: string, endpoint: string) => call(userId, "/api/push/unsubscribe", "POST", { endpoint });
 
-    it('returns empty array for user with no subscriptions', async () => {
-      const { getUserPushSubscriptions } = await import('$lib/server/push')
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue([]),
-            }),
-          }),
-        }),
-      } as never
-      const result = await getUserPushSubscriptions(db, 'user-no-subs')
-      expect(result).toHaveLength(0)
-    })
-  })
+  it("lets the owner unsubscribe and nobody else", async () => {
+    const owner = createUser();
+    const endpoint = addSubscription(owner);
 
-  describe('billing portal returnUrl validation', () => {
-    it('accepts relative path returnUrl', () => {
-      const returnUrl = '/app/settings/billing'
-      const isValid = returnUrl.startsWith('/')
-      expect(isValid).toBe(true)
-    })
+    expect((await unsubscribe(createUser(), endpoint)).status).toBe(404);
+    expect(await getUserPushSubscriptions(deps.db, owner)).toHaveLength(1);
+    expect((await unsubscribe(owner, endpoint)).status).toBe(200);
+    expect(await getUserPushSubscriptions(deps.db, owner)).toEqual([]);
+  });
 
-    it('accepts same-origin returnUrl', () => {
-      const origin = 'https://app.vibekit.dev'
-      const returnUrl = 'https://app.vibekit.dev/settings'
-      const isValid = returnUrl.startsWith('/') || returnUrl.startsWith(origin)
-      expect(isValid).toBe(true)
-    })
+  it("lists only the caller's subscriptions", async () => {
+    const owner = createUser();
+    const endpoint = addSubscription(owner);
+    addSubscription(createUser());
 
-    it('rejects external URL returnUrl', () => {
-      const origin = 'https://app.vibekit.dev'
-      const returnUrl = 'https://evil.com/phishing'
-      const isValid = returnUrl.startsWith('/') || returnUrl.startsWith(origin)
-      expect(isValid).toBe(false)
-    })
+    const response = await call(owner, "/api/push/subscriptions");
 
-    it('rejects javascript: protocol returnUrl', () => {
-      const origin = 'https://app.vibekit.dev'
-      const returnUrl = 'javascript:alert(1)'
-      const isValid = returnUrl.startsWith('/') || returnUrl.startsWith(origin)
-      expect(isValid).toBe(false)
-    })
+    expect(await response.json()).toMatchObject({ subscriptions: [{ endpoint }] });
+  });
 
-    it('rejects protocol-relative URL returnUrl', () => {
-      const origin = 'https://app.vibekit.dev'
-      const returnUrl = '//evil.com/phishing'
-      // Protocol-relative URLs start with // but not a single /
-      const isRelative = returnUrl.startsWith('/') && !returnUrl.startsWith('//')
-      const isSameOrigin = returnUrl.startsWith(origin)
-      const isValid = isRelative || isSameOrigin
-      expect(isValid).toBe(false)
-    })
-  })
+  it("returns an empty list for a user with no subscriptions", async () => {
+    const response = await call(createUser(), "/api/push/subscriptions");
 
-  describe('media key path validation', () => {
-    it('accepts valid blog media keys', () => {
-      const key = 'blog/images/photo.jpg'
-      expect(key.startsWith('blog/')).toBe(true)
-      expect(key).not.toContain('..')
-    })
+    expect(await response.json()).toEqual({ subscriptions: [] });
+  });
+});
 
-    it('rejects keys without blog/ prefix', () => {
-      const key = 'avatars/user-1.jpg'
-      expect(key.startsWith('blog/')).toBe(false)
-    })
+describe("billing return URL validation", () => {
+  const origin = "https://vibekit.link";
 
-    it('rejects path traversal attempts', () => {
-      const key = 'blog/../../etc/passwd'
-      expect(key.startsWith('blog/')).toBe(true)
-      expect(key).toContain('..')
-    })
+  it("accepts a relative path", () => {
+    expect(resolveRedirectUrl("/app/settings/billing", origin)).toBe(`${origin}/app/settings/billing`);
+  });
 
-    it('rejects double-encoded path traversal', () => {
-      const key = 'blog/..%2F..%2Fetc'
-      expect(key).toContain('..')
-    })
+  it("accepts a same-origin URL", () => {
+    expect(resolveRedirectUrl(`${origin}/settings`, origin)).toBe(`${origin}/settings`);
+  });
 
-    it('accepts nested blog paths', () => {
-      const key = 'blog/posts/2024/header.png'
-      expect(key.startsWith('blog/')).toBe(true)
-      expect(key).not.toContain('..')
-    })
-  })
+  it.each([
+    ["an external URL", "https://evil.example/phishing"],
+    ["a javascript: URL", "javascript:alert(1)"],
+    ["a protocol-relative URL", "//evil.example/phishing"],
+  ])("refuses %s", (_case, url) => {
+    expect(resolveRedirectUrl(url, origin)).toBeNull();
+  });
+});
 
-  describe('avatar extension sanitization', () => {
-    const allowedExts = ['jpg', 'jpeg', 'png', 'webp']
+describe("media key path validation", () => {
+  const admin = createUser({ role: "admin", twoFactorEnabled: true });
 
-    function sanitizeExt(filename: string): string {
-      const ext = filename.split('.').pop()?.toLowerCase() ?? 'jpg'
-      return allowedExts.includes(ext) ? ext : 'jpg'
-    }
+  async function remove(key: string): Promise<number> {
+    return (await call(admin, `/api/blog/media/${encodeURIComponent(key)}`, "DELETE")).status;
+  }
 
-    it('allows jpg extension', () => {
-      expect(sanitizeExt('photo.jpg')).toBe('jpg')
-    })
+  async function stored(key: string) {
+    await deps.storage.put(key, new Uint8Array([1]));
+    return key;
+  }
 
-    it('allows jpeg extension', () => {
-      expect(sanitizeExt('photo.jpeg')).toBe('jpeg')
-    })
+  it("deletes a valid blog media key", async () => {
+    const key = await stored("blog/images/photo.jpg");
 
-    it('allows png extension', () => {
-      expect(sanitizeExt('photo.png')).toBe('png')
-    })
+    expect(await remove(key)).toBe(200);
+    expect(await deps.storage.read(key)).toBeNull();
+  });
 
-    it('allows webp extension', () => {
-      expect(sanitizeExt('photo.webp')).toBe('webp')
-    })
+  it("lets only admins delete a key outside blog/", async () => {
+    const key = await stored("avatars/user-1.jpg");
 
-    it('rejects php extension', () => {
-      expect(sanitizeExt('image.php')).toBe('jpg')
-    })
+    const refused = await call(createUser(), `/api/blog/media/${encodeURIComponent(key)}`, "DELETE");
 
-    it('rejects svg extension', () => {
-      expect(sanitizeExt('icon.svg')).toBe('jpg')
-    })
+    expect(refused.status).toBe(403);
+    expect(await deps.storage.read(key)).not.toBeNull();
+  });
 
-    it('rejects exe extension', () => {
-      expect(sanitizeExt('payload.exe')).toBe('jpg')
-    })
+  it("refuses path traversal", async () => {
+    expect(await remove("blog/../../etc/passwd")).toBe(400);
+  });
 
-    it('rejects double extension', () => {
-      expect(sanitizeExt('image.php.jpg')).toBe('jpg')
-    })
+  it("refuses an encoded path traversal", async () => {
+    expect(await remove("blog/..%2F..%2Fetc")).toBe(400);
+  });
 
-    it('handles uppercase extensions', () => {
-      expect(sanitizeExt('photo.JPG')).toBe('jpg')
-    })
+  it("accepts a nested blog path", async () => {
+    expect(await remove(await stored("blog/posts/2024/header.png"))).toBe(200);
+  });
+});
 
-    it('handles no extension', () => {
-      expect(sanitizeExt('photo')).toBe('jpg')
-    })
-  })
+describe("avatar extension sanitization", () => {
+  const png = Uint8Array.fromBase64(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmMIQAAAABJRU5ErkJggg==",
+  );
+  const upload = (name: string) =>
+    uploadAvatar({ db: deps.db, storage: deps.storage }, createUser(), new File([png], name, { type: "image/png" }));
 
-  describe('api key ownership check pattern', () => {
-    it('detects key belongs to user', () => {
-      const userKeys = [
-        { id: 'key-1', name: 'My Key' },
-        { id: 'key-2', name: 'Other Key' },
-      ]
-      const requestedKey = 'key-1'
-      expect(userKeys.some((k) => k.id === requestedKey)).toBe(true)
-    })
+  it.each([
+    "photo.jpg",
+    "photo.jpeg",
+    "photo.png",
+    "photo.webp",
+    "image.php",
+    "icon.svg",
+    "payload.exe",
+    "image.php.jpg",
+    "photo.JPG",
+    "photo",
+  ])("takes the extension from the content, not from the name %s", async (name) => {
+    expect(await upload(name)).toMatch(/^\/cdn\/blog\/avatars\/[0-9a-f-]+\.png$/);
+  });
+});
 
-    it('detects key does not belong to user', () => {
-      const userKeys = [{ id: 'key-1', name: 'My Key' }]
-      const requestedKey = 'key-other-user'
-      expect(userKeys.some((k) => k.id === requestedKey)).toBe(false)
-    })
+describe("api key ownership", () => {
+  const revoke = (userId: string, id: string) => call(userId, `/api/api-keys/${id}/revoke`, "POST");
 
-    it('handles empty key list', () => {
-      const userKeys: { id: string }[] = []
-      expect(userKeys.some((k) => k.id === 'any-key')).toBe(false)
-    })
-  })
-})
+  it("lets the owner act on a key", async () => {
+    const owner = createUser();
+    const key = createKey(owner, ["read:items"]);
+
+    expect((await revoke(owner, key.id)).status).toBe(200);
+  });
+
+  it("hides another user's key", async () => {
+    const key = createKey(createUser(), ["read:items"]);
+    const other = createUser();
+
+    expect((await revoke(other, key.id)).status).toBe(404);
+  });
+
+  it("answers 404 when the user has no keys", async () => {
+    const response = await revoke(createUser(), Bun.randomUUIDv7());
+
+    expect(response.status).toBe(404);
+  });
+});

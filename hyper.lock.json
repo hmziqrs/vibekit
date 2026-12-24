@@ -1,0 +1,28 @@
+{
+  "commit": "909ba220cc7340204271e1f3a7d25ac4f542eccb",
+  "files": {
+    "LICENSE": "ebeb93f2197a3a368bbc029512c8ca707bfabe24024b59cfa6ac21892eca923f",
+    "adapters/bun.ts": "077312e3f16ebc8fa742c9848cb6276137eb897e9e7fa20fe4c83f9533c7d815",
+    "app.ts": "edfe4b7d65b3993f079bdacd96fcf90fdd769af2ec04e92e23aa66c4819da0e4",
+    "decorate.ts": "1d0469d0ee10ff1b5f18ed45d6da18e5df6d5ffe268978beea8d1fac91797cec",
+    "env.ts": "aff445f1f5da29c8a97c21a834b06ce87a5e828b9bef76ce0083daf05eeded0a",
+    "error.ts": "9885ff59ffa0a40c58604eecbf204d6d56185a9cb65080bb306f4552f291be3a",
+    "example.ts": "a2eb72f9af0d96bdeece06b35b2ee9eba3afede8c70e8d1b8cae1b46333ff3df",
+    "file.ts": "d4bb32c62d9778df1651dc9ed3b9f1a3538c81ed14704302c1369ad822b3c810",
+    "group.ts": "4df92a917a314fb935ae221b92d28d6577f1eb276e174f6a4edba6fd1b51f392",
+    "hash.ts": "82d786d8193fc9b927262dcc755969765b28a6ba47e8a17a621cbb6779af9569",
+    "hyper.ts": "c25b25c6cd2bd3f1b3e65556d11f27d2dfef4014963cfa3da3c77ab9d4a6c68c",
+    "index.ts": "971931ee6c54dbbad717bfd39552c4cddd4991a37645929a96f473d8340fcd10",
+    "infer.ts": "f00baa5e87627474c9941607a7b2428ffbe48404b5f55e93d724ad4a9a3be07a",
+    "middleware.ts": "4d997fe07cc578c265d31367f7d399a67daf530a64232671a0c0463f92fe3541",
+    "projection.ts": "806c7d2a267f4f7607d2d11aadeffdf9f9138da059e92a198e01948b92db5f1e",
+    "request.ts": "3f0d5d0e1b927bd1ce91fbfd25722d793f123e21c260ceee0a40f9d4bc249c86",
+    "resource.ts": "4b4e4f5fd0412fc350fc8f200d075c840ae8deb4dfa7c552dcbd7864e0522c17",
+    "response.ts": "7c7209bffec31e0568707a9be122030f2021d5471cb67889a4468232019cf51f",
+    "route.ts": "f243036949fdc97ccc2f63f5235d7f4c67e7518f4ddfe373363a87a0a3de31be",
+    "router.ts": "bd7a75254e6030bde2d33d9b61c493ab7c1f36980427d02373ef9ad4f47b9685",
+    "security.ts": "5c30035c6f65800824e751fa444d882f05348bd9e8d2a1b7bc02129bdbce7bf1",
+    "standard-schema.ts": "7308fd27af7f8fcb59e273f7b41efa76cd5a088dd7d44cba04ea1367f2aad230",
+    "types.ts": "37dabb1e0f267716b2167b574cb0f989ad068a8d18b5e1f1715144107c078b09"
+  }
+}

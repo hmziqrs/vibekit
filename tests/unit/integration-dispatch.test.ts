@@ -1,212 +1,95 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 
-describe('integration dispatch', () => {
-  it('dispatchToIntegrations sends to Slack and Discord', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
+import { integration, user } from "#lib/server/db/tables/index.ts";
+import type { SafeFetchInit } from "#lib/server/http/safe-fetch.server.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-    const mockIntegrations = [
-      { accessToken: 'slack-token', metadata: null, provider: 'slack' },
-      {
-        accessToken: 'discord-token',
-        metadata: { discordWebhookUrl: 'https://discord.com/api/webhooks/test' },
-        provider: 'discord',
-      },
-    ]
+process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";
 
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
+const pinned = mock((_url: string, _init: SafeFetchInit) => Promise.resolve(new Response("ok")));
+await mock.module("#lib/server/http/safe-fetch.server.ts", () => ({ safeFetch: pinned }));
+const { dispatchToIntegrations } = await import("#lib/server/integrations/dispatch.ts");
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
+const temporary = temporaryDatabase();
+afterAll(temporary.remove);
+const { db } = temporary;
+db.insert(user).values({ id: "user-1", name: "U", email: "u@example.test" }).run();
 
-    await dispatchToIntegrations(mockDb, 'user-1', {
-      body: 'Test body',
-      link: 'https://example.com',
-      title: 'Test notification',
-      type: 'info',
-    })
+const slack = spyOn(globalThis, "fetch");
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+beforeEach(() => {
+  db.delete(integration).run();
+  pinned.mockClear();
+  slack.mockReset();
+  slack.mockImplementation(Object.assign(() => Promise.resolve(new Response("ok")), fetch));
+});
+afterEach(() => slack.mockClear());
+afterAll(() => slack.mockRestore());
 
-    // Slack call
-    const slackCall = fetchSpy.mock.calls[0]
-    expect(slackCall[0]).toBe('https://slack.com/api/chat.postMessage')
-    const slackBody = JSON.parse(slackCall[1]?.body as string) as { blocks: unknown[] }
-    expect(slackBody.blocks.length).toBeGreaterThanOrEqual(2)
+const DISCORD_URL = "https://discord.com/api/webhooks/test";
 
-    // Discord call
-    const discordCall = fetchSpy.mock.calls[1]
-    expect(discordCall[0]).toBe('https://discord.com/api/webhooks/test')
+function connect(provider: string, metadata: Record<string, unknown> | null = null) {
+  db.insert(integration)
+    .values({ userId: "user-1", provider, accessToken: `${provider}-token`, metadata, scopes: [] })
+    .run();
+}
 
-    fetchSpy.mockRestore()
-  })
+const slackBody = () => JSON.parse(slack.mock.calls[0]?.[1]?.body as string) as { blocks: { type: string }[] };
 
-  it('skips providers that are not Slack or Discord', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
+describe("integration dispatch", () => {
+  it("dispatchToIntegrations sends to Slack and Discord", async () => {
+    connect("slack");
+    connect("discord", { discordWebhookUrl: DISCORD_URL });
+    await dispatchToIntegrations(db, "user-1", { body: "Test body", title: "Test notification", type: "info" });
+    expect(slack.mock.calls.map(([url]) => url)).toEqual(["https://slack.com/api/chat.postMessage"]);
+    expect(pinned.mock.calls.map(([url]) => url)).toEqual([DISCORD_URL]);
+    expect(slackBody().blocks.length).toBeGreaterThanOrEqual(2);
+  });
 
-    const mockIntegrations = [{ accessToken: 'gh-token', metadata: null, provider: 'github' }]
+  it("skips providers that are not Slack or Discord", async () => {
+    connect("github");
+    await dispatchToIntegrations(db, "user-1", { title: "Test" });
+    expect(slack).not.toHaveBeenCalled();
+    expect(pinned).not.toHaveBeenCalled();
+  });
 
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
+  it("skips Discord when metadata has no webhook URL", async () => {
+    connect("discord");
+    await dispatchToIntegrations(db, "user-1", { title: "Test" });
+    expect(pinned).not.toHaveBeenCalled();
+  });
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+  it("handles Slack API failure gracefully", async () => {
+    connect("slack");
+    slack.mockImplementation(Object.assign(() => Promise.reject(new Error("Network timeout")), fetch));
+    const output = spyOn(process.stdout, "write").mockImplementation(() => true);
+    await expect(dispatchToIntegrations(db, "user-1", { title: "Test" })).resolves.toBeUndefined();
+    expect(output.mock.calls.join()).toContain("Slack message dispatch error");
+    output.mockRestore();
+  });
 
-    await dispatchToIntegrations(mockDb, 'user-1', { title: 'Test' })
+  it("handles no integrations gracefully", async () => {
+    await dispatchToIntegrations(db, "user-1", { title: "Test" });
+    expect(slack).not.toHaveBeenCalled();
+    expect(pinned).not.toHaveBeenCalled();
+  });
 
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
-  })
+  it("formats Slack Block Kit message with header, body, and link", async () => {
+    connect("slack");
+    await dispatchToIntegrations(db, "user-1", {
+      body: "Something happened",
+      link: "https://app.example.com",
+      title: "Alert",
+      type: "warning",
+    });
+    expect(slackBody().blocks.map((block) => block.type)).toEqual(["header", "section", "section", "actions"]);
+  });
 
-  it('skips Discord when metadata has no webhook URL', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
-
-    const mockIntegrations = [{ accessToken: 'discord-token', metadata: null, provider: 'discord' }]
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-
-    await dispatchToIntegrations(mockDb, 'user-1', { title: 'Test' })
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
-  })
-
-  it('handles Slack API failure gracefully', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
-
-    const mockIntegrations = [{ accessToken: 'slack-token', metadata: null, provider: 'slack' }]
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network timeout'))
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    // Should not throw
-    await dispatchToIntegrations(mockDb, 'user-1', { title: 'Test' })
-
-    expect(errorSpy).toHaveBeenCalled()
-
-    fetchSpy.mockRestore()
-    errorSpy.mockRestore()
-  })
-
-  it('handles no integrations gracefully', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue([]),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-
-    await dispatchToIntegrations(mockDb, 'user-1', { title: 'Test' })
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
-  })
-
-  it('formats Slack Block Kit message with header, body, and link', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
-
-    const mockIntegrations = [{ accessToken: 'slack-token', metadata: null, provider: 'slack' }]
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
-
-    await dispatchToIntegrations(mockDb, 'user-1', {
-      body: 'Something happened',
-      link: 'https://app.example.com',
-      title: 'Alert',
-      type: 'warning',
-    })
-
-    const slackCall = fetchSpy.mock.calls[0]
-    const body = JSON.parse(slackCall[1]?.body as string) as {
-      blocks: Array<{ type: string; text?: { text: string } }>
-    }
-    // Header + section + body section + actions
-    expect(body.blocks).toHaveLength(4)
-    expect(body.blocks[0].type).toBe('header')
-    expect(body.blocks[1].type).toBe('section')
-    expect(body.blocks[2].type).toBe('section')
-    expect(body.blocks[3].type).toBe('actions')
-
-    fetchSpy.mockRestore()
-  })
-
-  it('formats Discord embed with correct color for type', async () => {
-    const { dispatchToIntegrations } = await import('$lib/server/integrations/dispatch')
-
-    const mockIntegrations = [
-      {
-        accessToken: 'discord-token',
-        metadata: { discordWebhookUrl: 'https://discord.com/api/webhooks/test' },
-        provider: 'discord',
-      },
-    ]
-
-    const mockSelect = vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(mockIntegrations),
-      }),
-    })
-    const mockDb = {
-      select: mockSelect,
-    } as never
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'))
-
-    await dispatchToIntegrations(mockDb, 'user-1', {
-      title: 'Error alert',
-      type: 'error',
-    })
-
-    const discordCall = fetchSpy.mock.calls[0]
-    const body = JSON.parse(discordCall[1]?.body as string) as {
-      embeds: Array<{ color: number; title: string }>
-    }
-    expect(body.embeds[0].color).toBe(0xef4444) // error red
-    expect(body.embeds[0].title).toContain('Error alert')
-
-    fetchSpy.mockRestore()
-  })
-})
+  it("formats Discord embed with correct color for type", async () => {
+    connect("discord", { discordWebhookUrl: DISCORD_URL });
+    await dispatchToIntegrations(db, "user-1", { title: "Error alert", type: "error" });
+    const sent = JSON.parse(String(pinned.mock.calls[0]?.[1].body)) as { embeds: { color: number; title: string }[] };
+    expect(sent.embeds[0]?.color).toBe(0xef4444);
+    expect(sent.embeds[0]?.title).toContain("Error alert");
+  });
+});

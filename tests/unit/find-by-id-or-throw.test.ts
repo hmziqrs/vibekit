@@ -1,141 +1,96 @@
-import { findByIdOrThrow } from '$lib/server/db'
-import { user } from '$lib/server/db/schema'
-import { isNull } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from "bun:test";
+import { isNull } from "drizzle-orm";
 
-import { createMockDb } from '../helpers/mock-db'
+import { findByIdOrThrow } from "#lib/server/db/helpers.server.ts";
+import { user } from "#lib/server/db/tables/index.ts";
+import { NotFoundError } from "#lib/server/errors.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-describe('findByIdOrThrow', () => {
-  describe('found', () => {
-    it('returns the row when found', async () => {
-      const mockUser = { id: 'user-1', name: 'Test', email: 'test@test.com' }
-      const { db } = createMockDb({ getResult: mockUser })
+const temporary = temporaryDatabase();
+afterAll(temporary.remove);
+const { db } = temporary;
 
-      const result = await findByIdOrThrow(db, user, 'user-1')
+const UUID = "01901234-5678-7abc-def0-123456789abc";
 
-      expect(result).toBe(mockUser)
-    })
+db.insert(user)
+  .values([
+    { id: "user-1", name: "Test", email: "test@example.test", role: "admin" },
+    { id: UUID, name: "Uuid", email: "uuid@example.test" },
+    { id: "gone", name: "Gone", email: "gone@example.test", deletedAt: new Date() },
+  ])
+  .run();
 
-    it('returns row with all columns', async () => {
-      const mockUser = { id: 'user-1', name: 'Test', email: 'test@test.com', role: 'admin' }
-      const { db } = createMockDb({ getResult: mockUser })
+const live = { where: isNull(user.deletedAt) };
 
-      const result = await findByIdOrThrow(db, user, 'user-1')
+describe("findByIdOrThrow", () => {
+  describe("found", () => {
+    it("returns the row when found", async () => {
+      expect((await findByIdOrThrow(db, user, "user-1")).email).toBe("test@example.test");
+    });
 
-      expect(result.id).toBe('user-1')
-      expect(result.name).toBe('Test')
-      expect(result.email).toBe('test@test.com')
-      expect(result.role).toBe('admin')
-    })
+    it("returns row with all columns", async () => {
+      const row = await findByIdOrThrow(db, user, "user-1");
+      expect(row).toMatchObject({ id: "user-1", name: "Test", email: "test@example.test", role: "admin" });
+      expect(Object.keys(row)).toEqual(Object.keys(user).filter((column) => column in row));
+    });
 
-    it('calls select().from().where().get() chain', async () => {
-      const mockUser = { id: 'user-1', name: 'Test' }
-      const { db, mocks } = createMockDb({ getResult: mockUser })
+    it("reads from the table it is given", async () => {
+      await expect(findByIdOrThrow(db, user, "user-1")).resolves.toMatchObject({ name: "Test" });
+    });
 
-      await findByIdOrThrow(db, user, 'user-1')
+    it("picks the row with the asked id", async () => {
+      expect((await findByIdOrThrow(db, user, UUID)).name).toBe("Uuid");
+    });
+  });
 
-      expect(mocks.selectFn).toHaveBeenCalled()
-      expect(mocks.fromFn).toHaveBeenCalledWith(user)
-      expect(mocks.whereFn).toHaveBeenCalled()
-      expect(mocks.getFn).toHaveBeenCalled()
-    })
+  describe("not found", () => {
+    it("throws NotFoundError when no row matches", async () => {
+      await expect(findByIdOrThrow(db, user, "nonexistent")).rejects.toBeInstanceOf(NotFoundError);
+    });
 
-    it('passes id to where condition', async () => {
-      const mockUser = { id: 'user-1', name: 'Test' }
-      const { db, mocks } = createMockDb({ getResult: mockUser })
+    it("uses the default message", async () => {
+      await expect(findByIdOrThrow(db, user, "missing")).rejects.toThrow("Not found");
+    });
 
-      await findByIdOrThrow(db, user, 'user-1')
+    it("throws with custom message", async () => {
+      await expect(findByIdOrThrow(db, user, "nonexistent", { message: "User not found" })).rejects.toThrow(
+        "User not found",
+      );
+    });
+  });
 
-      const whereArg = mocks.whereFn.mock.calls[0][0]
-      expect(whereArg).toBeDefined()
-    })
-  })
+  describe("with extra where conditions", () => {
+    it("returns a row that satisfies the extra condition", async () => {
+      expect((await findByIdOrThrow(db, user, "user-1", live)).id).toBe("user-1");
+    });
 
-  describe('not found', () => {
-    it('throws NotFoundError when row is null', async () => {
-      const { db } = createMockDb({ getResult: null })
+    it("throws NotFoundError when the row fails the extra condition", async () => {
+      await expect(findByIdOrThrow(db, user, "gone", live)).rejects.toThrow("Not found");
+    });
 
-      await expect(findByIdOrThrow(db, user, 'nonexistent')).rejects.toThrow('Not found')
-    })
+    it("throws with custom message and extra conditions", async () => {
+      await expect(findByIdOrThrow(db, user, "gone", { ...live, message: "Active user not found" })).rejects.toThrow(
+        "Active user not found",
+      );
+    });
+  });
 
-    it('throws NotFoundError when row is undefined', async () => {
-      const { db } = createMockDb({ getResult: undefined })
+  describe("edge cases", () => {
+    it("handles empty string id", async () => {
+      await expect(findByIdOrThrow(db, user, "")).rejects.toThrow("Not found");
+    });
 
-      await expect(findByIdOrThrow(db, user, 'nonexistent')).rejects.toThrow('Not found')
-    })
+    it("handles UUID format id", async () => {
+      expect((await findByIdOrThrow(db, user, UUID)).id).toBe(UUID);
+    });
 
-    it('throws with custom message', async () => {
-      const { db } = createMockDb({ getResult: null })
+    it("handles special characters in id", async () => {
+      await expect(findByIdOrThrow(db, user, "'; DROP TABLE users;--")).rejects.toThrow("Not found");
+      expect((await findByIdOrThrow(db, user, "user-1")).id).toBe("user-1");
+    });
 
-      await expect(
-        findByIdOrThrow(db, user, 'nonexistent', { message: 'User not found' })
-      ).rejects.toThrow('User not found')
-    })
-  })
-
-  describe('with extra where conditions', () => {
-    it('passes extra conditions to query', async () => {
-      const mockUser = { id: 'user-1', name: 'Test' }
-      const { db, mocks } = createMockDb({ getResult: mockUser })
-
-      const result = await findByIdOrThrow(db, user, 'user-1', {
-        where: isNull(user.deletedAt),
-      })
-
-      expect(result).toBe(mockUser)
-      expect(mocks.whereFn).toHaveBeenCalledTimes(1)
-    })
-
-    it('throws NotFoundError with extra conditions when not found', async () => {
-      const { db } = createMockDb({ getResult: null })
-
-      await expect(
-        findByIdOrThrow(db, user, 'nonexistent', {
-          where: isNull(user.deletedAt),
-        })
-      ).rejects.toThrow('Not found')
-    })
-
-    it('throws with custom message and extra conditions', async () => {
-      const { db } = createMockDb({ getResult: null })
-
-      await expect(
-        findByIdOrThrow(db, user, 'nonexistent', {
-          message: 'Active user not found',
-          where: isNull(user.deletedAt),
-        })
-      ).rejects.toThrow('Active user not found')
-    })
-  })
-
-  describe('edge cases', () => {
-    it('handles empty string id', async () => {
-      const { db } = createMockDb({ getResult: null })
-
-      await expect(findByIdOrThrow(db, user, '')).rejects.toThrow('Not found')
-    })
-
-    it('handles UUID format id', async () => {
-      const uuid = '01901234-5678-7abc-def0-123456789abc'
-      const mockUser = { id: uuid, name: 'Test' }
-      const { db } = createMockDb({ getResult: mockUser })
-
-      const result = await findByIdOrThrow(db, user, uuid)
-
-      expect(result.id).toBe(uuid)
-    })
-
-    it('handles special characters in id', async () => {
-      const { db } = createMockDb({ getResult: null })
-
-      await expect(findByIdOrThrow(db, user, "'; DROP TABLE users;--")).rejects.toThrow('Not found')
-    })
-
-    it('handles very long id string', async () => {
-      const longId = 'a'.repeat(1000)
-      const { db } = createMockDb({ getResult: null })
-
-      await expect(findByIdOrThrow(db, user, longId)).rejects.toThrow('Not found')
-    })
-  })
-})
+    it("handles very long id string", async () => {
+      await expect(findByIdOrThrow(db, user, "a".repeat(1000))).rejects.toThrow("Not found");
+    });
+  });
+});

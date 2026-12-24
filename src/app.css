@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "@hmziqrs/brand-svelte/styles/kit.css";
+@import "@fontsource-variable/onest";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/noto-sans-arabic";
+@import "@hmziqrs/brand-core/theme.css";
+@import "highlight.js/styles/github-dark-dimmed.css";
+@source "../node_modules/@hmziqrs/brand-core/dist";
+@source "../node_modules/@hmziqrs/brand-svelte/dist";
+
+[data-slot="newsletter-band"] [data-newsletter-message] {
+  color: inherit;
+}
+
+.user-content :is(h1, h2, h3, h4, p, li, blockquote, td, th, figcaption) {
+  unicode-bidi: plaintext;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

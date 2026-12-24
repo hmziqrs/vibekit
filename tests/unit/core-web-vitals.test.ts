@@ -1,76 +1,93 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-describe('core Web Vitals', () => {
-  describe('performance budget thresholds', () => {
-    const budget = {
-      CLS: { good: 0.1, poor: 0.25 },
-      FID: { good: 100, poor: 300 },
-      INP: { good: 200, poor: 500 },
-      LCP: { good: 2500, poor: 4000 },
+import { initWebVitals, onWebVital } from "#lib/performance.svelte.ts";
+import { stubGlobal, unstubAllGlobals } from "#root/tests/helpers/bun-compat.ts";
+
+type Entry = Record<string, unknown>;
+type Deliver = (list: { getEntries: () => Entry[] }) => void;
+
+const observers = new Map<string, Deliver>();
+let hide = () => {};
+
+class Observer {
+  private readonly deliver: Deliver;
+
+  constructor(deliver: Deliver) {
+    this.deliver = deliver;
+  }
+
+  observe({ type }: { type: string }) {
+    observers.set(type, this.deliver);
+  }
+}
+
+const seen: { name: string; rating: string; value: number }[] = [];
+let stop = () => {};
+
+beforeAll(() => {
+  stubGlobal("window", { PerformanceObserver: Observer });
+  stubGlobal("PerformanceObserver", Observer);
+  stubGlobal("document", {
+    visibilityState: "hidden",
+    addEventListener: (_name: string, listener: () => void) => {
+      hide = listener;
+    },
+  });
+  stop = onWebVital((metric) => seen.push(metric));
+  initWebVitals();
+});
+
+afterAll(() => {
+  stop();
+  unstubAllGlobals();
+});
+
+function report(type: string, entry: Entry) {
+  seen.length = 0;
+  observers.get(type)?.({ getEntries: () => [entry] });
+}
+
+function ratingAt(type: string, entry: Entry) {
+  report(type, entry);
+  return seen[0]?.rating;
+}
+
+describe("core Web Vitals", () => {
+  it.each([
+    [2500, "good"],
+    [2501, "needs-improvement"],
+    [4000, "needs-improvement"],
+    [4001, "poor"],
+  ])("rates an LCP of %d ms as %s", (startTime, rating) => {
+    expect(ratingAt("largest-contentful-paint", { startTime })).toBe(rating);
+    expect(seen[0]?.name).toBe("LCP");
+  });
+
+  it.each([
+    [0.1, "good", 1000],
+    [0.25, "needs-improvement", 10_000],
+    [0.26, "poor", 20_000],
+  ])("rates a CLS of %d as %s", (value, rating, startTime) => {
+    expect(ratingAt("layout-shift", { value, startTime, hadRecentInput: false })).toBe(rating);
+    expect(seen[0]?.name).toBe("CLS");
+  });
+
+  it("reports the worst interaction as INP when the page is hidden", () => {
+    for (const [duration, rating] of [
+      [200, "good"],
+      [500, "needs-improvement"],
+      [501, "poor"],
+    ] as const) {
+      report("event", { duration });
+      hide();
+      expect(seen).toMatchObject([{ name: "INP", value: duration, rating }]);
     }
+  });
 
-    it('lCP good threshold is 2500ms', () => {
-      expect(budget.LCP.good).toBe(2500)
-    })
-
-    it('lCP poor threshold is 4000ms', () => {
-      expect(budget.LCP.poor).toBe(4000)
-    })
-
-    it('cLS good threshold is 0.1', () => {
-      expect(budget.CLS.good).toBe(0.1)
-    })
-
-    it('cLS poor threshold is 0.25', () => {
-      expect(budget.CLS.poor).toBe(0.25)
-    })
-
-    it('iNP good threshold is 200ms', () => {
-      expect(budget.INP.good).toBe(200)
-    })
-
-    it('iNP poor threshold is 500ms', () => {
-      expect(budget.INP.poor).toBe(500)
-    })
-  })
-
-  describe('image CLS prevention', () => {
-    it('blog listing images have explicit height class', () => {
-      const imgClass = 'mb-4 h-48 w-full rounded-lg object-cover'
-      expect(imgClass).toContain('h-48')
-      expect(imgClass).toContain('w-full')
-    })
-
-    it('blog hero images have explicit width class', () => {
-      const imgClass = 'mb-10 w-full rounded-xl border border-white/6'
-      expect(imgClass).toContain('w-full')
-    })
-
-    it('all blog images use object-cover for consistent sizing', () => {
-      const classes = [
-        'mb-4 h-48 w-full rounded-lg object-cover',
-        'aspect-video w-full rounded-t-lg object-cover',
-      ]
-      for (const cls of classes) {
-        expect(cls).toContain('object-cover')
-      }
-    })
-  })
-
-  describe('web vitals reporting', () => {
-    it('initWebVitals is a function export', { timeout: 30_000 }, async () => {
-      const mod = await import('$lib/performance.svelte')
-      expectTypeOf(mod.initWebVitals).toBeFunction()
-    })
-
-    it('onWebVital is a function export', { timeout: 30_000 }, async () => {
-      const mod = await import('$lib/performance.svelte')
-      expectTypeOf(mod.onWebVital).toBeFunction()
-    })
-
-    it('reportToConsole is a function export', { timeout: 30_000 }, async () => {
-      const mod = await import('$lib/performance.svelte')
-      expectTypeOf(mod.reportToConsole).toBeFunction()
-    })
-  })
-})
+  it("stops calling a listener once it unsubscribes", () => {
+    const own: string[] = [];
+    onWebVital((metric) => own.push(metric.name))();
+    report("largest-contentful-paint", { startTime: 1 });
+    expect(own).toEqual([]);
+  });
+});

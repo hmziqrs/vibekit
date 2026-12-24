@@ -1,326 +1,235 @@
 <script lang="ts">
-  import ConfirmDialog from '$lib/components/confirm-dialog.svelte'
-  import DataTable from '$lib/components/data-table.svelte'
-  import Pagination from '$lib/components/pagination.svelte'
-  import { createQuery } from '@tanstack/svelte-query'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { nav_admin_blog } from "#lib/paraglide/messages/nav_admin_blog.js";
+  import { admin_comments_approve } from "#lib/paraglide/messages/admin_comments_approve.js";
+  import { admin_comments_approved } from "#lib/paraglide/messages/admin_comments_approved.js";
+  import { admin_comments_author } from "#lib/paraglide/messages/admin_comments_author.js";
+  import { admin_comments_content } from "#lib/paraglide/messages/admin_comments_content.js";
+  import { admin_comments_delete_body } from "#lib/paraglide/messages/admin_comments_delete_body.js";
+  import { admin_comments_delete_failed } from "#lib/paraglide/messages/admin_comments_delete_failed.js";
+  import { admin_comments_delete_title } from "#lib/paraglide/messages/admin_comments_delete_title.js";
+  import { admin_comments_empty } from "#lib/paraglide/messages/admin_comments_empty.js";
+  import { admin_comments_load_failed } from "#lib/paraglide/messages/admin_comments_load_failed.js";
+  import { admin_comments_moderate_failed } from "#lib/paraglide/messages/admin_comments_moderate_failed.js";
+  import { admin_comments_post } from "#lib/paraglide/messages/admin_comments_post.js";
+  import { admin_comments_reject } from "#lib/paraglide/messages/admin_comments_reject.js";
+  import { admin_comments_rejected } from "#lib/paraglide/messages/admin_comments_rejected.js";
+  import { admin_comments_spam } from "#lib/paraglide/messages/admin_comments_spam.js";
+  import { admin_comments_spam_column } from "#lib/paraglide/messages/admin_comments_spam_column.js";
+  import { admin_comments_title } from "#lib/paraglide/messages/admin_comments_title.js";
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
+  import { admin_common_pending } from "#lib/paraglide/messages/admin_common_pending.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import BulkActionBar from "@hmziqrs/brand-svelte/blocks/app/collection/bulk-action-bar.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { attempt, confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import { hrefWith, pageParam, param, setQuery, sortParam, toggleSort } from "#src/routes/(admin)/_admin/query.ts";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
 
   interface CommentRow {
-    authorEmail: string
-    authorName: string
-    content: string
-    createdAt: Date
-    id: string
-    moderatedAt: Date | null
-    postId: string
-    postTitle: string | null
-    spamReason: string | null
-    spamScore: number | null
-    status: string
+    authorEmail: string;
+    authorName: string;
+    content: string;
+    id: string;
+    postId: string;
+    postTitle: string | null;
+    spamScore: number | null;
+    status: string;
   }
 
-  let statusFilter = $state<string>('pending')
-  let currentPage = $state(1)
-  let sortKey = $state('createdAt')
-  let sortDir = $state<'asc' | 'desc'>('desc')
-  let selectedIds = $state<Set<string>>(new Set())
-  let deleteTarget = $state<CommentRow | null>(null)
-  let showConfirmDialog = $state(false)
-  let stats = $state({ approved: 0, pending: 0, rejected: 0, spam: 0 })
-  let mutationError = $state('')
-  const PAGE_SIZE = 25
+  interface Stats {
+    approved: number;
+    pending: number;
+    rejected: number;
+    spam: number;
+  }
 
-  const commentsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if (statusFilter) params.set('status', statusFilter)
-      params.set('page', String(currentPage))
-      params.set('limit', String(PAGE_SIZE))
-      params.set('sortBy', sortKey)
-      params.set('sortDir', sortDir)
-      const res = await fetch(`/api/admin/comments?${params}`)
-      if (!res.ok) throw new Error('Failed to fetch comments')
-      return (await res.json()) as { comments: CommentRow[]; page: number; total: number }
-    },
-    queryKey: ['admin', 'comments', { page: currentPage, sortBy: sortKey, sortDir, status: statusFilter }],
-    retry: 1,
-  }))
+  const PAGE_SIZE = 25;
+
+  let selected = $state(new Set<string>());
+  let deleteTarget = $state<CommentRow | null>(null);
+  let showDelete = $state(false);
+  let mutationError = $state("");
+
+  const statusFilter = $derived(param("status", "pending"));
+  const pageNum = $derived(pageParam());
+  const sort = $derived(sortParam("createdAt:desc"));
+
+  const commentsQuery = createQuery(() => {
+    const params = new URLSearchParams({
+      status: statusFilter,
+      page: String(pageNum),
+      limit: String(PAGE_SIZE),
+      sortBy: sort.key,
+      sortDir: sort.dir,
+    });
+    return {
+      queryFn: () =>
+        getJson<{ comments: CommentRow[]; total: number }>(`/api/admin/comments?${params}`, admin_comments_load_failed()),
+      queryKey: ["admin", "comments", { page: pageNum, sortBy: sort.key, sortDir: sort.dir, status: statusFilter }],
+      retry: 1,
+    };
+  });
 
   const statsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/admin/comments/stats')
-      if (!res.ok) throw new Error('Failed to fetch stats')
-      return (await res.json()) as typeof stats
-    },
-    queryKey: ['admin', 'comments', 'stats'],
+    queryFn: () => getJson<Stats>("/api/admin/comments/stats", admin_comments_load_failed()),
+    queryKey: ["admin", "comments", "stats"],
     retry: 1,
-  }))
+  }));
 
-  $effect(() => {
-    if (statsQuery.data) stats = statsQuery.data
-  })
-
-  const columns = [
-    { class: 'min-w-[150px]', key: 'authorName', label: 'Author', sortable: true },
-    { class: 'min-w-[200px]', key: 'content', label: 'Content' },
-    { class: 'min-w-[140px]', key: 'postTitle', label: 'Post' },
-    { class: 'w-[100px]', key: 'status', label: 'Status', sortable: true },
-    { class: 'w-[80px]', key: 'spamScore', label: 'Spam' },
-    { class: 'w-[160px]', key: 'actions', label: '' },
-  ]
-
-  function statusColor(s: string): string {
-    switch (s) {
-      case 'approved': {
-        return 'text-success bg-success/10'
-      }
-      case 'pending': {
-        return 'text-warning bg-warning/10'
-      }
-      case 'rejected': {
-        return 'text-destructive bg-destructive/10'
-      }
-      case 'spam': {
-        return 'text-destructive bg-destructive/10'
-      }
-      default: {
-        return 'text-text-muted bg-muted'
-      }
-    }
+  async function refresh() {
+    await Promise.all([commentsQuery.refetch(), statsQuery.refetch()]);
   }
 
-  async function moderate(id: string, newStatus: 'approved' | 'rejected' | 'spam') {
-    try {
-      mutationError = ''
-      const res = await fetch(`/api/admin/comments/${id}/moderate`, {
-        body: JSON.stringify({ status: newStatus }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      if (res.ok) {
-        commentsQuery.refetch()
-        statsQuery.refetch()
-      } else {
-        mutationError = 'Failed to moderate comment. Please try again.'
-      }
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to moderate comment.'
-    }
+  function moderateRequest(id: string, status: string) {
+    return send(`/api/admin/comments/${id}/moderate`, "PATCH", admin_comments_moderate_failed(), { status });
   }
 
-  async function deleteComment() {
-    if (!deleteTarget) return
-    try {
-      mutationError = ''
-      const res = await fetch(`/api/admin/comments/${deleteTarget.id}`, { method: 'DELETE' })
-      if (res.ok) {
-        deleteTarget = null
-        showConfirmDialog = false
-        commentsQuery.refetch()
-        statsQuery.refetch()
-      } else {
-        mutationError = 'Failed to delete comment. Please try again.'
-      }
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to delete comment.'
-    }
+  async function moderate(ids: string[], status: string) {
+    mutationError = await attempt(async () => {
+      await Promise.all(ids.map((id) => moderateRequest(id, status)));
+      selected = new Set();
+    });
+    await refresh();
   }
 
-  async function bulkModerate(newStatus: 'approved' | 'rejected') {
-    try {
-      mutationError = ''
-      const promises = [...selectedIds].map((id) =>
-        fetch(`/api/admin/comments/${id}/moderate`, {
-          body: JSON.stringify({ status: newStatus }),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'PATCH',
-        }),
-      )
-      const results = await Promise.all(promises)
-      if (results.every((r) => r.ok)) {
-        selectedIds = new Set()
-        commentsQuery.refetch()
-        statsQuery.refetch()
-      } else {
-        mutationError = 'Some comments failed to update. Please try again.'
-      }
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Bulk moderation failed.'
-    }
+  function deleteComment() {
+    return confirmed(async () => {
+      await send(`/api/admin/comments/${deleteTarget?.id}`, "DELETE", admin_comments_delete_failed());
+      await refresh();
+    });
   }
 
   function truncate(text: string, max = 80): string {
-    return text.length > max ? `${text.slice(0, max)}...` : text
+    return text.length > max ? `${text.slice(0, max)}…` : text;
   }
 
-  function handleSort(key: string, dir: 'asc' | 'desc') {
-    sortKey = key
-    sortDir = dir
-    currentPage = 1
-  }
+  const columns = $derived([
+    { key: "authorName", label: admin_comments_author(), sortable: true },
+    { key: "content", label: admin_comments_content() },
+    { key: "postTitle", label: admin_comments_post() },
+    { key: "status", label: admin_common_status(), sortable: true },
+    { key: "spamScore", label: admin_comments_spam_column() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 
-  function handleFilterChange(filter: string) {
-    statusFilter = filter
-    currentPage = 1
-  }
-
-  const totalPages = $derived(Math.ceil((commentsQuery.data?.total ?? 0) / PAGE_SIZE))
+  const stats = $derived([
+    { status: "pending", label: admin_common_pending() },
+    { status: "spam", label: admin_comments_spam() },
+    { status: "approved", label: admin_comments_approved() },
+    { status: "rejected", label: admin_comments_rejected() },
+  ] as const);
 </script>
 
-<ConfirmDialog
-  bind:open={showConfirmDialog}
-  title="Delete Comment"
-  message="Permanently delete this comment? This cannot be undone."
-  confirmLabel="Delete"
-  variant="danger"
+<ConfirmAction
+  bind:open={showDelete}
+  title={admin_comments_delete_title()}
+  description={admin_comments_delete_body()}
+  confirmLabel={admin_common_delete()}
   onConfirm={deleteComment}
 />
 
-{#if mutationError}
-  <p class="mb-4 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
-{/if}
-
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-bold text-text-primary">Comments</h1>
-  <a href="/admin/blog" class="text-[13px] text-text-muted hover:text-text-primary">
-    Back to posts
-  </a>
-</div>
-
-<!-- Stats -->
-<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-  <button
-    onclick={() => handleFilterChange('pending')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'pending' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Pending</div>
-    <div class="text-xl font-semibold text-warning">{stats.pending}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('spam')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'spam' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Spam</div>
-    <div class="text-xl font-semibold text-destructive">{stats.spam}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('approved')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'approved' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Approved</div>
-    <div class="text-xl font-semibold text-success">{stats.approved}</div>
-  </button>
-  <button
-    onclick={() => handleFilterChange('rejected')}
-    class="rounded-lg border border-border bg-surface p-3 text-start transition-colors {statusFilter === 'rejected' ? 'border-brand' : ''}"
-  >
-    <div class="text-[12px] text-text-muted">Rejected</div>
-    <div class="text-xl font-semibold text-destructive">{stats.rejected}</div>
-  </button>
-</div>
-
-<!-- Bulk actions -->
-{#if selectedIds.size > 0}
-  <div class="mt-4 flex items-center gap-3">
-    <span class="text-[13px] text-text-muted">{selectedIds.size} selected</span>
-    <button
-      onclick={() => bulkModerate('approved')}
-      class="rounded-lg bg-success/10 px-3 py-1 text-[12px] font-medium text-success hover:bg-success/20"
-    >
-      Approve
-    </button>
-    <button
-      onclick={() => bulkModerate('rejected')}
-      class="rounded-lg bg-destructive/10 px-3 py-1 text-[12px] font-medium text-destructive hover:bg-destructive/20"
-    >
-      Reject
-    </button>
-    <button
-      onclick={() => (selectedIds = new Set())}
-      class="text-[12px] text-text-muted hover:text-text-primary"
-    >
-      Clear
-    </button>
-  </div>
-{/if}
-
-<div class="mt-4">
-  <DataTable
-    {columns}
-    rows={commentsQuery.data?.comments ?? []}
-    loading={commentsQuery.isPending}
-    {selectedIds}
-    onSelectionChange={(ids) => (selectedIds = ids)}
-    sortKey="createdAt"
-    sortDir="desc"
-    onSort={handleSort}
-    error={commentsQuery.error ? 'Failed to load comments.' : ''}
-    onRetry={() => commentsQuery.refetch()}
-    emptyMessage="No comments matching this filter."
-  >
-    {#snippet children({ row, columnKey })}
-      {#if columnKey === 'authorName'}
-        <div>
-          <span class="font-medium text-text-primary">{row.authorName}</span>
-          <div class="text-[11px] text-text-faint">{row.authorEmail}</div>
-        </div>
-      {:else if columnKey === 'content'}
-        <span class="line-clamp-2 text-text-muted">{truncate(row.content)}</span>
-      {:else if columnKey === 'postTitle'}
-        {#if row.postTitle}
-          <a
-            href="/admin/blog/{row.postId}/edit"
-            class="text-text-muted hover:text-brand hover:underline"
-          >
-            {truncate(row.postTitle, 30)}
-          </a>
-        {:else}
-          <span class="text-text-faint">—</span>
-        {/if}
-      {:else if columnKey === 'status'}
-        <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium {statusColor(row.status)}">
-          {row.status}
-        </span>
-      {:else if columnKey === 'spamScore'}
-        <span class="text-text-muted">{row.spamScore ?? 0}</span>
-      {:else if columnKey === 'actions'}
-        <div class="flex items-center gap-1">
-          {#if row.status !== 'approved'}
-            <button
-              class="rounded-lg px-2 py-1 text-[11px] font-medium text-success hover:bg-success/10"
-              onclick={() => moderate(row.id, 'approved')}
-            >
-              Approve
-            </button>
-          {/if}
-          {#if row.status !== 'rejected'}
-            <button
-              class="rounded-lg px-2 py-1 text-[11px] font-medium text-warning hover:bg-warning/10"
-              onclick={() => moderate(row.id, 'rejected')}
-            >
-              Reject
-            </button>
-          {/if}
-          <button
-            class="rounded-lg px-2 py-1 text-[11px] font-medium text-destructive hover:bg-destructive/10"
-            onclick={() => {
-              deleteTarget = row
-              showConfirmDialog = true
-            }}
-          >
-            Delete
-          </button>
-        </div>
+{#snippet cell(row: CommentRow, key: string)}
+  {#if key === "authorName"}
+    <p class="font-medium">{row.authorName}</p>
+    <p class="text-muted-foreground text-xs">{row.authorEmail}</p>
+  {:else if key === "content"}
+    <span class="text-muted-foreground line-clamp-2 max-w-96 whitespace-normal">{truncate(row.content)}</span>
+  {:else if key === "postTitle"}
+    {#if row.postTitle}
+      <a href="/admin/blog/{row.postId}/edit" class="text-muted-foreground hover:text-brand-ink hover:underline">
+        {truncate(row.postTitle, 30)}
+      </a>
+    {:else}
+      <span class="text-muted-foreground">—</span>
+    {/if}
+  {:else if key === "status"}
+    <StatusTag status={row.status} />
+  {:else if key === "spamScore"}
+    <span class="text-muted-foreground">{row.spamScore ?? 0}</span>
+  {:else}
+    <div class="flex justify-end gap-2">
+      {#if row.status !== "approved"}
+        <Button variant="outline" size="xs" onclick={() => moderate([row.id], "approved")}>{admin_comments_approve()}</Button>
       {/if}
-    {/snippet}
-  </DataTable>
-
-  {#if totalPages > 1}
-    <Pagination
-      {currentPage}
-      {totalPages}
-      pageSize={PAGE_SIZE}
-      totalItems={commentsQuery.data?.total ?? 0}
-      onPageChange={(p) => (currentPage = p)}
-    />
+      {#if row.status !== "rejected"}
+        <Button variant="outline" size="xs" onclick={() => moderate([row.id], "rejected")}>{admin_comments_reject()}</Button>
+      {/if}
+      <Button
+        variant="destructive"
+        size="xs"
+        onclick={() => {
+          deleteTarget = row;
+          showDelete = true;
+        }}
+      >
+        {admin_common_delete()}
+      </Button>
+    </div>
   {/if}
-</div>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_comments_title()} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_comments_title() }]} />
+    {#if mutationError}
+      <Notice tone="destructive" title={mutationError} />
+    {/if}
+    <StatGrid columns={4}>
+      {#each stats as stat (stat.status)}
+        <StatCard
+          label={stat.label}
+          value={String(statsQuery.data?.[stat.status] ?? 0)}
+          href={hrefWith({ status: stat.status, page: "" })}
+          aria-current={stat.status === statusFilter ? "true" : undefined}
+          class={stat.status === statusFilter ? "border-brand bg-muted" : ""}
+        />
+      {/each}
+    </StatGrid>
+    {#if selected.size > 0}
+      <BulkActionBar count={selected.size} onClear={() => (selected = new Set())}>
+        {#snippet actions()}
+          <Button variant="outline" size="sm" onclick={() => moderate([...selected], "approved")}>
+            {admin_comments_approve()}
+          </Button>
+          <Button variant="destructive" size="sm" onclick={() => moderate([...selected], "rejected")}>
+            {admin_comments_reject()}
+          </Button>
+        {/snippet}
+      </BulkActionBar>
+    {/if}
+    <ListTable
+      {columns}
+      {cell}
+      {sort}
+      {selected}
+      onSelected={(next) => (selected = next)}
+      onSort={(key) => toggleSort(key, sort)}
+      rows={commentsQuery.data?.comments ?? []}
+      status={commentsQuery.status}
+      errorTitle={admin_comments_load_failed()}
+      onRetry={() => commentsQuery.refetch()}
+      emptyText={admin_comments_empty()}
+    />
+    {#if commentsQuery.data && commentsQuery.data.total > PAGE_SIZE}
+      <TablePagination
+        page={pageNum}
+        pageSize={PAGE_SIZE}
+        total={commentsQuery.data.total}
+        onPage={(next: number) => setQuery({ page: next })}
+      />
+    {/if}
+  </div>
+</AppPage>

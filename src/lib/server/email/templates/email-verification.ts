@@ -1,10 +1,7 @@
-import { escapeHtml, renderEmail, textStyles } from './base'
+import { escapeHtml, renderEmail, textStyles } from "./base";
 
-export function renderEmailVerification(
-  verifyUrl: string,
-  userName?: string
-): { html: string; text: string } {
-  const greeting = userName ? escapeHtml(userName) : 'there'
+export function renderEmailVerification(verifyUrl: string, userName?: string): { html: string; text: string } {
+  const greeting = userName ? escapeHtml(userName) : "there";
   const bodyHtml = `
     <p style="${textStyles.paragraph}">Hi ${greeting},</p>
     <p style="${textStyles.paragraph}">Please verify your email address to complete your account setup.</p>
@@ -18,9 +15,9 @@ export function renderEmailVerification(
     <p style="${textStyles.muted}">If the button doesn't work, copy and paste this link into your browser:<br>
     <a href="${escapeHtml(verifyUrl)}" style="color:#6366f1; word-break:break-all;">${escapeHtml(verifyUrl)}</a></p>
     <p style="${textStyles.muted}">If you didn't create an account, you can safely ignore this email.</p>
-  `
+  `;
   return {
-    html: renderEmail('Verify Your Email', bodyHtml, 'Verify your Vibekit email address'),
+    html: renderEmail("Verify Your Email", bodyHtml, "Verify your Vibekit email address"),
     text: `Hi ${greeting},\n\nVerify your email address:\n${verifyUrl}\n\nIf you didn't create an account, ignore this email.`,
-  }
+  };
 }

@@ -1,160 +1,108 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import ArticleEditor from '$lib/editor/article-editor.svelte'
-  import ImageUpload from '$lib/components/image-upload.svelte'
-  import { createPostSchema } from '$lib/validators/blog'
+  import PageTrail from "#lib/app/page-trail.svelte";
+  import { nav_admin_blog } from "#lib/paraglide/messages/nav_admin_blog.js";
+  import { admin_common_saving } from "#lib/paraglide/messages/admin_common_saving.js";
+  import { admin_common_slug } from "#lib/paraglide/messages/admin_common_slug.js";
+  import { admin_common_title } from "#lib/paraglide/messages/admin_common_title.js";
+  import { admin_post_content } from "#lib/paraglide/messages/admin_post_content.js";
+  import { admin_post_create_failed } from "#lib/paraglide/messages/admin_post_create_failed.js";
+  import { admin_post_excerpt } from "#lib/paraglide/messages/admin_post_excerpt.js";
+  import { admin_post_new_title } from "#lib/paraglide/messages/admin_post_new_title.js";
+  import { admin_post_save_draft } from "#lib/paraglide/messages/admin_post_save_draft.js";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
 
-  let title = $state('')
-  let slug = $state('')
-  let excerpt = $state('')
-  let contentBody = $state('')
-  let coverImageUrl = $state('')
-  let saving = $state(false)
-  let errors = $state<Record<string, string>>({})
-  let serverError = $state('')
+  import { goto } from "$app/navigation";
+  import ImageUpload from "#lib/app/image-upload.svelte";
+  import ArticleEditor from "#lib/editor/article-editor.svelte";
+  import { clearDraft } from "#lib/editor/utils/draft-recovery.ts";
+  import { createPostSchema } from "#lib/validators/blog.ts";
+  import { attempt, send } from "#src/routes/(admin)/_admin/api.ts";
+  import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
+
+  const NEW_DRAFT = "new-post";
+  let title = $state("");
+  let slug = $state("");
+  let excerpt = $state("");
+  let contentBody = $state("");
+  let coverImageUrl = $state("");
+  let saving = $state(false);
+  let errors = $state<Record<string, string>>({});
+  let serverError = $state("");
 
   function generateSlug() {
     slug = title
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
+      .replaceAll(/[^a-z0-9]+/g, "-")
+      .replaceAll(/^-|-$/g, "");
   }
 
-  function handleEditorUpdate(payload: { html: string; json: object; text: string }) {
-    contentBody = JSON.stringify(payload.json)
-  }
-
-  async function handleSubmit(e: SubmitEvent) {
-    e.preventDefault()
-    errors = {}
-    serverError = ''
-
+  async function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    errors = {};
+    serverError = "";
     const result = createPostSchema.safeParse({
       contentBody: contentBody || undefined,
       coverImageUrl: coverImageUrl || undefined,
       excerpt: excerpt || undefined,
       slug,
-      status: 'draft',
+      status: "draft",
       title,
-    })
+    });
     if (!result.success) {
-      errors = Object.fromEntries(
-        result.error.issues.map((i) => [i.path[0] as string, i.message]),
-      )
-      return
+      errors = Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
+      return;
     }
-
-    saving = true
-    try {
-      const res = await fetch('/api/blog', {
-        body: JSON.stringify({
-          contentBody,
-          coverImageUrl: coverImageUrl || undefined,
-          excerpt,
-          slug,
-          status: 'draft',
-          title,
-        }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string }
-        serverError = data.error ?? 'Failed to create post'
-        saving = false
-        return
-      }
-
-      const data = (await res.json()) as { id: string }
-      saving = false
-      goto(`/admin/blog/${data.id}/edit`)
-    } catch {
-      serverError = 'Network error'
-      saving = false
-    }
+    saving = true;
+    serverError = await attempt(async () => {
+      const data = await send<{ id: string }>("/api/blog", "POST", admin_post_create_failed(), {
+        contentBody,
+        coverImageUrl: coverImageUrl || undefined,
+        excerpt,
+        slug,
+        status: "draft",
+        title,
+      });
+      clearDraft(NEW_DRAFT);
+      await goto(`/admin/blog/${data.id}/edit`);
+    });
+    saving = false;
   }
 </script>
 
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-bold text-text-primary">New Post</h1>
-  <a href="/admin/blog" class="text-[13px] text-text-muted hover:text-text-primary">Back to list</a>
-</div>
-
-<form onsubmit={handleSubmit} class="mt-8 space-y-6 max-w-4xl" novalidate>
-  {#if serverError}
-    <p class="rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{serverError}</p>
-  {/if}
-
-  <div>
-    <label for="title" class="mb-2 block text-sm font-medium text-text-secondary">Title</label>
-    <input
-      id="title"
-      bind:value={title}
-      oninput={generateSlug}
-      aria-invalid={errors.title ? 'true' : 'false'}
-      aria-describedby={errors.title ? 'title-error' : undefined}
-      class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-    />
-    {#if errors.title}
-      <p id="title-error" class="mt-1 text-[12px] text-destructive">{errors.title}</p>
-    {/if}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_post_new_title()} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_post_new_title() }]} />
+    <form onsubmit={handleSubmit} class="flex flex-col gap-6" novalidate>
+      {#if serverError}
+        <Notice tone="destructive" title={serverError} />
+      {/if}
+      <TextField id="title" label={admin_common_title()} bind:value={title} oninput={generateSlug} error={errors["title"]} />
+      <TextField id="slug" label={admin_common_slug()} bind:value={slug} error={errors["slug"]} />
+      <TextField id="excerpt" label={admin_post_excerpt()} bind:value={excerpt} error={errors["excerpt"]} />
+      <ImageUpload
+        currentUrl={coverImageUrl}
+        onUpload={(url: string) => (coverImageUrl = url)}
+        onRemove={() => (coverImageUrl = "")}
+      />
+      {#if errors["coverImageUrl"]}
+        <p class="text-destructive text-sm">{errors["coverImageUrl"]}</p>
+      {/if}
+      <div class="flex flex-col gap-2">
+        <p class="text-sm font-medium">{admin_post_content()}</p>
+        <div id="content-editor">
+          <ArticleEditor draftId={NEW_DRAFT} onUpdate={(payload) => (contentBody = JSON.stringify(payload.json))} />
+        </div>
+        {#if errors["contentBody"]}
+          <p class="text-destructive text-sm">{errors["contentBody"]}</p>
+        {/if}
+      </div>
+      <Button type="submit" class="self-start" disabled={saving}>
+        {saving ? admin_common_saving() : admin_post_save_draft()}
+      </Button>
+    </form>
   </div>
-
-  <div>
-    <label for="slug" class="mb-2 block text-sm font-medium text-text-secondary">Slug</label>
-    <input
-      id="slug"
-      bind:value={slug}
-      aria-invalid={errors.slug ? 'true' : 'false'}
-      aria-describedby={errors.slug ? 'slug-error' : undefined}
-      class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-    />
-    {#if errors.slug}
-      <p id="slug-error" class="mt-1 text-[12px] text-destructive">{errors.slug}</p>
-    {/if}
-  </div>
-
-  <div>
-    <label for="excerpt" class="mb-2 block text-sm font-medium text-text-secondary">Excerpt</label>
-    <input
-      id="excerpt"
-      bind:value={excerpt}
-      aria-invalid={errors.excerpt ? 'true' : 'false'}
-      aria-describedby={errors.excerpt ? 'excerpt-error' : undefined}
-      class="w-full rounded-lg border border-border bg-input px-4 py-2.5 text-[14px] text-text-primary focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-    />
-    {#if errors.excerpt}
-      <p id="excerpt-error" class="mt-1 text-[12px] text-destructive">{errors.excerpt}</p>
-    {/if}
-  </div>
-
-  <ImageUpload
-    currentUrl={coverImageUrl}
-    onUpload={(url) => (coverImageUrl = url)}
-    onRemove={() => (coverImageUrl = '')}
-  />
-  {#if errors.coverImageUrl}
-    <p id="cover-image-error" class="mt-1 text-[12px] text-destructive">{errors.coverImageUrl}</p>
-  {/if}
-
-  <div>
-    <label for="content-editor" class="mb-2 block text-sm font-medium text-text-secondary">Content</label>
-    <div id="content-editor">
-      <ArticleEditor onUpdate={handleEditorUpdate} />
-    </div>
-    {#if errors.contentBody}
-      <p id="content-error" class="mt-1 text-[12px] text-destructive">{errors.contentBody}</p>
-    {/if}
-  </div>
-
-  <div class="flex gap-3">
-    <button
-      type="submit"
-      disabled={saving}
-      class="rounded-lg bg-brand px-5 py-2.5 text-[13px] font-semibold text-brand-foreground transition-all hover:bg-brand-hover disabled:opacity-50"
-    >
-      {saving ? 'Saving...' : 'Save Draft'}
-    </button>
-  </div>
-</form>
+</AppPage>

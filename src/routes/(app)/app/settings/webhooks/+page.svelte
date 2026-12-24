@@ -1,481 +1,397 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query'
-  import { createWebhookEndpointSchema } from '$lib/validators/webhook'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
+  import { common_created_on } from "#lib/paraglide/messages/common_created_on.js";
+  import { common_delete } from "#lib/paraglide/messages/common_delete.js";
+  import { common_description } from "#lib/paraglide/messages/common_description.js";
+  import { common_dismiss } from "#lib/paraglide/messages/common_dismiss.js";
+  import { common_invalid_input } from "#lib/paraglide/messages/common_invalid_input.js";
+  import { items_description_placeholder } from "#lib/paraglide/messages/items_description_placeholder.js";
+  import { nav_admin_blog } from "#lib/paraglide/messages/nav_admin_blog.js";
+  import { nav_admin_comments } from "#lib/paraglide/messages/nav_admin_comments.js";
+  import { nav_admin_users } from "#lib/paraglide/messages/nav_admin_users.js";
+  import { nav_app_api_keys } from "#lib/paraglide/messages/nav_app_api_keys.js";
+  import { nav_app_items } from "#lib/paraglide/messages/nav_app_items.js";
+  import { nav_app_organizations } from "#lib/paraglide/messages/nav_app_organizations.js";
+  import { nav_app_webhooks } from "#lib/paraglide/messages/nav_app_webhooks.js";
+  import { status_active } from "#lib/paraglide/messages/status_active.js";
+  import { status_paused } from "#lib/paraglide/messages/status_paused.js";
+  import { teams_title } from "#lib/paraglide/messages/teams_title.js";
+  import { webhooks_add } from "#lib/paraglide/messages/webhooks_add.js";
+  import { webhooks_all_events } from "#lib/paraglide/messages/webhooks_all_events.js";
+  import { webhooks_attempts } from "#lib/paraglide/messages/webhooks_attempts.js";
+  import { webhooks_clear } from "#lib/paraglide/messages/webhooks_clear.js";
+  import { webhooks_create } from "#lib/paraglide/messages/webhooks_create.js";
+  import { webhooks_create_failed } from "#lib/paraglide/messages/webhooks_create_failed.js";
+  import { webhooks_created_title } from "#lib/paraglide/messages/webhooks_created_title.js";
+  import { webhooks_delete_body } from "#lib/paraglide/messages/webhooks_delete_body.js";
+  import { webhooks_delete_failed } from "#lib/paraglide/messages/webhooks_delete_failed.js";
+  import { webhooks_delete_title } from "#lib/paraglide/messages/webhooks_delete_title.js";
+  import { webhooks_deliveries } from "#lib/paraglide/messages/webhooks_deliveries.js";
+  import { webhooks_deliveries_failed } from "#lib/paraglide/messages/webhooks_deliveries_failed.js";
+  import { webhooks_description } from "#lib/paraglide/messages/webhooks_description.js";
+  import { webhooks_empty } from "#lib/paraglide/messages/webhooks_empty.js";
+  import { webhooks_endpoint } from "#lib/paraglide/messages/webhooks_endpoint.js";
+  import { webhooks_events } from "#lib/paraglide/messages/webhooks_events.js";
+  import { webhooks_group_announcements } from "#lib/paraglide/messages/webhooks_group_announcements.js";
+  import { webhooks_history_title } from "#lib/paraglide/messages/webhooks_history_title.js";
+  import { webhooks_load_failed } from "#lib/paraglide/messages/webhooks_load_failed.js";
+  import { webhooks_more } from "#lib/paraglide/messages/webhooks_more.js";
+  import { webhooks_new_title } from "#lib/paraglide/messages/webhooks_new_title.js";
+  import { webhooks_no_deliveries } from "#lib/paraglide/messages/webhooks_no_deliveries.js";
+  import { webhooks_secret_hint } from "#lib/paraglide/messages/webhooks_secret_hint.js";
+  import { webhooks_select_all } from "#lib/paraglide/messages/webhooks_select_all.js";
+  import { webhooks_test } from "#lib/paraglide/messages/webhooks_test.js";
+  import { webhooks_test_failed } from "#lib/paraglide/messages/webhooks_test_failed.js";
+  import { webhooks_test_result } from "#lib/paraglide/messages/webhooks_test_result.js";
+  import { webhooks_url_label } from "#lib/paraglide/messages/webhooks_url_label.js";
+  import { webhooks_url_placeholder } from "#lib/paraglide/messages/webhooks_url_placeholder.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import FieldRow from "@hmziqrs/brand-svelte/blocks/app/settings/field-row.svelte";
+  import { Checkbox } from "@hmziqrs/brand-svelte/ui/checkbox";
+  import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import { notify } from "@hmziqrs/brand-svelte/blocks/app/actions/notify.js";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createQuery } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { createWebhookEndpointSchema } from "#lib/validators/webhook.ts";
+  import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
+  import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
 
   interface WebhookEndpoint {
-    active: boolean
-    createdAt: string
-    description: string | null
-    events: string[]
-    id: string
-    secret: string
-    updatedAt: string
-    url: string
+    active: boolean;
+    createdAt: string;
+    description: string | null;
+    events: string[];
+    id: string;
+    url: string;
   }
 
   interface Delivery {
-    attemptCount: number
-    createdAt: string
-    endpointId: string
-    eventType: string
-    id: string
-    nextRetryAt: string | null
-    responseBody: string | null
-    statusCode: number | null
-    status: string
+    attemptCount: number;
+    createdAt: string;
+    eventType: string;
+    id: string;
+    statusCode: number | null;
+    status: string;
   }
 
-  const EVENT_GROUPS = [
+  const SHOWN_EVENTS = 5;
+  const eventGroups = $derived([
     {
-      events: ['blog.create', 'blog.update', 'blog.delete', 'blog.publish', 'blog.unpublish', 'blog.archive', 'blog.restore'],
-      label: 'Blog',
+      events: ["blog.create", "blog.update", "blog.delete", "blog.publish", "blog.unpublish", "blog.archive", "blog.restore"],
+      label: nav_admin_blog(),
     },
+    { events: ["item.create", "item.update", "item.delete"], label: nav_app_items() },
+    { events: ["comment.create", "comment.delete", "comment.moderate"], label: nav_admin_comments() },
     {
-      events: ['item.create', 'item.update', 'item.delete'],
-      label: 'Items',
+      events: ["organization.create", "organization.update", "organization.delete", "organization.invite"],
+      label: nav_app_organizations(),
     },
-    {
-      events: ['comment.create', 'comment.delete', 'comment.moderate'],
-      label: 'Comments',
-    },
-    {
-      events: ['organization.create', 'organization.update', 'organization.delete', 'organization.invite'],
-      label: 'Organizations',
-    },
-    {
-      events: ['team.create', 'team.update', 'team.delete'],
-      label: 'Teams',
-    },
-    {
-      events: ['user.update', 'user.ban', 'user.unban'],
-      label: 'Users',
-    },
-    {
-      events: ['api_key.created', 'api_key.updated', 'api_key.rotated', 'api_key.revoked'],
-      label: 'API Keys',
-    },
-    {
-      events: ['announcement.create', 'announcement.update', 'announcement.delete'],
-      label: 'Announcements',
-    },
-  ]
+    { events: ["team.create", "team.update", "team.delete"], label: teams_title() },
+    { events: ["user.update", "user.ban", "user.unban"], label: nav_admin_users() },
+    { events: ["api_key.created", "api_key.updated", "api_key.rotated", "api_key.revoked"], label: nav_app_api_keys() },
+    { events: ["announcement.create", "announcement.update", "announcement.delete"], label: webhooks_group_announcements() },
+  ]);
 
-  let showCreateForm = $state(false)
-  let newUrl = $state('')
-  let newDescription = $state('')
-  let selectedEvents = $state<string[]>([])
-  let newEndpointResult = $state<{ id: string; secret: string } | null>(null)
-  let selectedEndpointId = $state<string | null>(null)
-  let error = $state('')
-  let testLoading = $state(false)
-  let creating = $state(false)
-  let deletingId = $state('')
+  let showCreateForm = $state(false);
+  let newUrl = $state("");
+  let newDescription = $state("");
+  let selectedEvents = $state<string[]>([]);
+  let newSecret = $state<string | null>(null);
+  let selectedEndpointId = $state<string | null>(null);
+  let error = $state("");
+  let testLoading = $state(false);
+  let creating = $state(false);
+  let deleteOpen = $state(false);
+  let deleteId = $state("");
 
   const endpointsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/webhooks')
-      if (!res.ok) throw new Error('Failed to fetch webhooks')
-      return (await res.json()) as { endpoints: WebhookEndpoint[] }
-    },
-    queryKey: ['webhooks'],
+    queryFn: () => request<{ endpoints: WebhookEndpoint[] }>("/api/webhooks", webhooks_load_failed()),
+    queryKey: ["webhooks"],
     retry: 1,
-  }))
+  }));
 
   const deliveriesQuery = createQuery(() => ({
     enabled: Boolean(selectedEndpointId),
-    queryFn: async () => {
-      const res = await fetch(`/api/webhooks/${selectedEndpointId}/deliveries`)
-      if (!res.ok) throw new Error('Failed to fetch deliveries')
-      return (await res.json()) as { deliveries: Delivery[] }
-    },
-    queryKey: ['webhooks', selectedEndpointId, 'deliveries'],
+    queryFn: () =>
+      request<{ deliveries: Delivery[] }>(
+        `/api/webhooks/${selectedEndpointId}/deliveries`,
+        webhooks_deliveries_failed(),
+      ),
+    queryKey: ["webhooks", selectedEndpointId, "deliveries"],
     retry: 1,
-  }))
+  }));
 
   function toggleEvent(event: string) {
     selectedEvents = selectedEvents.includes(event)
       ? selectedEvents.filter((e) => e !== event)
-      : [...selectedEvents, event]
+      : [...selectedEvents, event];
   }
 
   function toggleGroup(events: string[]) {
-    const allSelected = events.every((e) => selectedEvents.includes(e))
+    const allSelected = events.every((e) => selectedEvents.includes(e));
     selectedEvents = allSelected
       ? selectedEvents.filter((e) => !events.includes(e))
-      : [...new Set([...selectedEvents, ...events])]
+      : [...new Set([...selectedEvents, ...events])];
   }
 
   function selectAll() {
-    selectedEvents = EVENT_GROUPS.flatMap((g) => g.events)
+    selectedEvents = eventGroups.flatMap((g) => g.events);
   }
 
-  function clearAll() {
-    selectedEvents = []
-  }
-
-  async function createEndpoint() {
-    if (creating) return
-    creating = true
-    error = ''
-    const payload = {
+  async function createEndpoint(event: SubmitEvent) {
+    event.preventDefault();
+    if (creating) return;
+    error = "";
+    const parsed = createWebhookEndpointSchema.safeParse({
       description: newDescription || undefined,
       events: selectedEvents,
       url: newUrl,
-    }
-    const parsed = createWebhookEndpointSchema.safeParse(payload)
+    });
     if (!parsed.success) {
-      error = parsed.error.issues[0]?.message ?? 'Invalid input'
-      creating = false
-      return
+      error = parsed.error.issues[0]?.message ?? common_invalid_input();
+      return;
     }
+    creating = true;
     try {
-      const res = await fetch('/api/webhooks', {
-        body: JSON.stringify(parsed.data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) {
-        const body = (await res.json()) as { error?: string }
-        error = body.error ?? 'Failed to create webhook'
-        return
-      }
-      const result = (await res.json()) as { id: string; secret: string }
-      newEndpointResult = result
-      newUrl = ''
-      newDescription = ''
-      selectedEvents = []
-      showCreateForm = false
-      endpointsQuery.refetch()
-    } catch {
-      error = 'Network error'
+      const result = await request<{ secret: string }>("/api/webhooks", webhooks_create_failed(), "POST", parsed.data);
+      newSecret = result.secret;
+      newUrl = "";
+      newDescription = "";
+      selectedEvents = [];
+      showCreateForm = false;
+      await endpointsQuery.refetch();
+    } catch (caught) {
+      error = errorText(caught, webhooks_create_failed());
     } finally {
-      creating = false
+      creating = false;
     }
   }
 
-  async function deleteEndpoint(id: string) {
-    if (deletingId) return
-    if (!confirm('Delete this webhook endpoint?')) return
-    deletingId = id
-    try {
-      const res = await fetch(`/api/webhooks/${id}`, { method: 'DELETE' })
-      if (!res.ok) {
-        error = 'Failed to delete webhook'
-        return
-      }
-      if (selectedEndpointId === id) selectedEndpointId = null
-      endpointsQuery.refetch()
-    } catch {
-      error = 'Network error'
-    } finally {
-      deletingId = ''
-    }
+  function deleteEndpoint() {
+    return attempt(async () => {
+      await request(`/api/webhooks/${deleteId}`, webhooks_delete_failed(), "DELETE");
+      if (selectedEndpointId === deleteId) selectedEndpointId = null;
+      await endpointsQuery.refetch();
+    }, webhooks_delete_failed());
   }
 
   async function testEndpoint(id: string) {
-    testLoading = true
+    testLoading = true;
     try {
-      const res = await fetch(`/api/webhooks/${id}/test`, { method: 'POST' })
-      if (!res.ok) {
-        alert('Test failed')
-        return
-      }
-      const result = (await res.json()) as { status: string }
-      alert(`Test delivery: ${result.status}`)
-    } catch {
-      alert('Test failed')
+      const result = await request<{ status: string }>(`/api/webhooks/${id}/test`, webhooks_test_failed(), "POST");
+      notify.success(webhooks_test_result({ status: statusLabel(result.status) }));
+    } catch (caught) {
+      notify.error(errorText(caught, webhooks_test_failed()));
+    } finally {
+      testLoading = false;
     }
-    testLoading = false
   }
 
-  function formatDateTime(date: string | null): string {
-    if (!date) return 'Never'
-    return formatDate(date, { day: 'numeric', hour: '2-digit', minute: '2-digit', month: 'numeric', year: 'numeric' })
-  }
-
-  function statusColor(status: string): string {
-    switch (status) {
-      case 'success': { return 'text-success bg-success/10'
-      }
-      case 'failed': { return 'text-destructive bg-destructive/10'
-      }
-      case 'pending': { return 'text-warning bg-warning/10'
-      }
-      case 'retrying': { return 'text-info bg-info/10'
-      }
-      default: { return 'text-text-muted bg-white/5'
-      }
-    }
+  function formatDateTime(date: string): string {
+    return formatDate(date, { day: "numeric", hour: "2-digit", minute: "2-digit", month: "numeric", year: "numeric" });
   }
 </script>
 
-<div class="space-y-6">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-2xl font-bold text-text-primary">Webhooks</h1>
-      <p class="mt-1 text-[14px] text-text-muted">
-        Configure outbound webhooks to receive real-time event notifications.
-      </p>
-    </div>
-    <button
-      onclick={() => (showCreateForm = !showCreateForm)}
-      class="rounded-lg bg-brand px-4 py-2 text-[14px] font-medium text-brand-foreground hover:bg-brand-hover"
-    >
-      {showCreateForm ? 'Cancel' : 'Add Endpoint'}
-    </button>
-  </div>
+<ConfirmAction
+  bind:open={deleteOpen}
+  title={webhooks_delete_title()}
+  description={webhooks_delete_body()}
+  confirmLabel={common_delete()}
+  onConfirm={deleteEndpoint}
+/>
 
-  {#if newEndpointResult}
-    <div class="rounded-xl border border-success/20 bg-success/5 p-4">
-      <div class="flex items-start justify-between">
-        <div>
-          <h2 class="font-medium text-success">Webhook Endpoint Created</h2>
-          <p class="mt-1 text-[13px] text-text-muted">
-            Save this secret now — it won't be shown again.
-          </p>
-          <code class="mt-2 block rounded bg-surface-deep px-3 py-2 text-[13px] text-success font-mono break-all">
-            {newEndpointResult.secret}
-          </code>
-        </div>
-        <button
-          onclick={() => (newEndpointResult = null)}
-          class="text-text-muted hover:text-text-secondary"
-        >
-          Dismiss
-        </button>
-      </div>
-    </div>
-  {/if}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    {#snippet actions()}
+      <Button onclick={() => (showCreateForm = !showCreateForm)}>
+        {showCreateForm ? common_cancel() : webhooks_add()}
+      </Button>
+    {/snippet}
+    <AppPageHeader title={nav_app_webhooks()} description={webhooks_description()} {actions} />
 
-  {#if error}
-    <div class="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
-      <p class="text-[14px] text-destructive">{error}</p>
-    </div>
-  {/if}
+    {#if newSecret}
+      <Notice tone="success" title={webhooks_created_title()}>
+        <p class="text-sm">{webhooks_secret_hint()}</p>
+        <code class="mt-2 block break-all" dir="ltr">{newSecret}</code>
+        {#snippet actions()}
+          <Button size="sm" variant="ghost" onclick={() => (newSecret = null)}>{common_dismiss()}</Button>
+        {/snippet}
+      </Notice>
+    {/if}
 
-  {#if showCreateForm}
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-5">
-      <h2 class="text-[15px] font-medium text-text-primary">New Webhook Endpoint</h2>
+    {#if error}
+      <Notice tone="destructive" title={error} />
+    {/if}
 
-      <div class="mt-4 space-y-4">
-        <div>
-          <label for="webhook-url" class="mb-1.5 block text-[13px] font-medium text-text-secondary">Payload URL</label>
-          <input
-            id="webhook-url"
-            type="url"
-            bind:value={newUrl}
-            placeholder="https://example.com/webhooks"
-            class="w-full rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="webhook-description" class="mb-1.5 block text-[13px] font-medium text-text-secondary">Description</label>
-          <input
-            id="webhook-description"
-            type="text"
-            bind:value={newDescription}
-            placeholder="Optional description"
-            class="w-full rounded-lg border border-white/[0.06] bg-surface-deep px-3 py-2 text-[14px] text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-
-        <div aria-labelledby="webhook-events-label">
-          <div class="mb-2 flex items-center justify-between">
-            <span id="webhook-events-label" class="text-[13px] font-medium text-text-secondary">Events</span>
-            <div class="flex gap-2">
-              <button
-                onclick={selectAll}
-                class="text-[12px] text-brand hover:text-brand-hover"
-              >
-                Select all
-              </button>
-              <button
-                onclick={clearAll}
-                class="text-[12px] text-text-muted hover:text-text-secondary"
-              >
-                Clear
-              </button>
+    {#if showCreateForm}
+      <SettingsSection title={webhooks_new_title()}>
+        <div class="p-4">
+          <form onsubmit={createEndpoint} class="flex flex-col gap-4">
+            <FieldRow for="webhook-url" label={webhooks_url_label()}>
+              {#snippet control()}
+                <Input id="webhook-url" type="url" bind:value={newUrl} placeholder={webhooks_url_placeholder()} />
+              {/snippet}
+            </FieldRow>
+            <FieldRow for="webhook-description" label={common_description()}>
+              {#snippet control()}
+                <Input id="webhook-description" bind:value={newDescription} placeholder={items_description_placeholder()} />
+              {/snippet}
+            </FieldRow>
+            <fieldset class="flex flex-col gap-3">
+              <legend class="text-sm font-medium">{webhooks_events()}</legend>
+              <div class="flex gap-2">
+                <Button size="sm" variant="ghost" onclick={selectAll}>{webhooks_select_all()}</Button>
+                <Button size="sm" variant="ghost" onclick={() => (selectedEvents = [])}>{webhooks_clear()}</Button>
+              </div>
+              {#each eventGroups as group (group.label)}
+                <div class="flex flex-col gap-2">
+                  <label class="flex items-center gap-2 text-sm font-medium">
+                    <Checkbox
+                      checked={group.events.every((e) => selectedEvents.includes(e))}
+                      onCheckedChange={() => toggleGroup(group.events)}
+                    />
+                    {group.label}
+                  </label>
+                  <div class="flex flex-wrap gap-3 ps-6">
+                    {#each group.events as event (event)}
+                      <label class="flex items-center gap-2 text-sm">
+                        <Checkbox checked={selectedEvents.includes(event)} onCheckedChange={() => toggleEvent(event)} />
+                        <bdi dir="ltr">{event.split(".").pop()}</bdi>
+                      </label>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+              <label class="flex items-center gap-2 text-sm">
+                <Checkbox checked={selectedEvents.includes("*")} onCheckedChange={() => toggleEvent("*")} />
+                {webhooks_all_events()}
+              </label>
+            </fieldset>
+            <div>
+              <Button type="submit" disabled={creating || !newUrl || selectedEvents.length === 0}>
+                {webhooks_create()}
+              </Button>
             </div>
-          </div>
+          </form>
+        </div>
+      </SettingsSection>
+    {/if}
 
-          <div class="space-y-3">
-            {#each EVENT_GROUPS as group}
-              <div>
-                <button
-                  onclick={() => toggleGroup(group.events)}
-                  class="flex items-center gap-2 text-[13px] font-medium text-text-secondary"
-                >
-                  <span class="flex h-4 w-4 items-center justify-center rounded border border-white/10 bg-surface-deep text-[10px]">
-                    {#if group.events.every((e) => selectedEvents.includes(e))}
-                      ✓
+    {#if endpointsQuery.isPending}
+      <Skeleton shape="table" rows={3} />
+    {:else if endpointsQuery.error}
+      <ErrorState size="compact" title={webhooks_load_failed()} retry onRetry={() => void endpointsQuery.refetch()} />
+    {:else if endpointsQuery.data?.endpoints.length === 0}
+      <EmptyState title={webhooks_empty()} />
+    {:else if endpointsQuery.data}
+      <AppTableFrame>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>{webhooks_endpoint()}</Table.Head>
+              <Table.Head>{webhooks_events()}</Table.Head>
+              <Table.Head class="text-end">{common_actions()}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each endpointsQuery.data.endpoints as endpoint (endpoint.id)}
+              <Table.Row>
+                <Table.Cell>
+                  <span class="block font-medium break-all"><bdi dir="ltr">{endpoint.url}</bdi></span>
+                  <Tag tone={endpoint.active ? "success" : "warning"}>
+                    {endpoint.active ? status_active() : status_paused()}
+                  </Tag>
+                  {#if endpoint.description}
+                    <span class="block text-sm text-muted-foreground">{endpoint.description}</span>
+                  {/if}
+                  <span class="block text-xs text-muted-foreground">
+                    {common_created_on({ date: formatDateTime(endpoint.createdAt) })}
+                  </span>
+                </Table.Cell>
+                <Table.Cell>
+                  <span class="flex flex-wrap gap-1">
+                    {#each endpoint.events.slice(0, SHOWN_EVENTS) as event (event)}
+                      <Tag><bdi dir="ltr">{event}</bdi></Tag>
+                    {/each}
+                    {#if endpoint.events.length > SHOWN_EVENTS}
+                      <span class="text-xs text-muted-foreground">
+                        {webhooks_more({ total: endpoint.events.length - SHOWN_EVENTS })}
+                      </span>
                     {/if}
                   </span>
-                  {group.label}
-                </button>
-                <div class="mt-1.5 flex flex-wrap gap-1.5 ps-6">
-                  {#each group.events as event}
-                    <button
-                      onclick={() => toggleEvent(event)}
-                      class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors {
-                        selectedEvents.includes(event)
-                          ? 'bg-brand/20 text-brand'
-                          : 'bg-white/5 text-text-muted hover:bg-white/10'
-                      }"
-                    >
-                      {event.split('.').pop()}
-                    </button>
-                  {/each}
-                </div>
-              </div>
-            {/each}
-
-            <button
-              onclick={() => toggleEvent('*')}
-              class="flex items-center gap-2 text-[13px] font-medium text-text-secondary"
-            >
-              <span class="flex h-4 w-4 items-center justify-center rounded border border-white/10 bg-surface-deep text-[10px]">
-                {#if selectedEvents.includes('*')}✓{/if}
-              </span>
-              <span class="text-brand">All Events (wildcard)</span>
-            </button>
-          </div>
-        </div>
-
-        <button
-          onclick={createEndpoint}
-          disabled={creating || !newUrl || selectedEvents.length === 0}
-          class="rounded-lg bg-brand px-4 py-2 text-[14px] font-medium text-brand-foreground hover:bg-brand-hover disabled:opacity-50"
-        >
-          Create Endpoint
-        </button>
-      </div>
-    </div>
-  {/if}
-
-  {#if endpointsQuery.isPending}
-    <div class="space-y-3">
-      {#each Array(3) as _}
-        <div class="h-12 animate-pulse rounded-lg bg-white/[0.04]"></div>
-      {/each}
-    </div>
-  {:else if endpointsQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load webhook endpoints.</p>
-      <button
-        onclick={() => endpointsQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if endpointsQuery.data?.endpoints.length === 0}
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-8 text-center">
-      <p class="text-text-muted">No webhook endpoints configured yet.</p>
-    </div>
-  {:else if endpointsQuery.data}
-    <div class="space-y-3">
-      {#each endpointsQuery.data.endpoints as endpoint}
-        <div class="rounded-xl border border-white/[0.06] bg-surface p-4">
-          <div class="flex items-start justify-between">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <span class="truncate text-[14px] font-medium text-text-primary">{endpoint.url}</span>
-                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {
-                  endpoint.active
-                    ? 'bg-success/10 text-success'
-                    : 'bg-white/5 text-text-muted'
-                }">
-                  {endpoint.active ? 'Active' : 'Paused'}
-                </span>
-              </div>
-              {#if endpoint.description}
-                <p class="mt-0.5 text-[13px] text-text-muted">{endpoint.description}</p>
-              {/if}
-              <div class="mt-2 flex flex-wrap gap-1">
-                {#each endpoint.events.slice(0, 5) as event}
-                  <span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-text-muted">
-                    {event}
-                  </span>
-                {/each}
-                {#if endpoint.events.length > 5}
-                  <span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-text-muted">
-                    +{endpoint.events.length - 5} more
-                  </span>
-                {/if}
-              </div>
-              <p class="mt-1.5 text-[12px] text-text-faint">
-                Created {formatDateTime(endpoint.createdAt)}
-              </p>
-            </div>
-            <div class="flex gap-2">
-              <button
-                onclick={() => testEndpoint(endpoint.id)}
-                disabled={testLoading}
-                class="rounded-lg border border-white/[0.06] px-3 py-1.5 text-[12px] text-text-secondary hover:bg-white/5"
-              >
-                Test
-              </button>
-              <button
-                onclick={() => (selectedEndpointId = selectedEndpointId === endpoint.id ? null : endpoint.id)}
-                class="rounded-lg border border-white/[0.06] px-3 py-1.5 text-[12px] text-text-secondary hover:bg-white/5"
-              >
-                Deliveries
-              </button>
-              <button
-                onclick={() => deleteEndpoint(endpoint.id)}
-                disabled={deletingId === endpoint.id}
-                class="rounded-lg border border-destructive/20 px-3 py-1.5 text-[12px] text-destructive hover:bg-destructive/5 disabled:opacity-50"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-
-          {#if selectedEndpointId === endpoint.id}
-            <div class="mt-4 border-t border-white/[0.06] pt-4">
-              <h3 class="mb-2 text-[13px] font-medium text-text-secondary">Delivery History</h3>
-              {#if deliveriesQuery.isPending}
-                <div class="space-y-2">
-                  {#each Array(2) as _}
-                    <div class="h-8 animate-pulse rounded-lg bg-white/[0.04]"></div>
-                  {/each}
-                </div>
-              {:else if deliveriesQuery.error}
-                <div class="rounded-lg border border-destructive/20 bg-surface p-4 text-center">
-                  <p class="text-[13px] text-destructive">Failed to load deliveries.</p>
-                  <button
-                    onclick={() => deliveriesQuery.refetch()}
-                    class="mt-1 text-[12px] font-medium text-brand transition-colors hover:text-brand-hover"
+                </Table.Cell>
+                <Table.Cell class="text-end">
+                  <Button size="sm" variant="ghost" onclick={() => testEndpoint(endpoint.id)} disabled={testLoading}>
+                    {webhooks_test()}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={selectedEndpointId === endpoint.id}
+                    onclick={() => (selectedEndpointId = selectedEndpointId === endpoint.id ? null : endpoint.id)}
                   >
-                    Try again
-                  </button>
-                </div>
-              {:else if deliveriesQuery.data?.deliveries.length === 0}
-                <p class="text-[13px] text-text-muted">No deliveries yet.</p>
-              {:else if deliveriesQuery.data}
-                <div class="space-y-2">
-                  {#each deliveriesQuery.data.deliveries as delivery}
-                    <div class="flex items-center gap-3 rounded-lg bg-surface-deep px-3 py-2">
-                      <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {statusColor(delivery.status)}">
-                        {delivery.status}
-                      </span>
-                      <span class="text-[13px] text-text-primary">{delivery.eventType}</span>
-                      {#if delivery.statusCode}
-                        <span class="text-[12px] text-text-muted">{delivery.statusCode}</span>
-                      {/if}
-                      <span class="ms-auto text-[12px] text-text-faint">
-                        {formatDateTime(delivery.createdAt)} · {delivery.attemptCount} attempt(s)
-                      </span>
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          {/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
-</div>
+                    {webhooks_deliveries()}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onclick={() => {
+                      deleteId = endpoint.id;
+                      deleteOpen = true;
+                    }}
+                  >
+                    {common_delete()}
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </AppTableFrame>
+
+      {#if selectedEndpointId}
+        <h2 class="text-lg font-medium">{webhooks_history_title()}</h2>
+        {#if deliveriesQuery.isPending}
+          <Skeleton shape="details" rows={2} />
+        {:else if deliveriesQuery.error}
+          <ErrorState
+            size="compact"
+            title={webhooks_deliveries_failed()}
+            retry
+            onRetry={() => void deliveriesQuery.refetch()}
+          />
+        {:else if deliveriesQuery.data?.deliveries.length === 0}
+          <EmptyState size="inline" title={webhooks_no_deliveries()} />
+        {:else if deliveriesQuery.data}
+          <ul class="flex flex-col divide-y divide-border rounded-card border border-border">
+            {#each deliveriesQuery.data.deliveries as delivery (delivery.id)}
+              <li class="flex flex-wrap items-center gap-3 p-3 text-sm">
+                <Tag tone={statusTone(delivery.status)}>{statusLabel(delivery.status)}</Tag>
+                <bdi dir="ltr">{delivery.eventType}</bdi>
+                {#if delivery.statusCode}
+                  <span>{delivery.statusCode}</span>
+                {/if}
+                <span class="ms-auto text-xs text-muted-foreground">
+                  {formatDateTime(delivery.createdAt)} · {webhooks_attempts({ count: delivery.attemptCount })}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+    {/if}
+  </div>
+</AppPage>

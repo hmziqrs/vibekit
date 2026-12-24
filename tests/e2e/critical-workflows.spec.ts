@@ -1,478 +1,520 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from "./html-capture";
 
-import { ADMIN, login } from './helpers/auth'
+import { ADMIN, USER, login } from "./helpers/auth";
+import { fillPastOnePage } from "./helpers/content";
 
-test.describe.configure({ mode: 'serial' })
+test.describe.configure({ mode: "serial" });
 
-// ─── Public pages ──────────────────────────────────────────────
+test.describe("public pages", () => {
+  test("homepage loads and has title", async ({ page }) => {
+    const res = await page.goto("/", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(/Vibekit/);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  });
 
-test.describe('public pages', () => {
-  test('homepage loads and has title', async ({ page }) => {
-    const res = await page.goto('/', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-    await expect(page).toHaveTitle(/Vibekit/)
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-  })
+  test("pricing page shows two plans", async ({ page }) => {
+    await page.goto("/pricing", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
+    const starter = page
+      .locator('[data-slot="pricing-card"]')
+      .filter({ has: page.getByRole("heading", { name: "Starter" }) });
+    const pro = page
+      .locator('[data-slot="pricing-card"]')
+      .filter({ has: page.getByRole("heading", { exact: true, name: "Pro" }) });
+    await expect(starter).toContainText("$0");
+    await expect(starter).toContainText("/month");
+    await expect(pro).toContainText("$29");
+    await expect(pro).toContainText("/month");
+    await expect(starter.getByRole("link", { name: "Get started free" })).toBeVisible();
+    await expect(pro.getByRole("link", { name: "Get Started" })).toBeVisible();
+  });
 
-  test('pricing page shows two plans', async ({ page }) => {
-    await page.goto('/pricing', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('heading', { name: 'Simple, predictable pricing' })).toBeVisible()
-    await expect(page.getByText('Starter')).toBeVisible()
-    await expect(page.getByText('Pro')).toBeVisible()
-    await expect(page.getByText('$0 /month')).toBeVisible()
-    await expect(page.getByText('$29 /month')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Get started free' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Start free trial' })).toBeVisible()
-  })
+  test("pricing page lists its plans and trial terms", async ({ page }) => {
+    await page.goto("/pricing", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { name: "Plans" })).toBeAttached();
+    await expect(page.locator('[data-slot="pricing-card"]')).toHaveCount(2);
+    await expect(page.getByText("14-day free trial")).toBeVisible();
+  });
 
-  test('pricing page has FAQ section', async ({ page }) => {
-    await page.goto('/pricing', { waitUntil: 'networkidle' })
-    await expect(page.getByText('Frequently asked questions')).toBeVisible()
-    await expect(page.getByText('Can I switch plans later?')).toBeVisible()
-  })
+  test("features page loads", async ({ page }) => {
+    const res = await page.goto("/features", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(/Features/);
+  });
 
-  test('features page loads', async ({ page }) => {
-    const res = await page.goto('/features', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-    await expect(page).toHaveTitle(/Features/)
-  })
+  test("blog index shows articles and search", async ({ page }) => {
+    await page.goto("/blog", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { name: "Blog" })).toBeVisible();
+    await expect(page.getByRole("searchbox", { name: "Search articles" })).toBeVisible();
+    await expect(page.getByText(/Showing \d+-\d+ of \d+ article/)).toBeVisible();
+  });
 
-  test('blog index shows articles and search', async ({ page }) => {
-    await page.goto('/blog', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('heading', { name: 'Blog' })).toBeVisible()
-    await expect(page.getByPlaceholder('Search articles...')).toBeVisible()
-    // Tag filters present
-    await expect(page.getByText('Showing')).toBeVisible()
-  })
-
-  test('blog post page has content and metadata', async ({ page }) => {
-    await page.goto('/blog', { waitUntil: 'networkidle' })
-    const firstPost = page.locator('article a').first()
+  test("blog post page has content and metadata", async ({ page }) => {
+    await page.goto("/blog", { waitUntil: "load" });
+    const firstPost = page.locator("article a").first();
     if (await firstPost.isVisible()) {
-      await firstPost.click()
-      await page.waitForLoadState('networkidle')
-      // Post should have heading, author, reading time
-      await expect(page.locator('article')).toBeVisible()
-      await expect(page.getByText(/min read/).first()).toBeVisible()
+      await firstPost.click();
+      await page.waitForLoadState("load");
+      await expect(page.locator("article").first()).toBeVisible();
+      await expect(page.getByText(/min(ute)? read/).first()).toBeVisible();
     }
-  })
+  });
 
-  test('contact page loads', async ({ page }) => {
-    const res = await page.goto('/contact', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-  })
+  test("contact page loads", async ({ page }) => {
+    const res = await page.goto("/contact", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+  });
 
-  test('privacy page loads', async ({ page }) => {
-    const res = await page.goto('/privacy', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-  })
+  test("privacy page loads", async ({ page }) => {
+    const res = await page.goto("/privacy", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+  });
 
-  test('terms page loads', async ({ page }) => {
-    const res = await page.goto('/terms', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-  })
-})
+  test("terms page loads", async ({ page }) => {
+    const res = await page.goto("/terms", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+  });
+});
 
-// ─── Public pages SEO ──────────────────────────────────────────
-
-test.describe('SEO meta tags on public pages', () => {
-  test('homepage has og:url meta tag', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
+test.describe("SEO meta tags on public pages", () => {
+  test("homepage has og:url meta tag", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
     const ogUrl = await page.evaluate(() => {
-      const el = document.querySelector('meta[property="og:url"]')
-      return el?.getAttribute('content')
-    })
-    expect(ogUrl).toBeTruthy()
-  })
+      const el = document.querySelector('meta[property="og:url"]');
+      return el?.getAttribute("content");
+    });
+    expect(ogUrl).toBeTruthy();
+  });
 
-  test('pricing page has no noindex tag', async ({ page }) => {
-    await page.goto('/pricing', { waitUntil: 'networkidle' })
+  test("pricing page has no noindex tag", async ({ page }) => {
+    await page.goto("/pricing", { waitUntil: "load" });
     const robots = await page.evaluate(() => {
-      const el = document.querySelector('meta[name="robots"]')
-      return el?.getAttribute('content')
-    })
-    // Public pages should NOT have noindex
-    expect(robots).toBeFalsy()
-  })
+      const el = document.querySelector('meta[name="robots"]');
+      return el?.getAttribute("content");
+    });
+    expect(robots ?? "").not.toContain("noindex");
+  });
 
-  test('blog post has og:image', async ({ page }) => {
-    await page.goto('/blog', { waitUntil: 'networkidle' })
-    const firstPost = page.locator('article a').first()
+  test("blog post has og:image", async ({ page }) => {
+    await page.goto("/blog", { waitUntil: "load" });
+    const firstPost = page.locator("article a").first();
     if (await firstPost.isVisible()) {
-      await firstPost.click()
-      await page.waitForLoadState('networkidle')
+      await firstPost.click();
+      await page.waitForLoadState("load");
       const ogImage = await page.evaluate(() => {
-        const el = document.querySelector('meta[property="og:image"]')
-        return el?.getAttribute('content')
-      })
-      // og:image should be present (either cover or default)
-      expect(ogImage).toBeTruthy()
+        const el = document.querySelector('meta[property="og:image"]');
+        return el?.getAttribute("content");
+      });
+      expect(ogImage).toBeTruthy();
     }
-  })
-})
+  });
+});
 
-// ─── Auth-protected pages have noindex ─────────────────────────
-
-test.describe('noindex on protected routes', () => {
-  test('app routes have noindex,nofollow', async ({ page }) => {
-    await login(page, ADMIN)
-    await page.goto('/app/dashboard', { waitUntil: 'networkidle' })
+test.describe("noindex on protected routes", () => {
+  test("app routes have noindex,nofollow", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/app/dashboard", { waitUntil: "load" });
     const robots = await page.evaluate(() => {
-      const el = document.querySelector('meta[name="robots"]')
-      return el?.getAttribute('content')
-    })
-    expect(robots).toBe('noindex,nofollow')
-  })
+      const el = document.querySelector('meta[name="robots"]');
+      return el?.getAttribute("content");
+    });
+    expect(robots).toBe("noindex,nofollow");
+  });
 
-  test('admin routes have noindex,nofollow', async ({ page }) => {
-    await login(page, ADMIN)
-    await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
+  test("admin routes have noindex,nofollow", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/admin/dashboard", { waitUntil: "load" });
     const robots = await page.evaluate(() => {
-      const el = document.querySelector('meta[name="robots"]')
-      return el?.getAttribute('content')
-    })
-    expect(robots).toBe('noindex,nofollow')
-  })
-})
+      const el = document.querySelector('meta[name="robots"]');
+      return el?.getAttribute("content");
+    });
+    expect(robots).toBe("noindex,nofollow");
+  });
+});
 
-// ─── App dashboard ─────────────────────────────────────────────
-
-test.describe('app dashboard', () => {
-  let authedPage: Page
+test.describe("app dashboard", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('dashboard shows welcome message', async () => {
-    await authedPage.goto('/app/dashboard', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByText(/Welcome back/)).toBeVisible()
-  })
+  test("dashboard shows welcome message", async () => {
+    await authedPage.goto("/app/dashboard", { waitUntil: "load" });
+    await expect(authedPage.getByText(/Welcome back/)).toBeVisible();
+  });
 
-  test('dashboard shows stat cards', async () => {
-    await expect(authedPage.getByText('Active Items')).toBeVisible()
-    await expect(authedPage.getByText('Total Created')).toBeVisible()
-    await expect(authedPage.getByText('This Week')).toBeVisible()
-  })
+  test("dashboard shows stat cards", async () => {
+    await expect(authedPage.getByText("Active Items")).toBeVisible();
+    await expect(authedPage.getByText("Total Created")).toBeVisible();
+    await expect(authedPage.getByText("This Week")).toBeVisible();
+  });
 
-  test('dashboard shows quick actions', async () => {
-    await expect(authedPage.getByRole('link', { name: 'New Item' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Edit Profile' })).toBeVisible()
-  })
+  test("dashboard shows quick actions", async () => {
+    await expect(authedPage.getByRole("link", { name: "New Item" })).toBeVisible();
+    await expect(authedPage.getByRole("link", { name: "Edit Profile" })).toBeVisible();
+  });
 
-  test('sidebar navigation has all sections', async () => {
-    await expect(authedPage.getByRole('link', { name: 'Dashboard' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Items' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Notifications' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Organizations' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Profile' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Settings' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'API Keys' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Integrations' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Webhooks' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Admin Panel' })).toBeVisible()
-  })
+  test("sidebar navigation has all sections", async () => {
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Dashboard" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Items" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Notifications" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Organizations" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Profile" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Settings" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "API Keys" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Integrations" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Webhooks" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Admin Panel" }),
+    ).toBeVisible();
+  });
 
-  test('search bar is visible with keyboard shortcut hint', async () => {
-    await expect(authedPage.getByText('Search...')).toBeVisible()
-    await expect(authedPage.getByText('⌘K')).toBeVisible()
-  })
+  test("notification bell is visible", async () => {
+    await expect(authedPage.getByRole("button", { name: "Notifications" })).toBeVisible();
+  });
 
-  test('notification bell is visible', async () => {
-    await expect(authedPage.getByRole('button', { name: 'Notifications' })).toBeVisible()
-  })
+  test("recent activity section loads", async () => {
+    await expect(authedPage.getByText("Recent Activity")).toBeVisible();
+  });
+});
 
-  test('recent activity section loads', async () => {
-    await expect(authedPage.getByText('Recent Activity')).toBeVisible()
-  })
-})
-
-// ─── Notifications page ────────────────────────────────────────
-
-test.describe('notifications page', () => {
-  let authedPage: Page
+test.describe("notifications page", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('shows heading and controls', async () => {
-    await authedPage.goto('/app/notifications', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByRole('heading', { name: 'Notifications' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Mark all read' })).toBeVisible()
-  })
+  test("shows heading and controls", async () => {
+    await authedPage.goto("/app/notifications", { waitUntil: "load" });
+    await expect(authedPage.getByRole("heading", { name: "Notifications" })).toBeVisible();
+    await expect(authedPage.getByRole("button", { name: "Mark all read" })).toBeVisible();
+  });
 
-  test('has type filter dropdown', async () => {
-    const typeFilter = authedPage.locator('select').first()
-    await expect(typeFilter).toBeVisible()
-    const options = typeFilter.locator('option')
-    await expect(options.nth(0)).toHaveText('All types')
-  })
+  test("has type filter dropdown", async () => {
+    const filters = authedPage.getByRole("main");
+    await filters.locator('[data-slot="filter-chip"]').filter({ hasText: "Type" }).locator("summary").click();
+    await expect(authedPage.getByRole("radiogroup", { name: "Type" }).getByRole("radio")).toHaveCount(4);
+  });
 
-  test('has read status filter dropdown', async () => {
-    const statusFilter = authedPage.locator('select').nth(1)
-    await expect(statusFilter).toBeVisible()
-    const options = statusFilter.locator('option')
-    await expect(options.nth(0)).toHaveText('All')
-  })
+  test("has read status filter dropdown", async () => {
+    const filters = authedPage.getByRole("main");
+    await filters.locator('[data-slot="filter-chip"]').filter({ hasText: "Read status" }).locator("summary").click();
+    await expect(authedPage.getByRole("radiogroup", { name: "Read status" }).getByRole("radio")).toHaveCount(2);
+  });
 
-  test('notifications API returns valid structure', async () => {
-    const res = await authedPage.request.get('/api/notifications')
-    expect(res.status()).toBe(200)
-    const data = await res.json()
-    expect(data).toHaveProperty('notifications')
-    expect(data).toHaveProperty('total')
-    expect(typeof data.total).toBe('number')
-  })
-})
+  test("notifications API returns valid structure", async () => {
+    const res = await authedPage.request.get("/api/notifications");
+    expect(res.status()).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveProperty("notifications");
+    expect(data).toHaveProperty("total");
+    expect(typeof data.total).toBe("number");
+  });
+});
 
-// ─── Settings page ─────────────────────────────────────────────
-
-test.describe('settings page', () => {
-  let authedPage: Page
+test.describe("settings page", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('shows all settings sections', async () => {
-    await authedPage.goto('/app/settings', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByText('Change Password')).toBeVisible()
-    await expect(authedPage.getByText('Two-Factor Authentication')).toBeVisible()
-    await expect(authedPage.getByText('Connected Accounts')).toBeVisible()
-    await expect(authedPage.getByText('Active Sessions')).toBeVisible()
-    await expect(authedPage.getByText('Security Activity')).toBeVisible()
-    await expect(authedPage.getByText('Passkeys')).toBeVisible()
-    await expect(authedPage.getByText('Export Your Data')).toBeVisible()
-    await expect(authedPage.getByText('Deactivate Account')).toBeVisible()
-    await expect(authedPage.getByText('Delete Account')).toBeVisible()
-  })
+  test("shows all settings sections", async () => {
+    await authedPage.goto("/app/settings", { waitUntil: "load" });
+    const sections = [
+      "Change Password",
+      "Two-Factor Authentication",
+      "Connected Accounts",
+      "Active Sessions",
+      "Security Activity",
+      "Passkeys",
+      "Export Your Data",
+      "Deactivate Account",
+      "Delete Account",
+    ];
+    for (const section of sections) {
+      await expect(authedPage.getByRole("heading", { exact: true, name: section })).toBeVisible();
+    }
+  });
 
-  test('shows connected accounts with Google and GitHub', async () => {
-    await expect(authedPage.getByText('Google')).toBeVisible()
-    await expect(authedPage.getByText('GitHub')).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Connect' }).first()).toBeVisible()
-  })
+  test("shows connected accounts with Google and GitHub", async () => {
+    const accounts = authedPage.getByRole("region", { name: "Connected Accounts" });
+    await expect(accounts.getByText("Google")).toBeVisible();
+    await expect(accounts.getByText("GitHub")).toBeVisible();
+    await expect(authedPage.getByRole("button", { name: "Connect" }).first()).toBeVisible();
+  });
 
-  test('shows active sessions list', async () => {
-    await expect(authedPage.getByText('Chrome on macOS')).toBeVisible()
-  })
+  test("shows active sessions list", async () => {
+    await expect(authedPage.getByText("Chrome on macOS").first()).toBeVisible();
+  });
 
-  test('shows security activity entries', async () => {
-    // Should have at least a sign-in event
-    await expect(authedPage.getByText('Sign In').first()).toBeVisible()
-  })
+  test("shows security activity entries", async () => {
+    await expect(authedPage.getByText("Sign In").first()).toBeVisible();
+  });
 
-  test('passkey section has add button', async () => {
-    await expect(authedPage.getByRole('button', { name: 'Add Passkey' })).toBeVisible()
-  })
+  test("passkey section has add button", async () => {
+    await expect(authedPage.getByRole("button", { name: "Add Passkey" })).toBeVisible();
+  });
 
-  test('data export button exists', async () => {
-    await expect(authedPage.getByRole('button', { name: 'Download My Data' })).toBeVisible()
-  })
-})
+  test("data export button exists", async () => {
+    await expect(authedPage.getByRole("button", { name: "Download My Data" })).toBeVisible();
+  });
+});
 
-// ─── Admin dashboard ───────────────────────────────────────────
-
-test.describe('admin dashboard', () => {
-  let authedPage: Page
+test.describe("admin dashboard", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('shows admin heading', async () => {
-    await authedPage.goto('/admin/dashboard', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByRole('heading', { name: 'Admin Dashboard' })).toBeVisible()
-  })
+  test("shows admin heading", async () => {
+    await authedPage.goto("/admin/dashboard", { waitUntil: "load" });
+    await expect(authedPage.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
+  });
 
-  test('shows stat cards with values', async () => {
-    await expect(authedPage.getByText('Users')).toBeVisible()
-    await expect(authedPage.getByText('Blog Posts')).toBeVisible()
-    await expect(authedPage.getByText('Items')).toBeVisible()
-    await expect(authedPage.getByText('Active Users')).toBeVisible()
-  })
+  test("shows stat cards with values", async () => {
+    await expect(authedPage.getByRole("main").getByText("Users", { exact: true }).first()).toBeVisible();
+    await expect(authedPage.getByRole("main").getByText("Blog Posts", { exact: true }).first()).toBeVisible();
+    await expect(authedPage.getByRole("main").getByText("Items", { exact: true }).first()).toBeVisible();
+    await expect(authedPage.getByRole("main").getByText("Active Users", { exact: true }).first()).toBeVisible();
+  });
 
-  test('admin sidebar has all nav links', async () => {
-    await expect(authedPage.getByRole('link', { name: 'Dashboard' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Users' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Blog' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Media' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Moderation' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Audit Log' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Integrations' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Feature Flags' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Experiments' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Webhooks' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Settings' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'Back to App' })).toBeVisible()
-  })
+  test("admin sidebar has all nav links", async () => {
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Dashboard" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Users" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Blog" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Media" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Moderation" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Audit Log" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Integrations" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Feature Flags" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Experiments" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Webhooks" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Settings" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.locator('[data-slot="sidebar"]').getByRole("link", { exact: true, name: "Back to App" }),
+    ).toBeVisible();
+  });
 
-  test('shows recent activity with entries', async () => {
-    await expect(authedPage.getByText('Recent Activity')).toBeVisible()
-    await expect(authedPage.getByText('View all')).toBeVisible()
-  })
-})
+  test("shows recent activity with entries", async () => {
+    await expect(authedPage.getByText("Recent Activity")).toBeVisible();
+    await expect(authedPage.getByText("View all")).toBeVisible();
+  });
+});
 
-// ─── Admin blog management ─────────────────────────────────────
-
-test.describe('admin blog management', () => {
-  let authedPage: Page
+test.describe("admin blog management", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('blog list page shows posts table', async () => {
-    await authedPage.goto('/admin/blog', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByRole('heading', { name: 'Blog Posts' })).toBeVisible()
-    await expect(authedPage.getByRole('link', { name: 'New Post' })).toBeVisible()
-    // Table headers
-    await expect(authedPage.getByText('Title')).toBeVisible()
-    await expect(authedPage.getByText('Status')).toBeVisible()
-  })
+  test("blog list page shows posts table", async () => {
+    await authedPage.goto("/admin/blog", { waitUntil: "load" });
+    await expect(authedPage.getByRole("heading", { name: "Blog Posts" })).toBeVisible();
+    await expect(authedPage.getByRole("link", { name: "New Post" })).toBeVisible();
+    await expect(authedPage.getByRole("columnheader", { name: "Title" })).toBeVisible();
+    await expect(authedPage.getByRole("columnheader", { name: "Status" })).toBeVisible();
+  });
 
-  test('blog list has status filter tabs', async () => {
-    await expect(authedPage.getByRole('button', { name: 'All' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Draft' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Scheduled' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Published' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Archived' })).toBeVisible()
-    await expect(authedPage.getByRole('button', { name: 'Trash' })).toBeVisible()
-  })
+  test("blog list has status filter tabs", async () => {
+    await expect(authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "All" })).toBeVisible();
+    await expect(
+      authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "Draft" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "Scheduled" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "Published" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "Archived" }),
+    ).toBeVisible();
+    await expect(
+      authedPage.getByRole("group", { name: "Status" }).getByRole("button", { name: "Trash" }),
+    ).toBeVisible();
+  });
 
-  test('blog list has search and sort controls', async () => {
-    await expect(authedPage.getByPlaceholder('Search posts...')).toBeVisible()
-    // Sort dropdown
-    const sortSelect = authedPage.locator('select').last()
-    await expect(sortSelect).toBeVisible()
-  })
+  test("blog list has search and sort controls", async () => {
+    await expect(authedPage.getByPlaceholder("Search posts...")).toBeVisible();
+    const sortSelect = authedPage.getByRole("combobox", { name: "Sort posts" });
+    await expect(sortSelect).toBeVisible();
+  });
 
-  test('blog list has pagination', async () => {
-    await expect(authedPage.getByText(/Showing \d+-\d+ of \d+/)).toBeVisible()
-  })
-})
+  test("blog list has pagination", async () => {
+    const ids = await fillPastOnePage(authedPage.request);
+    await authedPage.reload();
+    await expect(authedPage.getByText(/1–20 of \d+/)).toBeVisible();
+    await expect(authedPage.getByRole("navigation", { name: "Pages" })).toBeVisible();
+    const removed = await authedPage.request.post("/api/blog/bulk-delete", { data: { ids } });
+    expect(removed.status()).toBe(200);
+  });
+});
 
-// ─── API key management ────────────────────────────────────────
-
-test.describe('API keys page', () => {
-  let authedPage: Page
+test.describe("API keys page", () => {
+  let authedPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    const context = await browser.newContext()
-    authedPage = await context.newPage()
-    await login(authedPage, ADMIN)
-  })
+    const context = await browser.newContext();
+    authedPage = await context.newPage();
+    await login(authedPage, ADMIN);
+  });
 
   test.afterAll(async () => {
-    await authedPage.context().close()
-  })
+    await authedPage.context().close();
+  });
 
-  test('API keys page loads with heading', async () => {
-    await authedPage.goto('/app/settings/api-keys', { waitUntil: 'networkidle' })
-    await expect(authedPage.getByRole('heading', { name: /API Keys/i })).toBeVisible()
-  })
+  test("API keys page loads with heading", async () => {
+    await authedPage.goto("/app/settings/api-keys", { waitUntil: "load" });
+    await expect(authedPage.getByRole("heading", { name: /API Keys/i })).toBeVisible();
+  });
 
-  test('has create API key button', async () => {
-    await expect(authedPage.getByRole('button', { name: /Create/i })).toBeVisible()
-  })
+  test("has create API key button", async () => {
+    await expect(authedPage.getByRole("button", { name: /Create/i })).toBeVisible();
+  });
 
-  test('API keys endpoint returns data', async () => {
-    const res = await authedPage.request.get('/api/api-keys')
-    expect(res.status()).toBe(200)
-    const data = await res.json()
-    expect(Array.isArray(data)).toBe(true)
-  })
-})
+  test("API keys endpoint returns data", async () => {
+    const res = await authedPage.request.get("/api/api-keys");
+    expect(res.status()).toBe(200);
+    const data = await res.json();
+    expect(Array.isArray(data.keys)).toBe(true);
+  });
+});
 
-// ─── Auth redirection ──────────────────────────────────────────
+test.describe("auth redirection", () => {
+  test("unauthenticated user redirected from /app to login", async ({ page }) => {
+    await page.goto("/app/dashboard");
+    expect(page.url()).not.toContain("/app/dashboard");
+  });
 
-test.describe('auth redirection', () => {
-  test('unauthenticated user redirected from /app to login', async ({ page }) => {
-    await page.goto('/app/dashboard')
-    // Should be redirected away from the protected route
-    expect(page.url()).not.toContain('/app/dashboard')
-  })
+  test("unauthenticated user redirected from /admin", async ({ page }) => {
+    await page.goto("/admin/dashboard");
+    expect(page.url()).not.toContain("/admin/dashboard");
+  });
 
-  test('unauthenticated user redirected from /admin', async ({ page }) => {
-    await page.goto('/admin/dashboard')
-    expect(page.url()).not.toContain('/admin/dashboard')
-  })
+  test("login page loads", async ({ page }) => {
+    await page.goto("/login", { waitUntil: "load" });
+    const url = page.url();
+    expect(url.endsWith("/login") || url.includes("/app")).toBe(true);
+  });
 
-  test('login page loads', async ({ page }) => {
-    await page.goto('/login', { waitUntil: 'networkidle' })
-    // Should show login form or redirect to app if already authenticated
-    const url = page.url()
-    expect(url === '/login' || url.includes('/app')).toBe(true)
-  })
+  test("register page loads", async ({ page }) => {
+    const res = await page.goto("/register", { waitUntil: "load" });
+    expect(res?.status()).toBe(200);
+  });
+});
 
-  test('register page loads', async ({ page }) => {
-    const res = await page.goto('/register', { waitUntil: 'networkidle' })
-    expect(res?.status()).toBe(200)
-  })
-})
+test.describe("skip link accessibility", () => {
+  test("public pages have skip to content link", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeVisible();
+  });
 
-// ─── Skip link accessibility ───────────────────────────────────
+  test("app pages have skip to content link", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/app/dashboard", { waitUntil: "load" });
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeVisible();
+  });
 
-test.describe('skip link accessibility', () => {
-  test('public pages have skip to content link', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeVisible()
-  })
+  test("admin pages have skip to content link", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/admin/dashboard", { waitUntil: "load" });
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeVisible();
+  });
+});
 
-  test('app pages have skip to content link', async ({ page }) => {
-    await login(page, ADMIN)
-    await page.goto('/app/dashboard', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeVisible()
-  })
+test.describe("language switcher", () => {
+  test("language switcher is present on public pages", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.locator("details[data-locale]").first()).toBeVisible();
+  });
 
-  test('admin pages have skip to content link', async ({ page }) => {
-    await login(page, ADMIN)
-    await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeVisible()
-  })
-})
+  test("language switcher shows English", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.locator("details[data-locale] summary").first()).toContainText("English");
+  });
+});
 
-// ─── Language switcher ─────────────────────────────────────────
-
-test.describe('language switcher', () => {
-  test('language switcher is present on public pages', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('button', { name: /Change language/ })).toBeVisible()
-  })
-
-  test('language switcher shows English', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'networkidle' })
-    await expect(page.getByText('English')).toBeVisible()
-  })
-})
+test.describe("app dashboard search", () => {
+  test("search bar is visible with keyboard shortcut hint", async ({ page }) => {
+    await login(page, USER);
+    await page.goto("/app/dashboard");
+    await expect(page.getByText("Search...")).toBeVisible();
+    await expect(page.getByText("⌘K")).toBeVisible();
+  });
+});

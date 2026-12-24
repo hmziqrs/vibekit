@@ -1,15 +1,19 @@
-import { blogPost, comment, item, user } from '$lib/server/db/schema'
-import { createD1SearchAdapter } from '$lib/server/search/adapter-d1'
-import type { DrizzleDb } from '$lib/server/services/types'
-import { eq, isNull } from 'drizzle-orm'
+import { blogPost, comment, item, searchContent, user } from "#lib/server/db/tables/index.ts";
+import { createSqliteSearchAdapter } from "#lib/server/search/adapter-sqlite.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import { eq, isNull } from "drizzle-orm";
 
-import type { SearchDocument } from './types'
+import type { SearchDocument } from "./types.ts";
 
-function getAdapter(db: DrizzleDb) {
-  return createD1SearchAdapter(db)
+function getAdapter(db: Db) {
+  return createSqliteSearchAdapter(db);
 }
 
-export async function indexBlogPost(db: DrizzleDb, postId: string): Promise<void> {
+function clearIndex(db: Db, entityType: string): void {
+  db.delete(searchContent).where(eq(searchContent.entityType, entityType)).run();
+}
+
+export async function indexBlogPost(db: Db, postId: string): Promise<void> {
   const rows = await db
     .select({
       contentBody: blogPost.contentBody,
@@ -18,77 +22,64 @@ export async function indexBlogPost(db: DrizzleDb, postId: string): Promise<void
       slug: blogPost.slug,
       status: blogPost.status,
       title: blogPost.title,
+      deletedAt: blogPost.deletedAt,
     })
     .from(blogPost)
     .where(eq(blogPost.id, postId))
-    .limit(1)
+    .limit(1);
 
-  const post = rows[0] as
-    | {
-        contentBody: string | null
-        excerpt: string | null
-        id: string
-        slug: string
-        status: string
-        title: string | null
-      }
-    | undefined
-  if (!post) return
-
-  // Don't index deleted or archived posts
-  if (post.status === 'archived') return
-
-  const document: SearchDocument = {
-    content: [post.excerpt ?? '', post.contentBody ?? ''].join('\n').slice(0, 5000),
-    entityId: post.id,
-    entityType: 'blog_post',
-    metadata: { slug: post.slug, status: post.status },
-    title: post.title ?? post.slug,
+  const post = rows[0];
+  if (!post || post.deletedAt || post.status !== "published") {
+    await deindexEntity(db, postId, "blog_post");
+    return;
   }
 
-  await getAdapter(db).index(document)
+  const document: SearchDocument = {
+    content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
+    entityId: post.id,
+    entityType: "blog_post",
+    metadata: { slug: post.slug, status: post.status },
+    title: post.title ?? post.slug,
+  };
+
+  await getAdapter(db).index(document);
 }
 
-export async function indexItem(db: DrizzleDb, itemId: string): Promise<void> {
+export async function indexItem(db: Db, itemId: string): Promise<void> {
   const rows = await db
     .select({
-      createdAt: item.createdAt,
       description: item.description,
       id: item.id,
       name: item.name,
       status: item.status,
+      deletedAt: item.deletedAt,
     })
     .from(item)
     .where(eq(item.id, itemId))
-    .limit(1)
+    .limit(1);
 
-  const row = rows[0] as
-    | { createdAt: Date; description: string | null; id: string; name: string; status: string }
-    | undefined
-  if (!row) return
-
-  if (row.status === 'archived') return
-
-  const document: SearchDocument = {
-    content: row.description ?? '',
-    entityId: row.id,
-    entityType: 'item',
-    metadata: { status: row.status },
-    title: row.name,
+  const row = rows[0];
+  if (!row || row.deletedAt || row.status === "archived") {
+    await deindexEntity(db, itemId, "item");
+    return;
   }
 
-  await getAdapter(db).index(document)
+  const document: SearchDocument = {
+    content: row.description ?? "",
+    entityId: row.id,
+    entityType: "item",
+    metadata: { status: row.status },
+    title: row.name,
+  };
+
+  await getAdapter(db).index(document);
 }
 
-export async function deindexEntity(
-  db: DrizzleDb,
-  entityId: string,
-  entityType: string
-): Promise<void> {
-  await getAdapter(db).delete(entityId, entityType)
+export async function deindexEntity(db: Db, entityId: string, entityType: string): Promise<void> {
+  await getAdapter(db).delete(entityId, entityType);
 }
 
-export async function reindexAllBlogPosts(db: DrizzleDb): Promise<number> {
+export async function reindexAllBlogPosts(db: Db): Promise<number> {
   const posts = await db
     .select({
       contentBody: blogPost.contentBody,
@@ -99,27 +90,27 @@ export async function reindexAllBlogPosts(db: DrizzleDb): Promise<number> {
       title: blogPost.title,
     })
     .from(blogPost)
-    .where(isNull(blogPost.deletedAt))
+    .where(isNull(blogPost.deletedAt));
+  clearIndex(db, "blog_post");
 
-  let indexedCount = 0
+  let indexedCount = 0;
   for (const post of posts) {
-    if (post.status !== 'archived') {
+    if (post.status === "published") {
       const document: SearchDocument = {
-        content: [post.excerpt ?? '', post.contentBody ?? ''].join('\n').slice(0, 5000),
+        content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
         entityId: post.id,
-        entityType: 'blog_post',
+        entityType: "blog_post",
         metadata: { slug: post.slug, status: post.status },
         title: post.title ?? post.slug,
-      }
-      // oxlint-disable-next-line no-await-in-loop
-      await getAdapter(db).index(document)
-      indexedCount++
+      };
+      await getAdapter(db).index(document);
+      indexedCount++;
     }
   }
-  return indexedCount
+  return indexedCount;
 }
 
-export async function reindexAllItems(db: DrizzleDb): Promise<number> {
+export async function reindexAllItems(db: Db): Promise<number> {
   const items = await db
     .select({
       description: item.description,
@@ -128,27 +119,27 @@ export async function reindexAllItems(db: DrizzleDb): Promise<number> {
       status: item.status,
     })
     .from(item)
-    .where(isNull(item.deletedAt))
+    .where(isNull(item.deletedAt));
+  clearIndex(db, "item");
 
-  let count = 0
+  let count = 0;
   for (const row of items) {
-    if (row.status !== 'archived') {
+    if (row.status !== "archived") {
       const document: SearchDocument = {
-        content: row.description ?? '',
+        content: row.description ?? "",
         entityId: row.id,
-        entityType: 'item',
+        entityType: "item",
         metadata: { status: row.status },
         title: row.name,
-      }
-      // oxlint-disable-next-line no-await-in-loop
-      await getAdapter(db).index(document)
-      count++
+      };
+      await getAdapter(db).index(document);
+      count++;
     }
   }
-  return count
+  return count;
 }
 
-export async function indexUser(db: DrizzleDb, userId: string): Promise<void> {
+export async function indexUser(db: Db, userId: string): Promise<void> {
   const rows = await db
     .select({
       bio: user.bio,
@@ -159,31 +150,23 @@ export async function indexUser(db: DrizzleDb, userId: string): Promise<void> {
     })
     .from(user)
     .where(eq(user.id, userId))
-    .limit(1)
+    .limit(1);
 
-  const row = rows[0] as
-    | {
-        bio: string | null
-        displayName: string | null
-        email: string
-        id: string
-        name: string | null
-      }
-    | undefined
-  if (!row) return
+  const row = rows[0];
+  if (!row) return;
 
   const document: SearchDocument = {
-    content: [row.displayName ?? '', row.name ?? '', row.bio ?? ''].join('\n'),
+    content: [row.displayName ?? "", row.name ?? "", row.bio ?? ""].join("\n"),
     entityId: row.id,
-    entityType: 'user',
+    entityType: "user",
     metadata: {},
-    title: row.displayName ?? row.name ?? 'User',
-  }
+    title: row.displayName ?? row.name ?? "User",
+  };
 
-  await getAdapter(db).index(document)
+  await getAdapter(db).index(document);
 }
 
-export async function reindexAllUsers(db: DrizzleDb): Promise<number> {
+export async function reindexAllUsers(db: Db): Promise<number> {
   const users = await db
     .select({
       bio: user.bio,
@@ -192,25 +175,25 @@ export async function reindexAllUsers(db: DrizzleDb): Promise<number> {
       id: user.id,
       name: user.name,
     })
-    .from(user)
+    .from(user);
+  clearIndex(db, "user");
 
-  let count = 0
+  let count = 0;
   for (const row of users) {
     const document: SearchDocument = {
-      content: [row.displayName ?? '', row.name ?? '', row.email, row.bio ?? ''].join('\n'),
+      content: [row.displayName ?? "", row.name ?? "", row.email, row.bio ?? ""].join("\n"),
       entityId: row.id,
-      entityType: 'user',
+      entityType: "user",
       metadata: { email: row.email },
       title: row.displayName ?? row.name ?? row.email,
-    }
-    // oxlint-disable-next-line no-await-in-loop
-    await getAdapter(db).index(document)
-    count++
+    };
+    await getAdapter(db).index(document);
+    count++;
   }
-  return count
+  return count;
 }
 
-export async function indexComment(db: DrizzleDb, commentId: string): Promise<void> {
+export async function indexComment(db: Db, commentId: string): Promise<void> {
   const rows = await db
     .select({
       authorId: comment.authorId,
@@ -221,28 +204,26 @@ export async function indexComment(db: DrizzleDb, commentId: string): Promise<vo
     })
     .from(comment)
     .where(eq(comment.id, commentId))
-    .limit(1)
+    .limit(1);
 
-  const row = rows[0] as
-    | { authorId: string; content: string; id: string; postId: string; status: string }
-    | undefined
-  if (!row) return
-
-  // Only index approved comments
-  if (row.status !== 'approved') return
+  const row = rows[0];
+  if (!row || row.status !== "approved") {
+    await deindexEntity(db, commentId, "comment");
+    return;
+  }
 
   const document: SearchDocument = {
     content: row.content.slice(0, 3000),
     entityId: row.id,
-    entityType: 'comment',
+    entityType: "comment",
     metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
     title: row.content.slice(0, 100),
-  }
+  };
 
-  await getAdapter(db).index(document)
+  await getAdapter(db).index(document);
 }
 
-export async function reindexAllComments(db: DrizzleDb): Promise<number> {
+export async function reindexAllComments(db: Db): Promise<number> {
   const comments = await db
     .select({
       authorId: comment.authorId,
@@ -252,20 +233,20 @@ export async function reindexAllComments(db: DrizzleDb): Promise<number> {
       status: comment.status,
     })
     .from(comment)
-    .where(eq(comment.status, 'approved'))
+    .where(eq(comment.status, "approved"));
+  clearIndex(db, "comment");
 
-  let count = 0
+  let count = 0;
   for (const row of comments) {
     const document: SearchDocument = {
       content: row.content.slice(0, 3000),
       entityId: row.id,
-      entityType: 'comment',
+      entityType: "comment",
       metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
       title: row.content.slice(0, 100),
-    }
-    // oxlint-disable-next-line no-await-in-loop
-    await getAdapter(db).index(document)
-    count++
+    };
+    await getAdapter(db).index(document);
+    count++;
   }
-  return count
+  return count;
 }

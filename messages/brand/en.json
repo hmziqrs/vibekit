@@ -1,0 +1,4 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "brandkit_kit_footer_follow_rss": "Follow the {#rss}RSS feed{/rss}"
+}

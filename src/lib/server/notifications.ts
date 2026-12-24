@@ -1,191 +1,158 @@
-import { notification, notificationPreference } from '$lib/server/db/schema'
-import { createLogger } from '$lib/server/logger'
-import type { DrizzleDb } from '$lib/server/services/types'
-import { uuid } from '$lib/server/uuid'
-import { and, eq, inArray } from 'drizzle-orm'
+import { notification, notificationPreference } from "#lib/server/db/tables/mail.ts";
+import { createLogger } from "#lib/server/logger.ts";
+import { transact, type Db } from "#lib/server/db/client.server.ts";
+import { enqueue } from "#lib/server/queue/queue.server.ts";
+import { uuid } from "#lib/server/uuid.ts";
+import { isSameOriginPath } from "#lib/validators/admin.ts";
+import { and, eq, inArray } from "drizzle-orm";
 
-import { dispatchToIntegrations } from './integrations/dispatch'
-import { sendPushNotification } from './push'
+import { isWebPushConfigured, sendPushNotification } from "./push.ts";
 
-const logger = createLogger('notifications')
+const INTEGRATION_DISPATCH_JOB = "integration.dispatch";
 
-type NotificationType = 'error' | 'info' | 'success' | 'warning'
+const BROADCAST_BATCH = 100;
+
+const logger = createLogger("notifications");
+
+type NotificationType = "error" | "info" | "success" | "warning";
 
 interface CreateNotificationInput {
-  body?: string
-  entityId?: string
-  entityType?: string
-  link?: string
-  metadata?: Record<string, unknown>
-  title: string
-  type?: NotificationType
-  userId: string
+  body?: string;
+  entityId?: string;
+  entityType?: string;
+  link?: string;
+  metadata?: Record<string, unknown>;
+  title: string;
+  type?: NotificationType;
+  userId: string;
 }
 
 function sanitizeLink(link: string | undefined): string | null {
-  if (!link) return null
-  const safe = link.startsWith('/') && !link.startsWith('//')
-  return safe ? link : null
+  return link && isSameOriginPath(link) ? link : null;
 }
 
-export async function createNotification(
-  db: DrizzleDb,
-  input: CreateNotificationInput
-): Promise<void> {
-  const enabled = await isInAppEnabled(db, input.userId, input.entityType ?? 'general')
-  if (!enabled) return
+export function createNotification(db: Db, input: CreateNotificationInput): Promise<void> {
+  return new Promise((resolve) => {
+    writeNotification(db, input);
+    resolve();
+  });
+}
 
-  const safeLink = sanitizeLink(input.link)
-  await db.insert(notification).values({
-    body: input.body ?? null,
-    entityId: input.entityId ?? null,
-    entityType: input.entityType ?? null,
-    id: uuid(),
-    link: safeLink,
-    metadata: input.metadata ? JSON.stringify(input.metadata) : null,
+function writeNotification(db: Db, input: CreateNotificationInput): void {
+  const type = input.entityType ?? "general";
+  if (!isChannelEnabled(db, { userId: input.userId, type, channel: "in_app" })) return;
+
+  const safeLink = sanitizeLink(input.link);
+  const message = {
     title: input.title,
-    type: input.type ?? 'info',
-    userId: input.userId,
-  })
+    ...(input.body === undefined ? {} : { body: input.body }),
+    ...(safeLink === null ? {} : { link: safeLink }),
+    ...(input.type === undefined ? {} : { type: input.type }),
+  };
+  transact(db, (tx) => {
+    tx.insert(notification)
+      .values({
+        body: input.body ?? null,
+        entityId: input.entityId ?? null,
+        entityType: input.entityType ?? null,
+        id: uuid(),
+        link: safeLink,
+        metadata: input.metadata ? JSON.stringify(input.metadata) : null,
+        title: input.title,
+        type: input.type ?? "info",
+        userId: input.userId,
+      })
+      .run();
+    enqueue(tx, { name: INTEGRATION_DISPATCH_JOB, payload: { userId: input.userId, message } });
+  });
 
-  // Forward to connected Slack/Discord integrations (fire-and-forget)
-  dispatchToIntegrations(db, input.userId, {
-    body: input.body,
-    link: safeLink ?? undefined,
-    title: input.title,
-    type: input.type,
-  }).catch((error) => logger.error('Integration dispatch failed', { error, userId: input.userId }))
-
-  // Send push notification if user has push enabled
-  const pushEnabled = await isPushEnabled(db, input.userId, input.entityType ?? 'general')
-  if (pushEnabled) {
+  if (!isWebPushConfigured()) return;
+  if (isChannelEnabled(db, { userId: input.userId, type, channel: "push" })) {
     sendPushNotification(db, input.userId, {
-      body: input.body,
-      data: input.link ? { link: input.link } : undefined,
       title: input.title,
-    }).catch((error) => logger.error('Push notification failed', { error, userId: input.userId }))
+      ...(input.body === undefined ? {} : { body: input.body }),
+      ...(safeLink === null ? {} : { data: { link: safeLink } }),
+    }).catch((error: unknown) => logger.error("Push notification failed", { error, userId: input.userId }));
   }
 }
 
 export async function createBroadcast(
-  db: DrizzleDb,
+  db: Db,
   input: {
-    body?: string
-    link?: string
-    target: 'admins' | 'all'
-    title: string
-    type?: NotificationType
+    body?: string;
+    link?: string;
+    target: "admins" | "all";
+    title: string;
+    type?: NotificationType;
   },
-  getUserIds: (target: 'admins' | 'all') => Promise<string[]>
+  getUserIds: (target: "admins" | "all") => Promise<string[]>,
 ): Promise<number> {
-  const userIds = await getUserIds(input.target)
-  if (userIds.length === 0) return 0
+  const userIds = await getUserIds(input.target);
+  if (userIds.length === 0) return 0;
 
-  // Bulk preference check — single query instead of N+1
   const prefs = await db
     .select({ enabled: notificationPreference.enabled, userId: notificationPreference.userId })
     .from(notificationPreference)
     .where(
       and(
         inArray(notificationPreference.userId, userIds),
-        eq(notificationPreference.type, 'broadcast'),
-        eq(notificationPreference.channel, 'in_app')
-      )
-    )
+        eq(notificationPreference.type, "broadcast"),
+        eq(notificationPreference.channel, "in_app"),
+      ),
+    );
 
-  const disabledUserIds = new Set(prefs.filter((p) => !p.enabled).map((p) => p.userId))
-  const filteredIds = userIds.filter((uid) => !disabledUserIds.has(uid))
+  const disabledUserIds = new Set(prefs.filter((p) => !p.enabled).map((p) => p.userId));
+  const filteredIds = userIds.filter((uid) => !disabledUserIds.has(uid));
 
   const values = filteredIds.map((userId) => ({
     body: input.body ?? null,
     entityId: null,
-    entityType: 'broadcast',
+    entityType: "broadcast",
     id: uuid(),
-    link: input.link ?? null,
+    link: sanitizeLink(input.link),
     metadata: null,
     readAt: null,
     title: input.title,
-    type: input.type ?? 'info',
+    type: input.type ?? "info",
     userId,
-  }))
+  }));
 
-  // Insert in batches of 100
-  for (let i = 0; i < values.length; i += 100) {
-    // oxlint-disable-next-line no-await-in-loop
-    await db.insert(notification).values(values.slice(i, i + 100))
-  }
+  transact(db, (tx) => {
+    for (let start = 0; start < values.length; start += BROADCAST_BATCH) {
+      tx.insert(notification)
+        .values(values.slice(start, start + BROADCAST_BATCH))
+        .run();
+    }
+  });
 
-  // Audit log the broadcast
-  const { writeAuditLog } = await import('./audit')
-  await writeAuditLog(db, {
-    action: 'notification.broadcast',
-    entityId: 'broadcast',
-    entityType: 'notification',
-    metadata: {
-      link: input.link,
-      target: input.target,
-      title: input.title,
-      totalSent: filteredIds.length,
-    },
-    userId: 'system',
-  }).catch(() => {})
-
-  return filteredIds.length
+  return filteredIds.length;
 }
 
-async function isInAppEnabled(db: DrizzleDb, userId: string, type: string): Promise<boolean> {
-  const pref = await db
+function isChannelEnabled(
+  db: Db,
+  { userId, type, channel }: { userId: string; type: string; channel: "email" | "in_app" | "push" },
+): boolean {
+  const preference = db
     .select({ enabled: notificationPreference.enabled })
     .from(notificationPreference)
     .where(
       and(
         eq(notificationPreference.userId, userId),
         eq(notificationPreference.type, type),
-        eq(notificationPreference.channel, 'in_app')
-      )
+        eq(notificationPreference.channel, channel),
+      ),
     )
-    .get()
-  // Default to enabled if no preference set
-  return pref?.enabled ?? true
+    .get();
+  return preference?.enabled ?? true;
 }
 
-export async function isEmailEnabled(
-  db: DrizzleDb,
-  userId: string,
-  type: string
-): Promise<boolean> {
-  const pref = await db
-    .select({ enabled: notificationPreference.enabled })
-    .from(notificationPreference)
-    .where(
-      and(
-        eq(notificationPreference.userId, userId),
-        eq(notificationPreference.type, type),
-        eq(notificationPreference.channel, 'email')
-      )
-    )
-    .get()
-  return pref?.enabled ?? true
-}
-
-async function isPushEnabled(db: DrizzleDb, userId: string, type: string): Promise<boolean> {
-  const pref = await db
-    .select({ enabled: notificationPreference.enabled })
-    .from(notificationPreference)
-    .where(
-      and(
-        eq(notificationPreference.userId, userId),
-        eq(notificationPreference.type, type),
-        eq(notificationPreference.channel, 'push')
-      )
-    )
-    .get()
-  return pref?.enabled ?? true
+export function isEmailEnabled(db: Db, userId: string, type: string): Promise<boolean> {
+  return Promise.resolve(isChannelEnabled(db, { userId, type, channel: "email" }));
 }
 
 export async function getNotificationPreferences(
-  db: DrizzleDb,
-  userId: string
+  db: Db,
+  userId: string,
 ): Promise<{ channel: string; enabled: boolean; type: string }[]> {
   const prefs = await db
     .select({
@@ -194,19 +161,19 @@ export async function getNotificationPreferences(
       type: notificationPreference.type,
     })
     .from(notificationPreference)
-    .where(eq(notificationPreference.userId, userId))
+    .where(eq(notificationPreference.userId, userId));
 
-  return prefs
+  return prefs;
 }
 
 export async function setNotificationPreference(
-  db: DrizzleDb,
+  db: Db,
   input: {
-    channel: 'email' | 'in_app' | 'push'
-    enabled: boolean
-    type: string
-    userId: string
-  }
+    channel: "email" | "in_app" | "push";
+    enabled: boolean;
+    type: string;
+    userId: string;
+  },
 ): Promise<void> {
   await db
     .insert(notificationPreference)
@@ -219,10 +186,6 @@ export async function setNotificationPreference(
     })
     .onConflictDoUpdate({
       set: { enabled: input.enabled },
-      target: [
-        notificationPreference.userId,
-        notificationPreference.type,
-        notificationPreference.channel,
-      ],
-    })
+      target: [notificationPreference.userId, notificationPreference.type, notificationPreference.channel],
+    });
 }

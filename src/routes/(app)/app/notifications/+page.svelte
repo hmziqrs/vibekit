@@ -1,350 +1,274 @@
 <script lang="ts">
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
-  import { page } from '$app/state'
-  import { goto } from '$app/navigation'
-  import { cn } from '$lib/utils'
-  import { formatTimeAgo, notificationTypeColor } from '$lib/notification-utils'
+  import { common_delete } from "#lib/paraglide/messages/common_delete.js";
+  import { nav_app_notifications } from "#lib/paraglide/messages/nav_app_notifications.js";
+  import { notifications_delete_all } from "#lib/paraglide/messages/notifications_delete_all.js";
+  import { notifications_delete_all_description } from "#lib/paraglide/messages/notifications_delete_all_description.js";
+  import { notifications_delete_one } from "#lib/paraglide/messages/notifications_delete_one.js";
+  import { notifications_delete_selected } from "#lib/paraglide/messages/notifications_delete_selected.js";
+  import { notifications_filter_read } from "#lib/paraglide/messages/notifications_filter_read.js";
+  import { notifications_filter_type } from "#lib/paraglide/messages/notifications_filter_type.js";
+  import { notifications_load_failed } from "#lib/paraglide/messages/notifications_load_failed.js";
+  import { notifications_mark_all_read } from "#lib/paraglide/messages/notifications_mark_all_read.js";
+  import { notifications_mark_read } from "#lib/paraglide/messages/notifications_mark_read.js";
+  import { notifications_none } from "#lib/paraglide/messages/notifications_none.js";
+  import { notifications_read } from "#lib/paraglide/messages/notifications_read.js";
+  import { notifications_select } from "#lib/paraglide/messages/notifications_select.js";
+  import { notifications_type_info } from "#lib/paraglide/messages/notifications_type_info.js";
+  import { notifications_type_warning } from "#lib/paraglide/messages/notifications_type_warning.js";
+  import { notifications_unread } from "#lib/paraglide/messages/notifications_unread.js";
+  import { notifications_update_failed } from "#lib/paraglide/messages/notifications_update_failed.js";
+  import { status_error } from "#lib/paraglide/messages/status_error.js";
+  import { status_success } from "#lib/paraglide/messages/status_success.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import { Checkbox } from "@hmziqrs/brand-svelte/ui/checkbox";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import CollectionToolbar from "@hmziqrs/brand-svelte/blocks/app/collection/collection-toolbar.svelte";
+  import FilterChip from "@hmziqrs/brand-svelte/blocks/app/collection/filter-chip.svelte";
+  import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
+  import Check from "@lucide/svelte/icons/check";
+  import Trash from "@lucide/svelte/icons/trash-2";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { MAX_READ_IDS } from "#lib/domains/notifications/contract.ts";
+  import { formatTimeAgo } from "#lib/notification-utils.ts";
+  import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
+  import { pageParam, setParams, withParams } from "#src/routes/(app)/url-state.ts";
 
   interface NotificationData {
-    body: string | null
-    createdAt: string
-    entityId: string | null
-    entityType: string | null
-    id: string
-    link: string | null
-    readAt: string | null
-    title: string
-    type: 'error' | 'info' | 'success' | 'warning'
+    body: string | null;
+    createdAt: string;
+    entityId: string | null;
+    entityType: string | null;
+    id: string;
+    link: string | null;
+    readAt: string | null;
+    title: string;
+    type: "error" | "info" | "success" | "warning";
   }
 
-  interface NotificationsResponse {
-    limit: number
-    notifications: NotificationData[]
-    page: number
-    total: number
-  }
+  const PAGE_SIZE = 20;
+  const queryClient = useQueryClient();
 
-  let filterType = $state<string>('all')
-  let filterRead = $state<string>('all')
-  let mutationError = $state('')
-  let selectedIds = $state<Set<string>>(new Set())
-  let deleting = $state(false)
+  const filterType = $derived(page.url.searchParams.get("type") ?? "all");
+  const filterRead = $derived(page.url.searchParams.get("read") ?? "all");
+  const currentPage = $derived(pageParam(page.url, "p"));
 
-  const queryClient = useQueryClient()
-
-  const currentPage = $derived(Number(page.url.searchParams.get('p') ?? '1'))
+  let mutationError = $state("");
+  let selectedIds = $state<string[]>([]);
+  let deleting = $state(false);
+  let deleteAllOpen = $state(false);
 
   const notificationsQuery = createQuery(() => ({
-    queryFn: async (): Promise<NotificationsResponse> => {
-      const params = new URLSearchParams({
-        limit: '20',
-        page: String(currentPage),
-      })
-      const res = await fetch(`/api/notifications?${params}`)
-      if (!res.ok) throw new Error('Failed to fetch notifications')
-      return (await res.json()) as NotificationsResponse
-    },
-    queryKey: ['notifications', 'page', currentPage],
-  }))
+    queryFn: () =>
+      request<{ notifications: NotificationData[]; total: number }>(
+        `/api/notifications?limit=${PAGE_SIZE}&page=${currentPage}`,
+        notifications_load_failed(),
+      ),
+    queryKey: ["notifications", "page", currentPage],
+  }));
 
-  const filteredNotifications = $derived.by(() => {
-    const notifications = notificationsQuery.data?.notifications ?? []
-    return notifications.filter((n) => {
-      if (filterType !== 'all' && n.type !== filterType) return false
-      if (filterRead === 'unread' && n.readAt) return false
-      if (filterRead === 'read' && !n.readAt) return false
-      return true
-    })
-  })
+  const filtered = $derived(
+    (notificationsQuery.data?.notifications ?? []).filter((n) => {
+      if (filterType !== "all" && n.type !== filterType) return false;
+      if (filterRead === "unread" && n.readAt) return false;
+      return !(filterRead === "read" && !n.readAt);
+    }),
+  );
 
-  const totalPages = $derived(
-    Math.ceil((notificationsQuery.data?.total ?? 0) / 20),
-  )
+  const typeOptions = $derived(
+    (["info", "success", "warning", "error"] as const).map((value) => ({ value, label: typeLabel(value) })),
+  );
+  const readOptions = $derived([
+    { value: "unread", label: notifications_unread() },
+    { value: "read", label: notifications_read() },
+  ]);
 
-  async function markAsRead(id: string) {
-    mutationError = ''
+  function typeLabel(type: NotificationData["type"]) {
+    const labels = {
+      info: () => notifications_type_info(),
+      success: () => status_success(),
+      warning: () => notifications_type_warning(),
+      error: () => status_error(),
+    };
+    return labels[type]();
+  }
+
+  function typeTone(type: NotificationData["type"]) {
+    return type === "error" ? "destructive" : type;
+  }
+
+  async function mutate(url: string, method: string, body?: unknown) {
+    mutationError = "";
     try {
-      const res = await fetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
-      if (!res.ok) throw new Error('Failed to mark as read')
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    } catch {
-      mutationError = 'Failed to mark notification as read.'
+      await request(url, notifications_update_failed(), method, body);
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      return true;
+    } catch (error) {
+      mutationError = errorText(error, notifications_update_failed());
+      return false;
     }
   }
 
-  async function markAllRead() {
-    mutationError = ''
-    try {
-      const res = await fetch('/api/notifications/read-all', { method: 'PATCH' })
-      if (!res.ok) throw new Error('Failed to mark all as read')
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    } catch {
-      mutationError = 'Failed to mark all notifications as read.'
-    }
-  }
+  const markAsRead = (id: string) => mutate(`/api/notifications/${id}/read`, "PATCH");
+
+  const shownIds = new Set<string>();
+  $effect(() => {
+    for (const { id } of filtered) shownIds.add(id);
+  });
+  const markAllRead = () =>
+    mutate("/api/notifications/read-all", "PATCH", { ids: [...shownIds].slice(-MAX_READ_IDS) });
 
   async function deleteNotification(id: string) {
-    mutationError = ''
-    try {
-      const res = await fetch(`/api/notifications/${id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to delete notification')
-      selectedIds.delete(id)
-      selectedIds = new Set(selectedIds)
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    } catch {
-      mutationError = 'Failed to delete notification.'
+    if (await mutate(`/api/notifications/${id}`, "DELETE")) {
+      selectedIds = selectedIds.filter((selected) => selected !== id);
     }
   }
 
-  async function bulkDeleteSelected() {
-    if (selectedIds.size === 0) return
-    deleting = true
-    mutationError = ''
-    try {
-      const res = await fetch('/api/notifications/bulk-delete', {
-        body: JSON.stringify({ ids: [...selectedIds] }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to delete notifications')
-      selectedIds = new Set()
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    } catch {
-      mutationError = 'Failed to delete selected notifications.'
-    } finally {
-      deleting = false
-    }
+  async function deleteSelected() {
+    deleting = true;
+    if (await mutate("/api/notifications/bulk-delete", "POST", { ids: selectedIds })) selectedIds = [];
+    deleting = false;
   }
 
-  async function deleteAll() {
-    deleting = true
-    mutationError = ''
-    try {
-      const res = await fetch('/api/notifications/bulk-delete', {
-        body: JSON.stringify({}),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to delete all notifications')
-      selectedIds = new Set()
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
-    } catch {
-      mutationError = 'Failed to delete all notifications.'
-    } finally {
-      deleting = false
-    }
+  function deleteAll() {
+    return attempt(async () => {
+      await request("/api/notifications/bulk-delete", notifications_update_failed(), "POST", {});
+      selectedIds = [];
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    }, notifications_update_failed());
   }
 
   function toggleSelect(id: string) {
-    const next = new Set(selectedIds)
-    if (next.has(id)) {
-      next.delete(id)
-    } else {
-      next.add(id)
-    }
-    selectedIds = next
+    selectedIds = selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id];
   }
 
-  function toggleSelectAll() {
-    const visible = filteredNotifications
-    selectedIds =
-      selectedIds.size === visible.length ? new Set() : new Set(visible.map((n) => n.id))
-  }
-
-  function handleNotificationClick(n: NotificationData) {
-    if (!n.readAt) {
-      markAsRead(n.id)
-    }
-    const link = n.link
-      ?? (n.entityType && n.entityId
-        ? `/${n.entityType.replace('_', '-')}/${n.entityId}`
-        : null)
-    if (link) {
-      goto(link)
-    }
-  }
-
-  function typeBadgeBg(type: string): string {
-    switch (type) {
-      case 'success': { return 'bg-success/10 text-success' }
-      case 'warning': { return 'bg-warning/10 text-warning' }
-      case 'error': { return 'bg-destructive/10 text-destructive' }
-      default: { return 'bg-brand/10 text-brand' }
-    }
-  }
-
-  function goToPage(p: number) {
-    const params = new URLSearchParams(page.url.searchParams)
-    if (p > 1) {
-      params.set('p', String(p))
-    } else {
-      params.delete('p')
-    }
-    goto(`/app/notifications?${params.toString()}`, { replaceState: true })
+  function open(n: NotificationData) {
+    if (!n.readAt) void markAsRead(n.id);
+    const link =
+      n.link ?? (n.entityType && n.entityId ? `/${n.entityType.replace("_", "-")}/${n.entityId}` : null);
+    if (link) void goto(link);
   }
 </script>
 
-<div class="mx-auto max-w-3xl space-y-6 p-6">
-  <div class="flex items-center justify-between">
-    <h1 class="text-2xl font-bold text-text-primary">Notifications</h1>
-    <div class="flex items-center gap-2">
-      {#if selectedIds.size > 0}
-        <button
-          onclick={bulkDeleteSelected}
-          disabled={deleting}
-          class="rounded-lg px-3 py-1.5 text-[13px] text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-        >
-          Delete selected ({selectedIds.size})
-        </button>
+<ConfirmAction
+  bind:open={deleteAllOpen}
+  title={notifications_delete_all()}
+  description={notifications_delete_all_description()}
+  confirmLabel={notifications_delete_all()}
+  onConfirm={deleteAll}
+/>
+
+<AppPage>
+  <div class="flex flex-col gap-6">
+    {#snippet actions()}
+      {#if selectedIds.length > 0}
+        <Button variant="destructive" size="sm" onclick={deleteSelected} disabled={deleting}>
+          {notifications_delete_selected({ total: selectedIds.length })}
+        </Button>
       {/if}
-      <button
-        onclick={markAllRead}
-        class="rounded-lg px-3 py-1.5 text-[13px] text-brand transition-colors hover:bg-brand/10"
-      >
-        Mark all read
-      </button>
-      <button
-        onclick={deleteAll}
-        disabled={deleting}
-        class="rounded-lg px-3 py-1.5 text-[13px] text-text-muted transition-colors hover:bg-white/[0.04] hover:text-text-primary disabled:opacity-50"
-      >
-        Delete all
-      </button>
-    </div>
-  </div>
+      <Button variant="outline" size="sm" onclick={markAllRead}>
+        {notifications_mark_all_read()}
+      </Button>
+      <Button variant="outline" size="sm" onclick={() => (deleteAllOpen = true)} disabled={deleting}>
+        {notifications_delete_all()}
+      </Button>
+    {/snippet}
+    <AppPageHeader title={nav_app_notifications()} {actions} />
 
-  <div class="flex flex-wrap gap-3">
-    <select
-      bind:value={filterType}
-      aria-label="Filter by type"
-      class="rounded-lg border border-white/[0.08] bg-surface px-3 py-1.5 text-[13px] text-text-primary"
-    >
-      <option value="all">All types</option>
-      <option value="info">Info</option>
-      <option value="success">Success</option>
-      <option value="warning">Warning</option>
-      <option value="error">Error</option>
-    </select>
+    {#snippet filters()}
+      <FilterChip
+        label={notifications_filter_type()}
+        name="type"
+        multiple={false}
+        options={typeOptions}
+        value={filterType === "all" ? [] : [filterType]}
+        onChange={(value: string[]) => setParams(page.url, { type: value[0] ?? null })}
+        onRemove={() => setParams(page.url, { type: null })}
+      />
+      <FilterChip
+        label={notifications_filter_read()}
+        name="read"
+        multiple={false}
+        options={readOptions}
+        value={filterRead === "all" ? [] : [filterRead]}
+        onChange={(value: string[]) => setParams(page.url, { read: value[0] ?? null })}
+        onRemove={() => setParams(page.url, { read: null })}
+      />
+    {/snippet}
+    <CollectionToolbar {filters} />
 
-    <select
-      bind:value={filterRead}
-      aria-label="Filter by read status"
-      class="rounded-lg border border-white/[0.08] bg-surface px-3 py-1.5 text-[13px] text-text-primary"
-    >
-      <option value="all">All</option>
-      <option value="unread">Unread</option>
-      <option value="read">Read</option>
-    </select>
-  </div>
-
-  {#if mutationError}
-    <p class="rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
-  {/if}
-
-  {#if notificationsQuery.isPending}
-    <div class="space-y-3">
-      {#each Array(5) as _}
-        <div class="h-16 animate-pulse rounded-xl bg-white/[0.04]"></div>
-      {/each}
-    </div>
-  {:else if notificationsQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load notifications.</p>
-      <button
-        onclick={() => notificationsQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if filteredNotifications.length === 0}
-    <div class="rounded-xl border border-white/[0.06] bg-surface p-8 text-center">
-      <p class="text-text-muted">No notifications found</p>
-    </div>
-  {:else}
-    <div class="space-y-2">
-      {#each filteredNotifications as n (n.id)}
-        <div
-          class={cn(
-            'group relative flex items-start gap-4 rounded-xl border border-white/[0.06] bg-surface p-4 transition-colors hover:border-white/[0.1]',
-            !n.readAt && 'border-brand/20 bg-brand/[0.02]',
-            selectedIds.has(n.id) && 'ring-1 ring-brand/30',
-          )}
-        >
-          <input
-            type="checkbox"
-            checked={selectedIds.has(n.id)}
-            onchange={() => toggleSelect(n.id)}
-            aria-label="Select notification"
-            class="mt-2 size-4 shrink-0 cursor-pointer rounded border-white/20 bg-transparent accent-brand"
-          />
-          <button
-            onclick={() => handleNotificationClick(n)}
-            class="flex min-w-0 flex-1 items-start gap-3 text-start"
-          >
-            <div class="mt-1 size-2 shrink-0 rounded-full {notificationTypeColor(n.type)} bg-current" aria-hidden="true"></div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <p class="text-[14px] font-medium text-text-primary">{n.title}</p>
-                <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium {typeBadgeBg(n.type)}">{n.type}</span>
-              </div>
-              {#if n.body}
-                <p class="mt-1 text-[13px] text-text-muted">{n.body}</p>
-              {/if}
-              <p class="mt-1.5 text-[12px] text-text-faint">{formatTimeAgo(n.createdAt)}</p>
-            </div>
-          </button>
-
-          <div class="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-            {#if !n.readAt}
-              <button
-                onclick={() => markAsRead(n.id)}
-                aria-label="Mark as read"
-                class="rounded-lg p-1.5 text-text-muted hover:bg-white/[0.06] hover:text-text-primary"
-                title="Mark as read"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </button>
-            {/if}
-            <button
-              onclick={() => deleteNotification(n.id)}
-              aria-label="Delete notification"
-              class="rounded-lg p-1.5 text-text-muted hover:bg-destructive/10 hover:text-destructive"
-              title="Delete"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      {/each}
-    </div>
-
-    {#if totalPages > 1}
-      <div class="flex items-center justify-center gap-2 pt-4">
-        <button
-          onclick={() => goToPage(currentPage - 1)}
-          disabled={currentPage <= 1}
-          class="rounded-lg border border-white/[0.08] px-3 py-1.5 text-[13px] text-text-muted transition-colors hover:bg-white/[0.04] disabled:opacity-40"
-        >
-          Previous
-        </button>
-        <span class="text-[13px] text-text-muted">
-          {currentPage} / {totalPages}
-        </span>
-        <button
-          onclick={() => goToPage(currentPage + 1)}
-          disabled={currentPage >= totalPages}
-          class="rounded-lg border border-white/[0.08] px-3 py-1.5 text-[13px] text-text-muted transition-colors hover:bg-white/[0.04] disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div>
+    {#if mutationError}
+      <Notice tone="destructive" title={mutationError} />
     {/if}
-  {/if}
-</div>
+
+    {#if notificationsQuery.isPending}
+      <Skeleton shape="details" rows={5} />
+    {:else if notificationsQuery.error}
+      <ErrorState
+        size="compact"
+        title={notifications_load_failed()}
+        retry
+        onRetry={() => void notificationsQuery.refetch()}
+      />
+    {:else if filtered.length === 0}
+      <EmptyState title={notifications_none()} />
+    {:else}
+      <ul class="flex flex-col divide-y divide-border rounded-card border border-border">
+        {#each filtered as n (n.id)}
+          <li class="flex items-start gap-3 p-4">
+            <Checkbox
+              checked={selectedIds.includes(n.id)}
+              onCheckedChange={() => toggleSelect(n.id)}
+              aria-label={notifications_select()}
+            />
+            <button type="button" class="min-w-0 flex-1 text-start" onclick={() => open(n)}>
+              <span class="flex flex-wrap items-center gap-2">
+                <span class={n.readAt ? "text-sm text-muted-foreground" : "text-sm font-medium"}>{n.title}</span>
+                <Tag tone={typeTone(n.type)}>{typeLabel(n.type)}</Tag>
+              </span>
+              {#if n.body}
+                <span class="mt-1 block text-sm text-muted-foreground">{n.body}</span>
+              {/if}
+              <span class="mt-1 block text-xs text-muted-foreground">{formatTimeAgo(n.createdAt)}</span>
+            </button>
+            {#if !n.readAt}
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={notifications_mark_read()}
+                title={notifications_mark_read()}
+                onclick={() => markAsRead(n.id)}
+              >
+                <Check class="lucide" aria-hidden="true" />
+              </Button>
+            {/if}
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={notifications_delete_one()}
+              title={common_delete()}
+              onclick={() => deleteNotification(n.id)}
+            >
+              <Trash class="lucide" aria-hidden="true" />
+            </Button>
+          </li>
+        {/each}
+      </ul>
+      <TablePagination
+        page={currentPage}
+        pageSize={PAGE_SIZE}
+        total={notificationsQuery.data?.total ?? 0}
+        pageHref={(next: number) => withParams(page.url, { p: next > 1 ? String(next) : null })}
+      />
+    {/if}
+  </div>
+</AppPage>

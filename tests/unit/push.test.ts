@@ -1,261 +1,151 @@
-import type { DrizzleDb } from '$lib/server/services/types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { pushSubscription, user } from "#lib/server/db/tables/index.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-const mockDelete = vi.fn()
-const mockInsert = vi.fn()
-const mockSelect = vi.fn()
-const mockSendNotification = vi.fn()
+const sendNotification = mock<(subscription: unknown, payload: string) => Promise<{ statusCode: number }>>();
 
-vi.mock('web-push', () => ({
-  default: {
-    sendNotification: mockSendNotification,
-    setVapidDetails: vi.fn(),
-  },
-}))
+await mock.module("web-push", () => ({ default: { sendNotification, setVapidDetails: mock() } }));
 
-vi.mock('$lib/server/db/schema', () => ({
-  pushSubscription: {
-    auth: 'auth',
-    endpoint: 'endpoint',
-    id: 'id',
-    p256dh: 'p256dh',
-    userAgent: 'userAgent',
-    userId: 'userId',
-  },
-}))
+const { getUserPushSubscriptions, sendPushNotification, subscribeToPush, unsubscribeFromPush } =
+  await import("#lib/server/push.ts");
 
-vi.mock('$lib/server/uuid', () => ({
-  uuid: () => 'test-uuid-123',
-}))
+const database = temporaryDatabase();
+const { db } = database;
+const keys = { auth: "auth-key", p256dh: "p256dh-key" };
 
-function createMockDbWithSubscriptions(
-  subscriptions: Array<{ auth: string; endpoint: string; p256dh: string }> = []
-) {
-  const { db } = createMockDb({ allResult: subscriptions })
-  return db as unknown as DrizzleDb
+const rows = () => db.select().from(pushSubscription).all();
+const endpoints = () =>
+  rows()
+    .map((row) => row.endpoint)
+    .toSorted();
+
+async function subscribe(...names: string[]): Promise<void> {
+  for (const endpoint of names) await subscribeToPush(db, { ...keys, endpoint, userId: "user-1" });
 }
 
+const failure = (statusCode: number) => Object.assign(new Error("push failed"), { statusCode });
+
 beforeEach(() => {
-  mockSendNotification.mockClear()
-})
+  db.delete(user).run();
+  for (const id of ["user-1", "user-2"]) {
+    db.insert(user)
+      .values({ id, name: id, email: `${id}@example.com` })
+      .run();
+  }
+  sendNotification.mockReset();
+  sendNotification.mockResolvedValue({ statusCode: 201 });
+});
 
-describe('push module', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+afterAll(() => {
+  database.remove();
+});
 
-  it('exports all required functions', async () => {
-    const mod = await import('$lib/server/push')
-    expect(typeof mod.configureWebPush).toBe('function')
-    expect(typeof mod.subscribeToPush).toBe('function')
-    expect(typeof mod.unsubscribeFromPush).toBe('function')
-    expect(typeof mod.getUserPushSubscriptions).toBe('function')
-    expect(typeof mod.sendPushNotification).toBe('function')
-  })
-})
+describe("subscribeToPush", () => {
+  it("stores one row for an endpoint and updates it on a second call", async () => {
+    const input = { ...keys, endpoint: "https://push.example.com/a", userId: "user-1" };
+    const first = await subscribeToPush(db, { ...input, userAgent: "Mozilla/5.0" });
+    await subscribeToPush(db, { ...input, auth: "rotated", userAgent: "Mozilla/6.0" });
 
-describe('subscribeToPush', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ id: first.id, auth: "rotated", userAgent: "Mozilla/6.0" });
+  });
 
-  it('upserts subscription for endpoint', async () => {
-    const { subscribeToPush } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions()
+  it("works without a user agent", async () => {
+    const result = await subscribeToPush(db, { ...keys, endpoint: "https://push.example.com/a", userId: "user-1" });
 
-    const result = await subscribeToPush(db, {
-      auth: 'auth-key',
-      endpoint: 'https://fcm.googleapis.com/test',
-      p256dh: 'p256dh-key',
-      userAgent: 'Mozilla/5.0',
-      userId: 'user-1',
-    })
+    expect(rows()[0]).toMatchObject({ id: result.id, userAgent: null });
+  });
+});
 
-    expect(result.id).toBe('test-uuid-123')
-    expect(db.insert).toHaveBeenCalled()
-  })
+describe("unsubscribeFromPush", () => {
+  it("deletes only the given endpoint", async () => {
+    await subscribe("ep1", "ep2");
 
-  it('works without userAgent', async () => {
-    const { subscribeToPush } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions()
+    await unsubscribeFromPush(db, "ep1");
 
-    const result = await subscribeToPush(db, {
-      auth: 'auth-key',
-      endpoint: 'https://fcm.googleapis.com/test',
-      p256dh: 'p256dh-key',
-      userId: 'user-1',
-    })
+    expect(endpoints()).toEqual(["ep2"]);
+  });
+});
 
-    expect(result.id).toBe('test-uuid-123')
-  })
-})
+describe("getUserPushSubscriptions", () => {
+  it("returns the subscriptions of that user only", async () => {
+    await subscribe("ep1", "ep2");
+    await subscribeToPush(db, { ...keys, endpoint: "other", userId: "user-2" });
 
-describe('unsubscribeFromPush', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+    const result = await getUserPushSubscriptions(db, "user-1");
 
-  it('deletes subscription by endpoint', async () => {
-    const { unsubscribeFromPush } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions()
+    expect(result.map((row) => row.endpoint).toSorted()).toEqual(["ep1", "ep2"]);
+  });
 
-    await unsubscribeFromPush(db, 'https://fcm.googleapis.com/test')
-    expect(db.delete).toHaveBeenCalled()
-  })
-})
+  it("returns an empty list when there are none", async () => {
+    expect(await getUserPushSubscriptions(db, "user-1")).toEqual([]);
+  });
+});
 
-describe('getUserPushSubscriptions', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+describe("sendPushNotification", () => {
+  it("sends to every subscription", async () => {
+    await subscribe("ep1", "ep2");
 
-  it('returns subscriptions for user', async () => {
-    const { getUserPushSubscriptions } = await import('$lib/server/push')
-    const subs = [
-      { auth: 'a1', endpoint: 'ep1', p256dh: 'p1' },
-      { auth: 'a2', endpoint: 'ep2', p256dh: 'p2' },
-    ]
-    const db = createMockDbWithSubscriptions(subs)
+    const result = await sendPushNotification(db, "user-1", { body: "Hello!", title: "Test" });
 
-    const result = await getUserPushSubscriptions(db, 'user-1')
-    expect(result).toEqual(subs)
-  })
+    expect(result).toEqual({ sent: 2, total: 2 });
+    expect(sendNotification).toHaveBeenCalledTimes(2);
+  });
 
-  it('returns empty array when no subscriptions', async () => {
-    const { getUserPushSubscriptions } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions([])
+  it("serialises the payload as JSON", async () => {
+    await subscribe("ep1");
+    const payload = { data: { action: "open" }, icon: "/icon.png", title: "Title" };
 
-    const result = await getUserPushSubscriptions(db, 'user-1')
-    expect(result).toEqual([])
-  })
-})
+    await sendPushNotification(db, "user-1", payload);
 
-describe('sendPushNotification', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+    expect(JSON.parse(sendNotification.mock.calls[0]?.[1] ?? "null")).toEqual(payload);
+  });
 
-  it('sends notification to all subscriptions', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const subs = [
-      { auth: 'a1', endpoint: 'ep1', p256dh: 'p1' },
-      { auth: 'a2', endpoint: 'ep2', p256dh: 'p2' },
-    ]
-    const db = createMockDbWithSubscriptions(subs)
-    mockSendNotification.mockResolvedValue({ statusCode: 201 })
+  it("removes subscriptions that answer 410", async () => {
+    await subscribe("ep1", "ep2");
+    sendNotification.mockRejectedValue(failure(410));
 
-    const result = await sendPushNotification(db, 'user-1', {
-      body: 'Hello!',
-      title: 'Test',
-    })
+    const result = await sendPushNotification(db, "user-1", { title: "Test" });
 
-    expect(result.sent).toBe(2)
-    expect(result.total).toBe(2)
-    expect(mockSendNotification).toHaveBeenCalledTimes(2)
-  })
+    expect(result).toEqual({ sent: 0, total: 2 });
+    expect(rows()).toHaveLength(0);
+  });
 
-  it('serializes payload as JSON', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions([{ auth: 'a', endpoint: 'ep', p256dh: 'p' }])
-    mockSendNotification.mockResolvedValue({ statusCode: 201 })
+  it("removes subscriptions that answer 404", async () => {
+    await subscribe("ep1");
+    sendNotification.mockRejectedValue(failure(404));
 
-    await sendPushNotification(db, 'user-1', {
-      data: { action: 'open' },
-      icon: '/icon.png',
-      title: 'Title',
-    })
+    const result = await sendPushNotification(db, "user-1", { title: "Test" });
 
-    const payload = JSON.parse(mockSendNotification.mock.calls[0][1])
-    expect(payload.title).toBe('Title')
-    expect(payload.icon).toBe('/icon.png')
-    expect(payload.data).toEqual({ action: 'open' })
-  })
+    expect(result.sent).toBe(0);
+    expect(rows()).toHaveLength(0);
+  });
 
-  it('removes subscriptions that return 410 Gone', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const subs = [
-      { auth: 'a1', endpoint: 'ep1', p256dh: 'p1' },
-      { auth: 'a2', endpoint: 'ep2', p256dh: 'p2' },
-    ]
-    const db = createMockDbWithSubscriptions(subs)
+  it("keeps subscriptions that fail for another reason", async () => {
+    await subscribe("ep1");
+    sendNotification.mockRejectedValue(failure(500));
 
-    const error = new Error('Gone') as Error & { statusCode: number }
-    error.statusCode = 410
-    mockSendNotification.mockRejectedValue(error)
+    const result = await sendPushNotification(db, "user-1", { title: "Test" });
 
-    const result = await sendPushNotification(db, 'user-1', { title: 'Test' })
+    expect(result.sent).toBe(0);
+    expect(rows()).toHaveLength(1);
+  });
 
-    expect(result.sent).toBe(0)
-    expect(result.total).toBe(2)
-    // Should clean up both invalid subscriptions
-    expect(db.delete).toHaveBeenCalledTimes(2)
-  })
+  it("counts a mix of successful and failed sends", async () => {
+    await subscribe("ep1", "ep2", "ep3");
+    sendNotification.mockRejectedValueOnce(failure(410));
 
-  it('removes subscriptions that return 404 Not Found', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const subs = [{ auth: 'a1', endpoint: 'ep1', p256dh: 'p1' }]
-    const db = createMockDbWithSubscriptions(subs)
+    const result = await sendPushNotification(db, "user-1", { title: "Test" });
 
-    const error = new Error('Not Found') as Error & { statusCode: number }
-    error.statusCode = 404
-    mockSendNotification.mockRejectedValue(error)
+    expect(result).toEqual({ sent: 2, total: 3 });
+    expect(rows()).toHaveLength(2);
+  });
 
-    const result = await sendPushNotification(db, 'user-1', { title: 'Test' })
+  it("sends nothing when the user has no subscription", async () => {
+    const result = await sendPushNotification(db, "user-1", { title: "Test" });
 
-    expect(result.sent).toBe(0)
-    expect(db.delete).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps subscriptions that fail with other errors', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const subs = [{ auth: 'a1', endpoint: 'ep1', p256dh: 'p1' }]
-    const db = createMockDbWithSubscriptions(subs)
-
-    const error = new Error('Server error') as Error & { statusCode: number }
-    error.statusCode = 500
-    mockSendNotification.mockRejectedValue(error)
-
-    const result = await sendPushNotification(db, 'user-1', { title: 'Test' })
-
-    expect(result.sent).toBe(0)
-    // Should NOT clean up subscription (500 is temporary)
-    expect(db.delete).toHaveBeenCalledTimes(0)
-  })
-
-  it('handles mix of successful and failed sends', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const subs = [
-      { auth: 'a1', endpoint: 'ep1', p256dh: 'p1' },
-      { auth: 'a2', endpoint: 'ep2', p256dh: 'p2' },
-      { auth: 'a3', endpoint: 'ep3', p256dh: 'p3' },
-    ]
-    const db = createMockDbWithSubscriptions(subs)
-
-    const error = new Error('Gone') as Error & { statusCode: number }
-    error.statusCode = 410
-    mockSendNotification
-      .mockResolvedValueOnce({ statusCode: 201 })
-      .mockRejectedValueOnce(error)
-      .mockResolvedValueOnce({ statusCode: 201 })
-
-    const result = await sendPushNotification(db, 'user-1', { title: 'Test' })
-
-    expect(result.sent).toBe(2)
-    expect(result.total).toBe(3)
-    // Only the 410 subscription should be cleaned up
-    expect(db.delete).toHaveBeenCalledTimes(1)
-  })
-
-  it('returns zero counts when no subscriptions exist', async () => {
-    const { sendPushNotification } = await import('$lib/server/push')
-    const db = createMockDbWithSubscriptions([])
-
-    const result = await sendPushNotification(db, 'user-1', { title: 'Test' })
-
-    expect(result.sent).toBe(0)
-    expect(result.total).toBe(0)
-    expect(mockSendNotification).not.toHaveBeenCalled()
-  })
-})
+    expect(result).toEqual({ sent: 0, total: 0 });
+    expect(sendNotification).not.toHaveBeenCalled();
+  });
+});

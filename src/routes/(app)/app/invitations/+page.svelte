@@ -1,151 +1,134 @@
 <script lang="ts">
-  import { authClient, useSession } from '$lib/auth-client'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_expires } from "#lib/paraglide/messages/common_expires.js";
+  import { common_organization } from "#lib/paraglide/messages/common_organization.js";
+  import { common_role } from "#lib/paraglide/messages/common_role.js";
+  import { invitations_accept } from "#lib/paraglide/messages/invitations_accept.js";
+  import { invitations_accept_failed } from "#lib/paraglide/messages/invitations_accept_failed.js";
+  import { invitations_decline } from "#lib/paraglide/messages/invitations_decline.js";
+  import { invitations_decline_failed } from "#lib/paraglide/messages/invitations_decline_failed.js";
+  import { invitations_declining } from "#lib/paraglide/messages/invitations_declining.js";
+  import { invitations_description } from "#lib/paraglide/messages/invitations_description.js";
+  import { invitations_empty } from "#lib/paraglide/messages/invitations_empty.js";
+  import { invitations_empty_hint } from "#lib/paraglide/messages/invitations_empty_hint.js";
+  import { invitations_load_failed } from "#lib/paraglide/messages/invitations_load_failed.js";
+  import { nav_app_invitations } from "#lib/paraglide/messages/nav_app_invitations.js";
+  import { shell_accepting } from "#lib/paraglide/messages/shell_accepting.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import EmptyState from "@hmziqrs/brand-svelte/blocks/site/empty-state.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { useSession } from "#lib/auth-client.ts";
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { errorText, request } from "#src/routes/(app)/errors.ts";
+  import { roleLabel } from "#src/routes/(app)/labels.ts";
 
-  const session = useSession()
+  const session = useSession();
 
   interface Invitation {
-    createdAt: string
-    email: string
-    expiresAt: string
-    id: string
-    organizationId: string
-    organizationName: string
-    organizationSlug: string
-    role: string
-    token: string
+    expiresAt: string;
+    id: string;
+    organizationName: string;
+    role: string;
+    token: string;
   }
 
-  let invitations = $state<Invitation[]>([])
-  let loading = $state(true)
-  let error = $state('')
-  let acceptingId = $state<string | null>(null)
-  let decliningId = $state<string | null>(null)
+  let invitations = $state<Invitation[]>([]);
+  let loading = $state(true);
+  let loadError = $state("");
+  let actionError = $state("");
+  let acceptingId = $state<string | null>(null);
+  let decliningId = $state<string | null>(null);
 
   $effect(() => {
-    if ($session.data?.user) {
-      loadInvitations()
-    }
-  })
+    if ($session.data?.user) void loadInvitations();
+  });
 
   async function loadInvitations() {
-    loading = true
-    error = ''
+    loading = true;
+    loadError = "";
     try {
-      const res = await fetch('/api/invitations')
-      if (!res.ok) throw new Error('Failed to load invitations')
-      const data = (await res.json()) as { invitations?: Invitation[] }
-      invitations = data.invitations ?? []
-    } catch (caught) { // oxlint-disable-line unicorn/catch-error-name
-      error = caught instanceof Error ? caught.message : 'Unknown error'
+      const data = await request<{ invitations?: Invitation[] }>("/api/invitations", invitations_load_failed());
+      invitations = data.invitations ?? [];
+    } catch (error) {
+      loadError = errorText(error, invitations_load_failed());
     } finally {
-      loading = false
+      loading = false;
     }
   }
 
-  async function acceptInvitation(token: string, id: string) {
-    acceptingId = id
-    error = ''
+  async function respond(invitation: Invitation, action: "accept" | "decline") {
+    actionError = "";
+    const fallback = action === "accept" ? invitations_accept_failed() : invitations_decline_failed();
     try {
-      const res = await fetch(`/api/invitations/${token}/accept`, { method: 'POST' })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: { message?: string } }
-        throw new Error(data.error?.message ?? 'Failed to accept invitation')
-      }
-      invitations = invitations.filter((inv) => inv.id !== id)
-    } catch (caught) { // oxlint-disable-line unicorn/catch-error-name
-      error = caught instanceof Error ? caught.message : 'Unknown error'
-    } finally {
-      acceptingId = null
+      await request(`/api/invitations/${invitation.token}/${action}`, fallback, "POST");
+      invitations = invitations.filter((other) => other.id !== invitation.id);
+    } catch (error) {
+      actionError = errorText(error, fallback);
     }
   }
 
-  async function declineInvitation(token: string, id: string) {
-    decliningId = id
-    error = ''
-    try {
-      const res = await fetch(`/api/invitations/${token}/decline`, { method: 'POST' })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: { message?: string } }
-        throw new Error(data.error?.message ?? 'Failed to decline invitation')
-      }
-      invitations = invitations.filter((inv) => inv.id !== id)
-    } catch (caught) { // oxlint-disable-line unicorn/catch-error-name
-      error = caught instanceof Error ? caught.message : 'Unknown error'
-    } finally {
-      decliningId = null
-    }
+  async function accept(invitation: Invitation) {
+    acceptingId = invitation.id;
+    await respond(invitation, "accept");
+    acceptingId = null;
   }
 
-  function formatDate(dateStr: string) {
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    })
-  }
-
-  function formatRole(role: string) {
-    return role.charAt(0).toUpperCase() + role.slice(1)
+  async function decline(invitation: Invitation) {
+    decliningId = invitation.id;
+    await respond(invitation, "decline");
+    decliningId = null;
   }
 </script>
 
-<div class="w-full max-w-2xl space-y-6">
-  <div>
-    <h1 class="text-2xl font-bold text-text-primary">Invitations</h1>
-    <p class="mt-1 text-sm text-text-muted">
-      Pending organization invitations for your account
-    </p>
+<AppPage width="narrow">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={nav_app_invitations()} description={invitations_description()} />
+    {#if actionError}
+      <Notice tone="destructive" title={actionError} />
+    {/if}
+    {#if loading}
+      <Skeleton shape="table" rows={3} />
+    {:else if loadError}
+      <ErrorState size="compact" title={loadError} retry onRetry={loadInvitations} />
+    {:else if invitations.length === 0}
+      <EmptyState title={invitations_empty()} description={invitations_empty_hint()} />
+    {:else}
+      <AppTableFrame>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>{common_organization()}</Table.Head>
+              <Table.Head>{common_role()}</Table.Head>
+              <Table.Head>{common_expires()}</Table.Head>
+              <Table.Head class="text-end">{common_actions()}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each invitations as invitation (invitation.id)}
+              {const busy = $derived(acceptingId === invitation.id || decliningId === invitation.id)}
+              <Table.Row>
+                <Table.Cell class="font-medium">{invitation.organizationName}</Table.Cell>
+                <Table.Cell>{roleLabel(invitation.role)}</Table.Cell>
+                <Table.Cell>{formatDate(invitation.expiresAt, { day: "numeric", month: "short", year: "numeric" })}</Table.Cell>
+                <Table.Cell class="text-end">
+                  <Button size="sm" onclick={() => accept(invitation)} disabled={busy}>
+                    {acceptingId === invitation.id ? shell_accepting() : invitations_accept()}
+                  </Button>
+                  <Button size="sm" variant="outline" onclick={() => decline(invitation)} disabled={busy}>
+                    {decliningId === invitation.id ? invitations_declining() : invitations_decline()}
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </AppTableFrame>
+    {/if}
   </div>
-
-  {#if loading}
-    <div class="py-8 text-center text-text-muted">Loading...</div>
-  {:else if error}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/5 p-4">
-      <p class="text-sm text-destructive">{error}</p>
-    </div>
-  {:else if invitations.length === 0}
-    <Card.Root>
-      <Card.Content class="py-12 text-center">
-        <p class="text-text-muted">No pending invitations</p>
-        <p class="mt-1 text-sm text-text-subtle">
-          When someone invites you to an organization, it will appear here
-        </p>
-      </Card.Content>
-    </Card.Root>
-  {:else}
-    {#each invitations as invitation (invitation.id)}
-      <Card.Root>
-        <Card.Content class="flex items-center justify-between gap-4 py-4">
-          <div class="min-w-0 flex-1">
-            <p class="font-medium text-text-primary">
-              {invitation.organizationName}
-            </p>
-            <p class="mt-0.5 text-sm text-text-muted">
-              Invited as <span class="font-medium text-text-secondary">{formatRole(invitation.role)}</span>
-              &middot; Expires {formatDate(invitation.expiresAt)}
-            </p>
-          </div>
-          <div class="flex gap-2">
-            <Button
-              size="sm"
-              onclick={() => acceptInvitation(invitation.token, invitation.id)}
-              disabled={acceptingId === invitation.id || decliningId === invitation.id}
-            >
-              {acceptingId === invitation.id ? 'Accepting...' : 'Accept'}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onclick={() => declineInvitation(invitation.token, invitation.id)}
-              disabled={acceptingId === invitation.id || decliningId === invitation.id}
-            >
-              {decliningId === invitation.id ? 'Declining...' : 'Decline'}
-            </Button>
-          </div>
-        </Card.Content>
-      </Card.Root>
-    {/each}
-  {/if}
-</div>
+</AppPage>

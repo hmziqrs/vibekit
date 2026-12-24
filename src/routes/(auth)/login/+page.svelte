@@ -1,176 +1,101 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { page } from '$app/state'
-  import { authClient, signIn, useSession } from '$lib/auth-client'
-  import { loginSchema, type LoginInput } from '$lib/validators/auth'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
-  import SocialLoginButtons from '$lib/components/social-login-buttons.svelte'
-  import { createForm } from '@tanstack/svelte-form'
-  import { extractFormError } from '$lib/form-utils'
-  import TanstackField from '$lib/components/tanstack-field.svelte'
+  import AuthDivider from "@hmziqrs/brand-svelte/blocks/app/auth/auth-divider.svelte";
+  import SignInForm from "@hmziqrs/brand-svelte/blocks/app/auth/sign-in-form.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import KeyRound from "@lucide/svelte/icons/key-round";
 
-  const session = useSession()
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { authClient, signIn, useSession } from "#lib/auth-client.ts";
+  import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import SocialProviders from "#lib/domains/auth/social-providers.svelte";
+  import { auth_login } from "#lib/paraglide/messages/auth_login.js";
+  import { auth_login_description } from "#lib/paraglide/messages/auth_login_description.js";
+  import { auth_login_failed } from "#lib/paraglide/messages/auth_login_failed.js";
+  import { auth_passkey_button } from "#lib/paraglide/messages/auth_passkey_button.js";
+  import { auth_passkey_failed } from "#lib/paraglide/messages/auth_passkey_failed.js";
+  import { brandkit_auth_or } from "#lib/paraglide/messages/brandkit_auth_or.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
+  import { safeNext } from "#lib/safe-next.ts";
+  import { loginSchema } from "#lib/validators/auth.ts";
+  import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
-  let passkeyError = $state('')
+  import type { PageProps } from "./$types";
 
-  const rawNext = page.url.searchParams.get('next') ?? '/app'
-  const callbackURL = $derived(
-    rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/app'
-  )
+  let { data }: PageProps = $props();
 
-  // Redirect already-authenticated users away from login page
+  const session = useSession();
+  const callbackURL = $derived(safeNext(page.url.searchParams.get("next")));
+
+  let result = $state<FormResult>();
+  let pending = $state(false);
+
   $effect(() => {
-    const user = $session.data?.user ?? page.data.user
+    const user = $session.data?.user ?? page.data.user;
     if (user) {
-      goto(callbackURL, { replaceState: true })
+      goto(callbackURL, { replaceState: true });
     }
-  })
+  });
 
   async function handlePasskeySignIn() {
-    passkeyError = ''
+    result = undefined;
     try {
-      const result = await authClient.signIn.passkey()
-      if (result.error) {
-        passkeyError = result.error.message ?? 'Passkey sign-in failed'
-        return
+      const response = await authClient.signIn.passkey();
+      if (response.error) {
+        result = { message: response.error.message ?? auth_passkey_failed() };
+        return;
       }
-      goto(callbackURL, { replaceState: true })
+      goto(callbackURL, { replaceState: true });
     } catch (error) {
-      passkeyError = error instanceof Error ? error.message : 'Passkey sign-in failed'
+      result = { message: error instanceof Error ? error.message : auth_passkey_failed() };
     }
   }
 
-  const form = createForm(() => ({
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-    onSubmit: async ({ value }: { value: LoginInput }) => {
-      try {
-        const res = await signIn.email(value)
-        if (res?.error) {
-          return {
-            form: res.error.message ?? 'Invalid email or password',
-          }
-        }
-        goto(callbackURL, { replaceState: true })
-        return null
-      } catch (error) {
-        return {
-          form: error instanceof Error ? error.message : 'Invalid email or password',
-        }
+  async function handleSubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+    event.preventDefault();
+    const parsed = loginSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+    if (!parsed.success) {
+      result = invalid(parsed.error);
+      return;
+    }
+    result = undefined;
+    pending = true;
+    try {
+      const response = await signIn.email(parsed.data);
+      if (response.error) {
+        result = { message: response.error.message ?? auth_login_failed() };
+        return;
       }
-    },
-    validators: {
-      onSubmit: loginSchema,
-    },
-  }))
+      if (!("twoFactorRedirect" in response.data)) {
+        goto(callbackURL, { replaceState: true });
+      }
+    } catch (error) {
+      result = { message: error instanceof Error ? error.message : auth_login_failed() };
+    } finally {
+      pending = false;
+    }
+  }
 </script>
 
-<svelte:head>
-	<title>Sign In — Vibekit</title>
-</svelte:head>
-
-<div class="w-full max-w-sm">
-  <Card.Root>
-    <Card.Header>
-      <Card.Title class="text-text-primary">Log in</Card.Title>
-      <Card.Description class="text-text-muted">Sign in to your account</Card.Description>
-    </Card.Header>
-
-    <Card.Content>
-      <SocialLoginButtons {callbackURL} />
-
-      <div class="relative my-4">
-        <div class="absolute inset-0 flex items-center">
-          <span class="w-full border-t border-border"></span>
-        </div>
-        <div class="relative flex justify-center text-xs uppercase">
-          <span class="bg-background px-2 text-text-muted">or</span>
-        </div>
-      </div>
-
-      <form
-        onsubmit={form.handleSubmit}
-        class="space-y-4"
-        novalidate
-      >
-        <form.Subscribe selector={(state) => extractFormError(state.errorMap?.onSubmit)}>
-          {#snippet children(errorMessage)}
-            {#if errorMessage}
-              <p class="text-sm text-destructive">{errorMessage}</p>
-            {/if}
-          {/snippet}
-        </form.Subscribe>
-
-        <form.Field name="email">
-          {#snippet children(field)}
-            <TanstackField
-              field={field as never}
-              label="Email"
-              type="email"
-              placeholder="you@example.com"
-              autocomplete="email"
-            />
-          {/snippet}
-        </form.Field>
-
-        <form.Field name="password">
-          {#snippet children(field)}
-            <TanstackField
-              field={field as never}
-              label="Password"
-              type="password"
-              placeholder="Enter your password"
-              autocomplete="current-password"
-            />
-          {/snippet}
-        </form.Field>
-
-        <div class="flex justify-end">
-          <a
-            href="/forgot-password"
-            class="text-sm text-text-muted hover:text-text-primary transition-colors"
-          >
-            Forgot password?
-          </a>
-        </div>
-
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {#snippet children(isSubmitting)}
-            <Button type="submit" class="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Loading...' : 'Sign in'}
-            </Button>
-          {/snippet}
-        </form.Subscribe>
-      </form>
-
-      <div class="relative my-4">
-        <div class="absolute inset-0 flex items-center">
-          <span class="w-full border-t border-border"></span>
-        </div>
-        <div class="relative flex justify-center text-xs uppercase">
-          <span class="bg-background px-2 text-text-muted">or</span>
-        </div>
-      </div>
-
-      {#if passkeyError}
-        <p class="mb-3 text-sm text-destructive">{passkeyError}</p>
-      {/if}
-      <Button type="button" variant="outline" class="w-full" onclick={handlePasskeySignIn}>
-        <svg class="me-2 size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" /><circle cx="16.5" cy="7.5" r=".5" />
-        </svg>
-        Sign in with Passkey
-      </Button>
-    </Card.Content>
-
-    <Card.Footer class="justify-center">
-      <p class="text-sm text-text-muted">
-        Don't have an account?
-        <a href="/register" class="text-text-primary hover:underline">Create one</a>
-      </p>
-    </Card.Footer>
-  </Card.Root>
-</div>
+<AuthFrame title={auth_login()} description={auth_login_description()}>
+  <form method="post" novalidate onsubmit={handleSubmit}>
+    <SignInForm
+      {result}
+      {pending}
+      links={{ signUp: localizeHref("/register"), forgotPassword: localizeHref("/forgot-password") }}
+    >
+      {#snippet fields(defaultFields)}
+        <SocialProviders providers={data.providers} {callbackURL} onerror={(message) => (result = { message })} />
+        {@render defaultFields()}
+      {/snippet}
+      {#snippet actions(defaultActions)}
+        {@render defaultActions()}
+        <AuthDivider label={brandkit_auth_or()} />
+        <Button variant="outline" onclick={handlePasskeySignIn}>
+          <KeyRound class="lucide size-4" aria-hidden="true" />
+          {auth_passkey_button()}
+        </Button>
+      {/snippet}
+    </SignInForm>
+  </form>
+</AuthFrame>

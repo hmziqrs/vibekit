@@ -1,77 +1,64 @@
-import type { SearchDocument } from '$lib/server/search/types'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
 
-describe('comment indexer', () => {
-  it('comment search document structure is correct', () => {
-    const doc: SearchDocument = {
-      content: 'This is a test comment'.slice(0, 3000),
-      entityId: 'comment-1',
-      entityType: 'comment',
-      metadata: { authorId: 'user-1', postId: 'post-1', status: 'approved' },
-      title: 'This is a test comment'.slice(0, 100),
+import { blogPost, comment, searchContent, user } from "#lib/server/db/tables/index.ts";
+import { indexComment } from "#lib/server/search/indexer.ts";
+import { reindexSchema } from "#lib/validators/search.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
+
+const temporary = temporaryDatabase();
+afterAll(temporary.remove);
+const { db } = temporary;
+
+db.insert(user).values({ id: "user-1", name: "U", email: "u@example.test" }).run();
+db.insert(blogPost).values({ id: "post-1", authorId: "user-1", title: "P", slug: "p" }).run();
+
+type Status = "approved" | "pending" | "spam" | "rejected";
+
+async function indexed(id: string, content: string, status: Status = "approved") {
+  db.insert(comment).values({ id, postId: "post-1", authorId: "user-1", content, status }).run();
+  await indexComment(db, id);
+  return db.select().from(searchContent).where(eq(searchContent.entityId, id)).get();
+}
+
+describe("comment indexer", () => {
+  it("comment search document structure is correct", async () => {
+    const row = await indexed("c1", "This is a test comment");
+    expect(row).toMatchObject({ entityType: "comment", title: "This is a test comment" });
+    expect(JSON.parse(String(row?.metadata))).toMatchObject({
+      authorId: "user-1",
+      postId: "post-1",
+      status: "approved",
+    });
+  });
+
+  it.each(["pending", "spam", "rejected"] as const)("does not index a %s comment", async (status) => {
+    expect(await indexed(`c-${status}`, "Hidden", status)).toBeUndefined();
+  });
+
+  it("comment title is a truncated version of content", async () => {
+    expect((await indexed("c2", "A".repeat(200)))?.title).toBe("A".repeat(100));
+  });
+
+  it("comment content is truncated at 3000 chars", async () => {
+    expect((await indexed("c3", "x".repeat(5000)))?.content).toHaveLength(3000);
+  });
+
+  it("reindexSchema accepts comment as entity type", () => {
+    expect(reindexSchema.safeParse({ entityType: "comment" }).success).toBe(true);
+  });
+
+  it("reindexSchema accepts all entity types", () => {
+    for (const entityType of ["blog_post", "comment", "item", "user"]) {
+      expect(reindexSchema.safeParse({ entityType }).success).toBe(true);
     }
-    expect(doc.entityType).toBe('comment')
-    expect(doc.content.length).toBeLessThanOrEqual(3000)
-    expect(doc.title.length).toBeLessThanOrEqual(100)
-    expect(doc.metadata).toHaveProperty('authorId')
-    expect(doc.metadata).toHaveProperty('postId')
-  })
+  });
 
-  it('only approved comments should be indexed', () => {
-    const approvedStatuses = ['approved']
-    const rejectedStatuses = ['pending', 'spam', 'rejected']
+  it("reindexSchema allows empty body (reindex all)", () => {
+    expect(reindexSchema.safeParse({}).success).toBe(true);
+  });
 
-    for (const status of approvedStatuses) {
-      expect(status).toBe('approved')
-    }
-
-    for (const status of rejectedStatuses) {
-      expect(status).not.toBe('approved')
-    }
-  })
-
-  it('comment title is a truncated version of content', () => {
-    const content = 'A'.repeat(200)
-    const title = content.slice(0, 100)
-    expect(title.length).toBe(100)
-    expect(title).toBe('A'.repeat(100))
-
-    const shortContent = 'Short comment'
-    const shortTitle = shortContent.slice(0, 100)
-    expect(shortTitle).toBe('Short comment')
-  })
-
-  it('comment content is truncated at 3000 chars', () => {
-    const longContent = 'x'.repeat(5000)
-    const truncated = longContent.slice(0, 3000)
-    expect(truncated.length).toBe(3000)
-  })
-
-  it('reindexSchema accepts comment as entity type', async () => {
-    const { reindexSchema } = await import('$lib/validators/search')
-    const result = reindexSchema.safeParse({ entityType: 'comment' })
-    expect(result.success).toBe(true)
-  })
-
-  it('reindexSchema accepts all entity types', async () => {
-    const { reindexSchema } = await import('$lib/validators/search')
-    const types = ['blog_post', 'comment', 'item', 'user']
-    for (const entityType of types) {
-      const result = reindexSchema.safeParse({ entityType })
-      expect(result.success).toBe(true)
-    }
-  })
-
-  it('reindexSchema allows empty body (reindex all)', async () => {
-    const { reindexSchema } = await import('$lib/validators/search')
-    const result = reindexSchema.safeParse({})
-    expect(result.success).toBe(true)
-  })
-
-  it('comment entity type is in the search validator enum', async () => {
-    const { reindexSchema } = await import('$lib/validators/search')
-    // Invalid entity type should fail
-    const result = reindexSchema.safeParse({ entityType: 'invalid' })
-    expect(result.success).toBe(false)
-  })
-})
+  it("comment entity type is in the search validator enum", () => {
+    expect(reindexSchema.safeParse({ entityType: "invalid" }).success).toBe(false);
+  });
+});

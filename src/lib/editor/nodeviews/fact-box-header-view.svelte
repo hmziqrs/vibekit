@@ -1,40 +1,22 @@
 <script lang="ts">
+  import { editor_fact_box_default } from "#lib/paraglide/messages/editor_fact_box_default.js";
+  import { editor_fact_box_title } from "#lib/paraglide/messages/editor_fact_box_title.js";
+  import InlineEdit from "#lib/editor/nodeviews/inline-edit.svelte";
+
   interface Props {
-    title: string
-    onUpdateAttrs: (attrs: Record<string, unknown>) => void
+    title: string;
+    onUpdateAttrs: (attrs: Record<string, unknown>) => void;
   }
 
-  let { title, onUpdateAttrs }: Props = $props()
-
-  let editing = $state(false)
-  // oxlint-disable-next-line capitalized-comments
-  // svelte-ignore state_referenced_locally
-  let titleInput = $state(title)
-
-  function saveTitle() {
-    editing = false
-    onUpdateAttrs({ title: titleInput || 'Key Facts' })
-  }
+  let { title, onUpdateAttrs }: Props = $props();
 </script>
 
-{#if editing}
-  <input
-    type="text"
-    bind:value={titleInput}
-    class="w-full border-0 bg-transparent px-0 py-1 text-sm font-semibold text-text-primary outline-none"
-    contenteditable="false"
-    placeholder="Box title..."
-    onblur={saveTitle}
-    onkeydown={(e) => { if (e.key === 'Enter') saveTitle() }}
+<div contenteditable="false">
+  <InlineEdit
+    value={title}
+    empty={editor_fact_box_default()}
+    label={editor_fact_box_title()}
+    class="pb-2 text-start text-sm font-semibold"
+    onSave={(value) => onUpdateAttrs({ title: value || editor_fact_box_default() })}
   />
-{:else}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <h4
-    class="cursor-text pb-2 text-sm font-semibold text-text-primary"
-    contenteditable="false"
-    onclick={() => { editing = true; titleInput = title }}
-  >
-    {title}
-  </h4>
-{/if}
+</div>

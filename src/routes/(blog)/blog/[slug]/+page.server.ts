@@ -1,7 +1,9 @@
-import { renderAndSanitize } from '$lib/markdown'
-import { estimateReadingTime } from '$lib/reading-time'
-import type { getDb } from '$lib/server/db'
-import { user } from '$lib/server/db/auth.schema'
+import { error, redirect } from "@sveltejs/kit";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+
+import { renderAndSanitize } from "#lib/markdown.ts";
+import { estimateReadingTime } from "#lib/reading-time.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
 import {
   blogPost,
   blogPostSeries,
@@ -10,24 +12,64 @@ import {
   blogSection,
   blogSeries,
   blogTag,
-} from '$lib/server/db/schema'
-import { redirect } from '@sveltejs/kit'
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+  user,
+} from "#lib/server/db/tables/index.ts";
+import { pageHead } from "#src/routes/(public)/head.ts";
+import { published } from "#src/routes/(blog)/blog/queries.server.ts";
 
-import type { PageServerLoad } from './$types'
+import type { PageServerLoad } from "./$types";
 
-// Narrow AppDb union to a single type so .select() overload resolution works.
-type Db = ReturnType<typeof getDb>
+function relatedTo(db: Db, postId: string, tagIds: string[]) {
+  if (tagIds.length === 0) return [];
+  return db
+    .select({
+      coverImageUrl: blogPost.coverImageUrl,
+      createdAt: blogPost.createdAt,
+      excerpt: blogPost.excerpt,
+      publishedAt: blogPost.publishedAt,
+      slug: blogPost.slug,
+      title: blogPost.title,
+    })
+    .from(blogPost)
+    .innerJoin(blogPostTag, eq(blogPost.id, blogPostTag.postId))
+    .where(and(published, ne(blogPost.id, postId), inArray(blogPostTag.tagId, tagIds)))
+    .groupBy(blogPost.id)
+    .orderBy(desc(sql<number>`count(*)`))
+    .limit(3)
+    .all();
+}
 
-export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
-  setHeaders({
-    'CDN-Cache-Control': 'public, max-age=3600',
-    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=60',
-  })
-  const db = locals.services.db as Db
-  const { slug } = params
+function seriesOf(db: Db, postId: string) {
+  return db
+    .select({ description: blogSeries.description, id: blogSeries.id, name: blogSeries.name, slug: blogSeries.slug })
+    .from(blogPostSeries)
+    .innerJoin(blogSeries, eq(blogPostSeries.seriesId, blogSeries.id))
+    .where(eq(blogPostSeries.postId, postId))
+    .all()
+    .map(({ id, ...series }) => ({
+      ...series,
+      posts: db
+        .select({ slug: blogPost.slug, title: blogPost.title })
+        .from(blogPostSeries)
+        .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
+        .where(and(eq(blogPostSeries.seriesId, id), published))
+        .orderBy(asc(blogPostSeries.sortOrder))
+        .all(),
+    }));
+}
 
-  const [postRow] = await db
+function renamedSlug(db: Db, slug: string): string | undefined {
+  return db
+    .select({ slug: blogPost.slug })
+    .from(blogPostSlugHistory)
+    .innerJoin(blogPost, eq(blogPostSlugHistory.postId, blogPost.id))
+    .where(and(eq(blogPostSlugHistory.oldSlug, slug), published))
+    .get()?.slug;
+}
+
+export const load: PageServerLoad = ({ locals, params, url }) => {
+  const { db } = locals.deps;
+  const row = db
     .select({
       authorHandle: user.profileSlug,
       authorId: user.id,
@@ -37,170 +79,66 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
     })
     .from(blogPost)
     .leftJoin(user, eq(blogPost.authorId, user.id))
-    .where(
-      and(eq(blogPost.slug, slug), eq(blogPost.status, 'published'), isNull(blogPost.deletedAt))
-    )
-    .limit(1)
+    .where(and(eq(blogPost.slug, params.slug), published))
+    .get();
 
-  // Drizzle with { schema } returns rows keyed by table name (e.g. blog_post, user),
-  // Not the alias used in .select().
-  type PostRow = (typeof postRow extends (infer U)[] ? U : typeof postRow) & {
-    authorHandle: string | null
-    authorId: string | null
-    authorImage: string | null
-    authorName: string | null
-    post: typeof blogPost.$inferSelect
-  }
-  const post = postRow as unknown as PostRow | undefined
-
-  if (post) {
-    const contentHtml = post.post.contentBody ? renderAndSanitize(post.post.contentBody) : ''
-    const readingTime = estimateReadingTime(contentHtml)
-
-    const tags = await db
-      .select({ name: blogTag.name, slug: blogTag.slug })
-      .from(blogPostTag)
-      .innerJoin(blogTag, eq(blogPostTag.tagId, blogTag.id))
-      .where(eq(blogPostTag.postId, post.post.id))
-      .orderBy(blogTag.name)
-
-    // Find related posts by tag overlap
-    const tagIds = await db
-      .select({ tagId: blogPostTag.tagId })
-      .from(blogPostTag)
-      .where(eq(blogPostTag.postId, post.post.id))
-
-    let relatedPosts: {
-      coverImageUrl: string | null
-      excerpt: string | null
-      id: string
-      publishedAt: number | null
-      slug: string
-      title: string
-    }[] = []
-
-    if (tagIds.length > 0) {
-      const ids = tagIds.map((t) => t.tagId)
-      relatedPosts = (await db
-        .select({
-          coverImageUrl: blogPost.coverImageUrl,
-          excerpt: blogPost.excerpt,
-          id: blogPost.id,
-          publishedAt: blogPost.publishedAt,
-          slug: blogPost.slug,
-          title: blogPost.title,
-        })
-        .from(blogPost)
-        .innerJoin(blogPostTag, eq(blogPost.id, blogPostTag.postId))
-        .where(
-          and(
-            eq(blogPost.status, 'published'),
-            isNull(blogPost.deletedAt),
-            ne(blogPost.id, post.post.id),
-            inArray(blogPostTag.tagId, ids)
-          )
-        )
-        .groupBy(blogPost.id)
-        .orderBy(desc(sql<number>`count(*)`))
-        .limit(3)) as unknown as typeof relatedPosts
-    }
-
-    // Section this post belongs to (news/magazine category)
-    const section = post.post.sectionId
-      ? await db
-          .select({ name: blogSection.name, slug: blogSection.slug })
-          .from(blogSection)
-          .where(eq(blogSection.id, post.post.sectionId))
-          .get()
-      : null
-
-    // Fetch series this post belongs to, with all posts in each series
-    const postSeriesRows = await db
-      .select({
-        series: blogSeries,
-      })
-      .from(blogPostSeries)
-      .innerJoin(blogSeries, eq(blogPostSeries.seriesId, blogSeries.id))
-      .where(eq(blogPostSeries.postId, post.post.id))
-
-    interface SeriesEntry {
-      description: string | null
-      id: string
-      name: string
-      posts: { isActive: boolean; slug: string; sortOrder: number; title: string }[]
-      slug: string
-    }
-
-    type BlogSeriesRow = typeof blogSeries.$inferSelect
-
-    const series: SeriesEntry[] = []
-
-    for (const row of postSeriesRows) {
-      const seriesData = (row as unknown as { series: BlogSeriesRow }).series
-      // oxlint-disable-next-line no-await-in-loop
-      const seriesPosts = (await db
-        .select({
-          slug: blogPost.slug,
-          sortOrder: blogPostSeries.sortOrder,
-          title: blogPost.title,
-        })
-        .from(blogPostSeries)
-        .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
-        .where(and(eq(blogPostSeries.seriesId, seriesData.id), eq(blogPost.status, 'published')))
-        .orderBy(asc(blogPostSeries.sortOrder))) as unknown as {
-        slug: string
-        sortOrder: number
-        title: string
-      }[]
-
-      series.push({
-        description: seriesData.description,
-        id: seriesData.id,
-        name: seriesData.name,
-        posts: seriesPosts.map((p) => ({
-          isActive: p.slug === post.post.slug,
-          slug: p.slug,
-          sortOrder: p.sortOrder,
-          title: p.title,
-        })),
-        slug: seriesData.slug,
-      })
-    }
-
-    return {
-      post: {
-        ...post.post,
-        authorHandle: post.authorHandle ?? post.authorId,
-        authorImage: post.authorImage,
-        authorName: post.authorName,
-        contentHtml,
-        readingTime,
-        section,
-        tags,
-      },
-      relatedPosts,
-      series,
-    }
+  if (!row) {
+    const current = renamedSlug(db, params.slug);
+    if (current) redirect(301, `/blog/${current}`);
+    error(404);
   }
 
-  // Slug history fallback — 301 redirect
-  const historyEntry = await db
-    .select({ postId: blogPostSlugHistory.postId })
-    .from(blogPostSlugHistory)
-    .where(eq(blogPostSlugHistory.oldSlug, slug))
-    .get()
+  const { post } = row;
+  const contentHtml = post.contentBody ? renderAndSanitize(post.contentBody) : "";
+  const tags = db
+    .select({ id: blogTag.id, name: blogTag.name, slug: blogTag.slug })
+    .from(blogPostTag)
+    .innerJoin(blogTag, eq(blogPostTag.tagId, blogTag.id))
+    .where(eq(blogPostTag.postId, post.id))
+    .orderBy(blogTag.name)
+    .all();
+  const section = post.sectionId
+    ? db
+        .select({ name: blogSection.name, slug: blogSection.slug })
+        .from(blogSection)
+        .where(eq(blogSection.id, post.sectionId))
+        .get()
+    : undefined;
+  const head = pageHead(
+    post.title,
+    post.seoDescription ?? post.excerpt ?? "",
+    "/blog",
+    [post.ogImageUrl, post.coverImageUrl].find(Boolean),
+  );
 
-  if (historyEntry) {
-    const currentPost = await db
-      .select({ slug: blogPost.slug })
-      .from(blogPost)
-      .where(and(eq(blogPost.id, historyEntry.postId), isNull(blogPost.deletedAt)))
-      .get()
-
-    if (currentPost) {
-      throw redirect(301, `/blog/${currentPost.slug}`)
-    }
-  }
-
-  throw redirect(302, '/blog')
-}
+  return {
+    post: {
+      authorHandle: row.authorHandle ?? row.authorId,
+      authorImage: row.authorImage,
+      authorName: row.authorName,
+      contentHtml,
+      coverImageUrl: post.coverImageUrl,
+      excerpt: post.excerpt,
+      id: post.id,
+      publishedAt: post.publishedAt ?? post.createdAt,
+      readingTime: estimateReadingTime(contentHtml),
+      section,
+      slug: post.slug,
+      tags: tags.map(({ name, slug }) => ({ name, slug })),
+      title: post.title,
+    },
+    relatedPosts: relatedTo(
+      db,
+      post.id,
+      tags.map((tag) => tag.id),
+    ),
+    series: seriesOf(db, post.id),
+    url: url.href,
+    head: {
+      ...head,
+      type: "article" as const,
+      published: (post.publishedAt ?? post.createdAt).toISOString(),
+      ...(post.canonicalUrl ? { canonical: post.canonicalUrl } : {}),
+    },
+  };
+};

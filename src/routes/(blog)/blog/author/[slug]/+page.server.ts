@@ -1,91 +1,41 @@
-import { estimateReadingTime } from '$lib/reading-time'
-import { dbCount, type getDb } from '$lib/server/db'
-import { user } from '$lib/server/db/auth.schema'
-import { blogPost } from '$lib/server/db/schema'
-import { and, desc, eq, isNull, or } from 'drizzle-orm'
+import { error } from "@sveltejs/kit";
+import { and, eq, or } from "drizzle-orm";
 
-import type { PageServerLoad } from './$types'
+import { blog_author_meta_description } from "#lib/paraglide/messages/blog_author_meta_description.js";
+import { blog_author_meta_title } from "#lib/paraglide/messages/blog_author_meta_title.js";
+import { blogPost, user } from "#lib/server/db/tables/index.ts";
+import { pageHead } from "#src/routes/(public)/head.ts";
+import { pageNumber, postPage } from "#src/routes/(blog)/blog/queries.server.ts";
 
-// Narrow AppDb union to a single type so .select() overload resolution works.
-type Db = ReturnType<typeof getDb>
+import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, setHeaders, url }) => {
-  setHeaders({
-    'CDN-Cache-Control': 'public, max-age=3600',
-    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=60',
-  })
-
-  const db = locals.services.db as Db
-  const { slug } = params
-  const page = Math.max(1, Number(url.searchParams.get('page') || '1'))
-  const limit = 10
-  const offset = (page - 1) * limit
-
-  // Handle may be the stored profile slug, or the user id for authors
-  // published before slugs were introduced. Only active users are exposed.
-  const author = await db
+export const load: PageServerLoad = async ({ locals, params, url }) => {
+  const { db } = locals.deps;
+  const { slug } = params;
+  const author = db
     .select({
       bio: user.bio,
+      displayName: user.displayName,
       id: user.id,
       image: user.image,
-      name: user.displayName,
       profileSlug: user.profileSlug,
       userName: user.name,
     })
     .from(user)
-    .where(and(eq(user.status, 'active'), or(eq(user.profileSlug, slug), eq(user.id, slug))))
-    .get()
+    .where(and(eq(user.status, "active"), or(eq(user.profileSlug, slug), eq(user.id, slug))))
+    .get();
+  if (!author) error(404);
 
-  if (!author) {
-    return { author: null, page, posts: [], total: 0 }
-  }
+  const page = pageNumber(url);
+  const list = await postPage(db, eq(blogPost.authorId, author.id), page);
+  if (slug === author.id && !author.profileSlug && list.total === 0) error(404);
 
-  const whereClause = and(
-    eq(blogPost.status, 'published'),
-    isNull(blogPost.deletedAt),
-    eq(blogPost.authorId, author.id)
-  )
-
-  const [total, authorPosts] = await Promise.all([
-    dbCount(db, blogPost, whereClause),
-    db
-      .select({
-        contentBody: blogPost.contentBody,
-        coverImageUrl: blogPost.coverImageUrl,
-        createdAt: blogPost.createdAt,
-        excerpt: blogPost.excerpt,
-        id: blogPost.id,
-        publishedAt: blogPost.publishedAt,
-        slug: blogPost.slug,
-        title: blogPost.title,
-      })
-      .from(blogPost)
-      .where(whereClause)
-      .orderBy(desc(blogPost.publishedAt))
-      .limit(limit)
-      .offset(offset),
-  ])
-
-  // The raw-id branch is a fallback for legacy authors; never expose a
-  // member with zero published posts through it
-  if (slug === author.id && !author.profileSlug && total === 0) {
-    return { author: null, page, posts: [], total: 0 }
-  }
-
-  // Strip contentBody from the payload; only the reading-time estimate ships to the client
-  const posts = authorPosts.map(({ contentBody, ...post }) => ({
-    ...post,
-    readingTime: estimateReadingTime(contentBody),
-  }))
-
+  const name = author.displayName ?? author.userName;
+  const description = author.bio ?? blog_author_meta_description({ name });
   return {
-    author: {
-      ...author,
-      handle: author.profileSlug ?? author.id,
-      name: author.name ?? author.userName,
-    },
+    ...list,
     page,
-    posts,
-    total,
-  }
-}
+    author: { bio: author.bio, image: author.image, name, handle: author.profileSlug ?? author.id },
+    head: pageHead(blog_author_meta_title({ name }), description, "/blog"),
+  };
+};

@@ -1,254 +1,209 @@
 <script lang="ts">
-  import { createMutation, createQuery } from '@tanstack/svelte-query'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { api_keys_scopes } from "#lib/paraglide/messages/api_keys_scopes.js";
+  import { common_actions } from "#lib/paraglide/messages/common_actions.js";
+  import { common_never } from "#lib/paraglide/messages/common_never.js";
+  import { common_status } from "#lib/paraglide/messages/common_status.js";
+  import { integrations_active_title } from "#lib/paraglide/messages/integrations_active_title.js";
+  import { integrations_connect } from "#lib/paraglide/messages/integrations_connect.js";
+  import { integrations_connect_failed } from "#lib/paraglide/messages/integrations_connect_failed.js";
+  import { integrations_connected } from "#lib/paraglide/messages/integrations_connected.js";
+  import { integrations_description } from "#lib/paraglide/messages/integrations_description.js";
+  import { integrations_disconnect } from "#lib/paraglide/messages/integrations_disconnect.js";
+  import { integrations_disconnect_body } from "#lib/paraglide/messages/integrations_disconnect_body.js";
+  import { integrations_disconnect_failed } from "#lib/paraglide/messages/integrations_disconnect_failed.js";
+  import { integrations_disconnect_title } from "#lib/paraglide/messages/integrations_disconnect_title.js";
+  import { integrations_last_synced } from "#lib/paraglide/messages/integrations_last_synced.js";
+  import { integrations_load_failed } from "#lib/paraglide/messages/integrations_load_failed.js";
+  import { integrations_not_configured } from "#lib/paraglide/messages/integrations_not_configured.js";
+  import { integrations_provider } from "#lib/paraglide/messages/integrations_provider.js";
+  import { integrations_providers_failed } from "#lib/paraglide/messages/integrations_providers_failed.js";
+  import { integrations_refresh } from "#lib/paraglide/messages/integrations_refresh.js";
+  import { integrations_refresh_failed } from "#lib/paraglide/messages/integrations_refresh_failed.js";
+  import { nav_app_integrations } from "#lib/paraglide/messages/nav_app_integrations.js";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
+  import * as Table from "@hmziqrs/brand-svelte/ui/table";
+  import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
+  import { createMutation, createQuery } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { attempt, request } from "#src/routes/(app)/errors.ts";
+  import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
+
+  interface Integration {
+    id: string;
+    lastError: string | null;
+    lastSyncedAt: string | null;
+    provider: string;
+    scopes: string[];
+    status: string;
+  }
+
+  interface Provider {
+    configured: boolean;
+    provider: { category: string; description: string; name: string; slug: string };
+  }
+
+  let disconnectOpen = $state(false);
+  let disconnectId = $state("");
 
   const integrationsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/integrations')
-      if (!res.ok) throw new Error('Failed to fetch integrations')
-      return (await res.json()) as {
-        integrations: {
-          createdAt: string
-          externalAccountId: string | null
-          id: string
-          lastError: string | null
-          lastSyncedAt: string | null
-          metadata: Record<string, unknown> | null
-          provider: string
-          scopes: string[]
-          status: string
-          tokenExpiresAt: string | null
-        }[]
-      }
-    },
-    queryKey: ['integrations'],
-  }))
+    queryFn: () => request<{ integrations: Integration[] }>("/api/integrations", integrations_load_failed()),
+    queryKey: ["integrations"],
+  }));
 
   const providersQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/integrations/providers')
-      if (!res.ok) throw new Error('Failed to fetch providers')
-      return (await res.json()) as {
-        providers: {
-          configured: boolean
-          provider: {
-            category: string
-            description: string
-            icon: string
-            name: string
-            scopes: string[]
-            slug: string
-          }
-        }[]
-      }
-    },
-    queryKey: ['integration-providers'],
-  }))
+    queryFn: () => request<{ providers: Provider[] }>("/api/integrations/providers", integrations_providers_failed()),
+    queryKey: ["integration-providers"],
+  }));
 
   const connectMutation = createMutation(() => ({
-    mutationFn: async (provider: string) => {
-      const res = await fetch(`/api/integrations/connect/${provider}`, { method: 'POST' })
-      if (!res.ok) throw new Error('Failed to connect')
-      return (await res.json()) as { url: string }
-    },
+    mutationFn: (provider: string) =>
+      request<{ url: string }>(`/api/integrations/connect/${provider}`, integrations_connect_failed(), "POST"),
     onSuccess: (data) => {
-      window.location.href = data.url
+      window.location.href = data.url;
     },
-  }))
-
-  const disconnectMutation = createMutation(() => ({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/integrations/${id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to disconnect')
-    },
-    onSuccess: () => integrationsQuery.refetch(),
-  }))
+  }));
 
   const refreshMutation = createMutation(() => ({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/integrations/${id}/refresh`, { method: 'POST' })
-      if (!res.ok) throw new Error('Failed to refresh')
-      return await res.json()
-    },
+    mutationFn: (id: string) =>
+      request(`/api/integrations/${id}/refresh`, integrations_refresh_failed(), "POST"),
     onSuccess: () => integrationsQuery.refetch(),
-  }))
+  }));
 
-  const statusColors: Record<string, string> = {
-    active: 'bg-success/15 text-success',
-    disconnected: 'bg-white/[0.06] text-text-muted',
-    error: 'bg-destructive/15 text-destructive',
-    expired: 'bg-warning/15 text-warning',
+  const mutationError = $derived(connectMutation.error?.message ?? refreshMutation.error?.message);
+  const byCategory = $derived(
+    Object.entries(Object.groupBy(providersQuery.data?.providers ?? [], (p) => p.provider.category)),
+  );
+
+  function disconnect() {
+    return attempt(async () => {
+      await request(`/api/integrations/${disconnectId}`, integrations_disconnect_failed(), "DELETE");
+      await integrationsQuery.refetch();
+    }, integrations_disconnect_failed());
   }
 
-  function getConnected(integrations: { provider: string }[], slug: string) {
-    return integrations.some((i) => i.provider === slug)
-  }
-
-  const providerIcons: Record<string, string> = {
-    discord: '💬',
-    github: '🐙',
-    linear: '📊',
-    notion: '📝',
-    slack: '📱',
+  function isConnected(slug: string) {
+    return integrationsQuery.data?.integrations.some((i) => i.provider === slug) ?? false;
   }
 </script>
 
-<div class="space-y-8">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-xl font-semibold text-text-primary">Integrations</h1>
-      <p class="mt-1 text-sm text-text-muted">Connect third-party services to your account</p>
-    </div>
-  </div>
+<ConfirmAction
+  bind:open={disconnectOpen}
+  title={integrations_disconnect_title()}
+  description={integrations_disconnect_body()}
+  confirmLabel={integrations_disconnect()}
+  onConfirm={disconnect}
+/>
 
-  <!-- Available Providers -->
-  {#if providersQuery.isPending}
-    <div class="space-y-3">
-      {#each Array(3) as _}
-        <div class="h-12 animate-pulse rounded-lg bg-white/[0.04]"></div>
-      {/each}
-    </div>
-  {:else if providersQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load integration providers.</p>
-      <button
-        onclick={() => providersQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if providersQuery.isSuccess && providersQuery.data}
-    {@const byCategory = Object.groupBy(
-      providersQuery.data.providers,
-      (p) => p.provider.category,
-    )}
+<AppPage>
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={nav_app_integrations()} description={integrations_description()} />
 
-    {#each Object.entries(byCategory ?? {}) as [category, providers] (category)}
-      <div>
-        <h2 class="mb-4 text-sm font-semibold uppercase tracking-wider text-text-muted">
-          {category}
-        </h2>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {#each providers ?? [] as { configured, provider } (provider.slug)}
-            {@const connected = integrationsQuery.isSuccess &&
-              integrationsQuery.data &&
-              getConnected(integrationsQuery.data.integrations, provider.slug)}
+    {#if mutationError}
+      <Notice tone="destructive" title={mutationError} />
+    {/if}
 
-            <div
-              class="rounded-lg border border-white/[0.06] bg-surface p-5 transition-colors hover:border-white/[0.1]"
-            >
-              <div class="flex items-start justify-between">
-                <div class="flex items-center gap-3">
-                  <span class="text-2xl">{providerIcons[provider.slug] ?? '🔌'}</span>
-                  <div>
-                    <h3 class="font-medium text-text-primary">{provider.name}</h3>
-                    <p class="text-xs text-text-muted">{provider.description}</p>
-                  </div>
-                </div>
-                {#if connected}
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium bg-success/15 text-success"
-                  >
-                    Connected
-                  </span>
-                {/if}
-              </div>
-
-              <div class="mt-4">
-                {#if connected}
-                  <span class="text-xs text-text-subtle">Already connected</span>
-                {:else if !configured}
-                  <span class="text-xs text-warning">Not configured by admin</span>
-                {:else}
-                  <button
-                    onclick={() => connectMutation.mutate(provider.slug)}
-                    disabled={connectMutation.isPending}
-                    class="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground hover:bg-brand-hover disabled:opacity-50"
-                  >
-                    Connect
-                  </button>
-                {/if}
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    {/each}
-  {/if}
-
-  <!-- Active Integrations -->
-  {#if integrationsQuery.isPending}
-    <div class="space-y-3">
-      {#each Array(2) as _}
-        <div class="h-12 animate-pulse rounded-lg bg-white/[0.04]"></div>
-      {/each}
-    </div>
-  {:else if integrationsQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load integrations.</p>
-      <button
-        onclick={() => integrationsQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if integrationsQuery.isSuccess && integrationsQuery.data && integrationsQuery.data.integrations.length > 0}
-    <div>
-      <h2 class="mb-4 text-sm font-semibold uppercase tracking-wider text-text-muted">
-        Active Connections
-      </h2>
-      <div class="space-y-3">
-        {#each integrationsQuery.data.integrations as int (int.id)}
-          <div class="rounded-lg border border-white/[0.06] bg-surface p-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <span class="text-xl">{providerIcons[int.provider] ?? '🔌'}</span>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-medium text-text-primary capitalize">{int.provider}</span>
-                    <span
-                      class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {statusColors[
-                        int.status
-                      ] ?? 'bg-white/[0.06] text-text-muted'}"
-                    >
-                      {int.status}
-                    </span>
-                  </div>
-                  <div class="mt-1 flex items-center gap-4 text-xs text-text-subtle">
-                    {#if int.scopes.length > 0}
-                      <span>Scopes: {int.scopes.join(', ')}</span>
-                    {/if}
-                    {#if int.lastSyncedAt}
-                      <span>Last synced: {formatDate(int.lastSyncedAt)}</span>
-                    {/if}
-                  </div>
-                  {#if int.lastError}
-                    <p class="mt-1 text-xs text-destructive">{int.lastError}</p>
+    {#if providersQuery.isPending}
+      <Skeleton shape="details" rows={3} />
+    {:else if providersQuery.error}
+      <ErrorState
+        size="compact"
+        title={integrations_providers_failed()}
+        retry
+        onRetry={() => void providersQuery.refetch()}
+      />
+    {:else}
+      {#each byCategory as [category, providers] (category)}
+        <section class="flex flex-col gap-3">
+          <h2 class="text-lg font-medium">{category}</h2>
+          <div class="grid gap-3 sm:grid-cols-2">
+            {#each providers ?? [] as { configured, provider } (provider.slug)}
+              {const connected = $derived(isConnected(provider.slug))}
+              <Card.Root>
+                <Card.Header>
+                  <Card.Title>{provider.name}</Card.Title>
+                  <Card.Description>{provider.description}</Card.Description>
+                </Card.Header>
+                <Card.Content>
+                  {#if connected}
+                    <Tag tone="success">{integrations_connected()}</Tag>
+                  {:else if !configured}
+                    <span class="text-sm text-muted-foreground">{integrations_not_configured()}</span>
+                  {:else}
+                    <Button size="sm" onclick={() => connectMutation.mutate(provider.slug)} disabled={connectMutation.isPending}>
+                      {integrations_connect()}
+                    </Button>
                   {/if}
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  onclick={() => refreshMutation.mutate(int.id)}
-                  disabled={refreshMutation.isPending}
-                  class="rounded px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10 disabled:opacity-50"
-                >
-                  Refresh
-                </button>
-                <button
-                  onclick={() => disconnectMutation.mutate(int.id)}
-                  disabled={disconnectMutation.isPending}
-                  class="rounded px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                >
-                  Disconnect
-                </button>
-              </div>
-            </div>
+                </Card.Content>
+              </Card.Root>
+            {/each}
           </div>
-        {/each}
-      </div>
-    </div>
-  {/if}
-</div>
+        </section>
+      {/each}
+    {/if}
+
+    {#if integrationsQuery.isPending}
+      <Skeleton shape="table" rows={2} />
+    {:else if integrationsQuery.error}
+      <ErrorState
+        size="compact"
+        title={integrations_load_failed()}
+        retry
+        onRetry={() => void integrationsQuery.refetch()}
+      />
+    {:else if integrationsQuery.data && integrationsQuery.data.integrations.length > 0}
+      <h2 class="text-lg font-medium">{integrations_active_title()}</h2>
+      <AppTableFrame>
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>{integrations_provider()}</Table.Head>
+              <Table.Head>{common_status()}</Table.Head>
+              <Table.Head>{api_keys_scopes()}</Table.Head>
+              <Table.Head>{integrations_last_synced()}</Table.Head>
+              <Table.Head class="text-end">{common_actions()}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each integrationsQuery.data.integrations as integration (integration.id)}
+              <Table.Row>
+                <Table.Cell>
+                  <span class="block font-medium">{integration.provider}</span>
+                  {#if integration.lastError}
+                    <span class="block text-sm text-destructive">{integration.lastError}</span>
+                  {/if}
+                </Table.Cell>
+                <Table.Cell><Tag tone={statusTone(integration.status)}>{statusLabel(integration.status)}</Tag></Table.Cell>
+                <Table.Cell><bdi dir="ltr">{integration.scopes.join(", ")}</bdi></Table.Cell>
+                <Table.Cell>{integration.lastSyncedAt ? formatDate(integration.lastSyncedAt) : common_never()}</Table.Cell>
+                <Table.Cell class="text-end">
+                  <Button size="sm" variant="ghost" onclick={() => refreshMutation.mutate(integration.id)} disabled={refreshMutation.isPending}>
+                    {integrations_refresh()}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onclick={() => {
+                      disconnectId = integration.id;
+                      disconnectOpen = true;
+                    }}
+                  >
+                    {integrations_disconnect()}
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </AppTableFrame>
+    {/if}
+  </div>
+</AppPage>

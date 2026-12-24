@@ -15,9 +15,7 @@
     "**/.svelte-kit": true,
     "**/build": true,
     "**/node_modules": true,
-    "**/.wrangler": true,
-    "**/.claude": true,
-    "**/package-lock.json": true
+    "**/.claude": true
   },
   "typescript.tsdk": "node_modules/typescript/lib"
 }

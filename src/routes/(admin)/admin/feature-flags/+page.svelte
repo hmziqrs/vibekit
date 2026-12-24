@@ -1,424 +1,345 @@
 <script lang="ts">
-  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query'
-  import { cn } from '$lib/utils'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_all } from "#lib/paraglide/messages/admin_common_all.js";
+  import { admin_common_cancel } from "#lib/paraglide/messages/admin_common_cancel.js";
+  import { admin_common_creating } from "#lib/paraglide/messages/admin_common_creating.js";
+  import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
+  import { admin_common_description } from "#lib/paraglide/messages/admin_common_description.js";
+  import { admin_common_edit } from "#lib/paraglide/messages/admin_common_edit.js";
+  import { admin_common_save } from "#lib/paraglide/messages/admin_common_save.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_common_updated } from "#lib/paraglide/messages/admin_common_updated.js";
+  import { admin_flags_all_environments } from "#lib/paraglide/messages/admin_flags_all_environments.js";
+  import { admin_flags_create } from "#lib/paraglide/messages/admin_flags_create.js";
+  import { admin_flags_create_failed } from "#lib/paraglide/messages/admin_flags_create_failed.js";
+  import { admin_flags_delete_body } from "#lib/paraglide/messages/admin_flags_delete_body.js";
+  import { admin_flags_delete_failed } from "#lib/paraglide/messages/admin_flags_delete_failed.js";
+  import { admin_flags_delete_title } from "#lib/paraglide/messages/admin_flags_delete_title.js";
+  import { admin_flags_description_label } from "#lib/paraglide/messages/admin_flags_description_label.js";
+  import { admin_flags_development } from "#lib/paraglide/messages/admin_flags_development.js";
+  import { admin_flags_disable } from "#lib/paraglide/messages/admin_flags_disable.js";
+  import { admin_flags_disabled } from "#lib/paraglide/messages/admin_flags_disabled.js";
+  import { admin_flags_empty } from "#lib/paraglide/messages/admin_flags_empty.js";
+  import { admin_flags_enable } from "#lib/paraglide/messages/admin_flags_enable.js";
+  import { admin_flags_enabled } from "#lib/paraglide/messages/admin_flags_enabled.js";
+  import { admin_flags_flag } from "#lib/paraglide/messages/admin_flags_flag.js";
+  import { admin_flags_key_label } from "#lib/paraglide/messages/admin_flags_key_label.js";
+  import { admin_flags_kill } from "#lib/paraglide/messages/admin_flags_kill.js";
+  import { admin_flags_kill_body } from "#lib/paraglide/messages/admin_flags_kill_body.js";
+  import { admin_flags_kill_failed } from "#lib/paraglide/messages/admin_flags_kill_failed.js";
+  import { admin_flags_kill_hint } from "#lib/paraglide/messages/admin_flags_kill_hint.js";
+  import { admin_flags_kill_switch } from "#lib/paraglide/messages/admin_flags_kill_switch.js";
+  import { admin_flags_kill_title } from "#lib/paraglide/messages/admin_flags_kill_title.js";
+  import { admin_flags_load_failed } from "#lib/paraglide/messages/admin_flags_load_failed.js";
+  import { admin_flags_name_label } from "#lib/paraglide/messages/admin_flags_name_label.js";
+  import { admin_flags_name_required } from "#lib/paraglide/messages/admin_flags_name_required.js";
+  import { admin_flags_new } from "#lib/paraglide/messages/admin_flags_new.js";
+  import { admin_flags_production } from "#lib/paraglide/messages/admin_flags_production.js";
+  import { admin_flags_rollout } from "#lib/paraglide/messages/admin_flags_rollout.js";
+  import { admin_flags_rollout_label } from "#lib/paraglide/messages/admin_flags_rollout_label.js";
+  import { admin_flags_rollout_range } from "#lib/paraglide/messages/admin_flags_rollout_range.js";
+  import { admin_flags_staging } from "#lib/paraglide/messages/admin_flags_staging.js";
+  import { admin_flags_subtitle } from "#lib/paraglide/messages/admin_flags_subtitle.js";
+  import { admin_flags_title } from "#lib/paraglide/messages/admin_flags_title.js";
+  import { admin_flags_toggle_failed } from "#lib/paraglide/messages/admin_flags_toggle_failed.js";
+  import { admin_flags_update_failed } from "#lib/paraglide/messages/admin_flags_update_failed.js";
+  import { admin_settings_environment } from "#lib/paraglide/messages/admin_settings_environment.js";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import { Checkbox } from "@hmziqrs/brand-svelte/ui/checkbox";
+  import { Input } from "@hmziqrs/brand-svelte/ui/input";
+  import { Label } from "@hmziqrs/brand-svelte/ui/label";
+  import { Progress } from "@hmziqrs/brand-svelte/ui/progress";
+  import { createQuery } from "@tanstack/svelte-query";
 
-  const queryClient = useQueryClient()
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { attempt, confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import SelectField from "#src/routes/(admin)/_admin/select-field.svelte";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
+  import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
 
-  let showCreateForm = $state(false)
-  let editingKey = $state<string | null>(null)
+  interface Flag {
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+    enabled: boolean;
+    killSwitch: boolean;
+    rolloutPercentage: number;
+    environment: string | null;
+    updatedAt: number | string;
+  }
 
-  let newFlag = $state({
-    description: '',
+  const KEY_EXAMPLE = "new-dashboard";
+
+  const EMPTY = {
+    description: "",
     enabled: false,
-    environment: '' as '' | 'development' | 'staging' | 'production',
-    key: '',
+    environment: "",
+    key: "",
     killSwitch: false,
-    name: '',
+    name: "",
     rolloutPercentage: 0,
-  })
+  };
 
-  let editFlag = $state<Record<string, unknown> | null>(null)
+  let showCreate = $state(false);
+  let draft = $state({ ...EMPTY });
+  let creating = $state(false);
+  let edit = $state<{ key: string; name: string; description: string; rollout: number; environment: string } | null>(null);
+  let error = $state("");
+  let target = $state("");
+  let showDelete = $state(false);
+  let showKill = $state(false);
 
   const flagsQuery = createQuery(() => ({
     queryFn: async () => {
-      const res = await fetch('/api/admin/feature-flags')
-      if (!res.ok) throw new Error('Failed to fetch flags')
-      const data = (await res.json()) as { flags: Record<string, unknown>[] }
-      return data.flags
+      const data = await getJson<{ flags: Omit<Flag, "id">[] }>("/api/admin/feature-flags", admin_flags_load_failed());
+      return data.flags.map((flag): Flag => ({ ...flag, id: flag.key }));
     },
-    queryKey: ['admin', 'feature-flags'],
-  }))
+    queryKey: ["admin", "feature-flags"],
+  }));
 
-  const createFlagMutation = createMutation(() => ({
-    mutationFn: async () => {
-      const res = await fetch('/api/admin/feature-flags', {
-        body: JSON.stringify({
-          ...newFlag,
-          environment: newFlag.environment || undefined,
-        }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) {
-        const err = (await res.json()) as { error?: { message?: string } }
-        throw new Error(err.error?.message ?? 'Failed to create flag')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      showCreateForm = false
-      newFlag = { description: '', enabled: false, environment: '', key: '', killSwitch: false, name: '', rolloutPercentage: 0 }
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'feature-flags'] })
-    },
-  }))
+  const flagUrl = (key: string, suffix = "") => `/api/admin/feature-flags/${encodeURIComponent(key)}${suffix}`;
 
-  const deleteMutation = createMutation(() => ({
-    mutationFn: async (key: string) => {
-      const res = await fetch(`/api/admin/feature-flags/${encodeURIComponent(key)}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed to delete flag')
-      return res.json()
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'feature-flags'] })
-    },
-  }))
-
-  const toggleMutation = createMutation(() => ({
-    mutationFn: async ({ enabled, key }: { enabled: boolean; key: string }) => {
-      const res = await fetch(`/api/admin/feature-flags/${encodeURIComponent(key)}/toggle`, {
-        body: JSON.stringify({ enabled }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to toggle flag')
-      return res.json()
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'feature-flags'] })
-    },
-  }))
-
-  const killSwitchMutation = createMutation(() => ({
-    mutationFn: async (key: string) => {
-      const res = await fetch(`/api/admin/feature-flags/${encodeURIComponent(key)}/kill-switch`, {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) throw new Error('Failed to activate kill switch')
-      return res.json()
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'feature-flags'] })
-    },
-  }))
-
-  const updateMutation = createMutation(() => ({
-    mutationFn: async ({ data, key }: { data: Record<string, unknown>; key: string }) => {
-      const res = await fetch(`/api/admin/feature-flags/${encodeURIComponent(key)}`, {
-        body: JSON.stringify(data),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      if (!res.ok) throw new Error('Failed to update flag')
-      return res.json()
-    },
-    onSuccess: () => {
-      editingKey = null
-      editFlag = null
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'feature-flags'] })
-    },
-  }))
-
-  function startEdit(flag: Record<string, unknown>) {
-    editingKey = flag.key as string
-    editFlag = { ...flag }
+  async function run(request: () => Promise<unknown>) {
+    error = await attempt(async () => {
+      await request();
+      await flagsQuery.refetch();
+    });
+    return error === "";
   }
 
-  function saveEdit() {
-    if (!editingKey || !editFlag) return
-    const data: Record<string, unknown> = {}
-    if (editFlag.name !== undefined) data.name = editFlag.name
-    if (editFlag.description !== undefined) data.description = editFlag.description
-    if (editFlag.rolloutPercentage !== undefined) data.rolloutPercentage = editFlag.rolloutPercentage
-    if (editFlag.environment !== undefined) data.environment = editFlag.environment
-    updateMutation.mutate({ data, key: editingKey })
+  async function create(event: SubmitEvent) {
+    event.preventDefault();
+    creating = true;
+    const body = {
+      ...draft,
+      description: draft.description || undefined,
+      rolloutPercentage: Number(draft.rolloutPercentage),
+      environment: draft.environment || undefined,
+    };
+    if (await run(() => send("/api/admin/feature-flags", "POST", admin_flags_create_failed(), body))) {
+      showCreate = false;
+      draft = { ...EMPTY };
+    }
+    creating = false;
   }
+
+  async function saveEdit() {
+    if (!edit) return;
+    const { key, name, description, rollout, environment } = edit;
+    const body = {
+      name,
+      ...(description ? { description } : {}),
+      rolloutPercentage: Number(rollout),
+      ...(environment ? { environment } : {}),
+    };
+    if (await run(() => send(flagUrl(key), "PATCH", admin_flags_update_failed(), body))) edit = null;
+  }
+
+  function startEdit(flag: Flag) {
+    edit = {
+      key: flag.key,
+      name: flag.name,
+      description: flag.description ?? "",
+      rollout: flag.rolloutPercentage,
+      environment: flag.environment ?? "",
+    };
+  }
+
+  function toggle(flag: Flag) {
+    return run(() =>
+      send(flagUrl(flag.key, "/toggle"), "POST", admin_flags_toggle_failed(), { enabled: !flag.enabled }),
+    );
+  }
+
+  function confirmRequest(request: () => Promise<unknown>) {
+    return confirmed(async () => {
+      await request();
+      await flagsQuery.refetch();
+    });
+  }
+
+  const deleteFlag = () => confirmRequest(() => send(flagUrl(target), "DELETE", admin_flags_delete_failed()));
+  const killFlag = () =>
+    confirmRequest(() => send(flagUrl(target, "/kill-switch"), "POST", admin_flags_kill_failed()));
+
+  function statusOf(flag: Flag) {
+    if (flag.killSwitch) return { status: "error", label: admin_flags_kill_switch() };
+    if (flag.enabled) return { status: "active", label: admin_flags_enabled() };
+    return { status: "disabled", label: admin_flags_disabled() };
+  }
+
+  const environments = $derived([
+    { value: "", label: admin_flags_all_environments() },
+    { value: "development", label: admin_flags_development() },
+    { value: "staging", label: admin_flags_staging() },
+    { value: "production", label: admin_flags_production() },
+  ]);
+
+  const columns = $derived([
+    { key: "flag", label: admin_flags_flag() },
+    { key: "status", label: admin_common_status() },
+    { key: "rollout", label: admin_flags_rollout() },
+    { key: "environment", label: admin_settings_environment() },
+    { key: "updated", label: admin_common_updated() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 </script>
 
-<div class="space-y-6">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-xl font-semibold text-text-primary">Feature Flags</h1>
-      <p class="mt-1 text-sm text-text-muted">Manage feature flags, rollouts, and kill switches</p>
-    </div>
-    <button
-      onclick={() => (showCreateForm = !showCreateForm)}
-      class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover"
-    >
-      {showCreateForm ? 'Cancel' : 'Create Flag'}
-    </button>
-  </div>
+<ConfirmAction
+  bind:open={showDelete}
+  title={admin_flags_delete_title()}
+  description={admin_flags_delete_body()}
+  confirmLabel={admin_common_delete()}
+  onConfirm={deleteFlag}
+/>
+<ConfirmAction
+  bind:open={showKill}
+  title={admin_flags_kill_title()}
+  description={admin_flags_kill_body()}
+  confirmLabel={admin_flags_kill()}
+  onConfirm={killFlag}
+/>
 
-  {#if createFlagMutation.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {createFlagMutation.error?.message ?? 'Failed to create flag'}
-    </div>
-  {/if}
-
-  {#if updateMutation.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {updateMutation.error?.message ?? 'Failed to update flag'}
-    </div>
-  {/if}
-
-  {#if toggleMutation.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {toggleMutation.error?.message ?? 'Failed to toggle flag'}
-    </div>
-  {/if}
-
-  {#if killSwitchMutation.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {killSwitchMutation.error?.message ?? 'Failed to activate kill switch'}
-    </div>
-  {/if}
-
-  {#if deleteMutation.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {deleteMutation.error?.message ?? 'Failed to delete flag'}
-    </div>
-  {/if}
-
-  {#if showCreateForm}
-    <div class="rounded-lg border border-border bg-surface p-6">
-      <h2 class="mb-4 text-sm font-medium text-text-secondary">New Feature Flag</h2>
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label for="flag-key" class="mb-1 block text-xs text-text-muted">Key *</label>
-          <input
-            id="flag-key"
-            type="text"
-            bind:value={newFlag.key}
-            placeholder="e.g. new-dashboard"
-            class="w-full rounded-md border border-border bg-surface-base px-3 py-2 text-sm text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-        <div>
-          <label for="flag-name" class="mb-1 block text-xs text-text-muted">Name *</label>
-          <input
-            id="flag-name"
-            type="text"
-            bind:value={newFlag.name}
-            placeholder="e.g. New Dashboard"
-            class="w-full rounded-md border border-border bg-surface-base px-3 py-2 text-sm text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-        <div class="md:col-span-2">
-          <label for="flag-description" class="mb-1 block text-xs text-text-muted">Description</label>
-          <input
-            id="flag-description"
-            type="text"
-            bind:value={newFlag.description}
-            placeholder="What this flag controls"
-            class="w-full rounded-md border border-border bg-surface-base px-3 py-2 text-sm text-text-primary placeholder:text-text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-        <div>
-          <label for="flag-environment" class="mb-1 block text-xs text-text-muted">Environment</label>
-          <select
-            id="flag-environment"
-            bind:value={newFlag.environment}
-            class="w-full rounded-md border border-border bg-surface-base px-3 py-2 text-sm text-text-primary focus:border-brand focus:outline-none"
-          >
-            <option value="">All environments</option>
-            <option value="development">Development</option>
-            <option value="staging">Staging</option>
-            <option value="production">Production</option>
-          </select>
-        </div>
-        <div>
-          <label for="flag-rollout" class="mb-1 block text-xs text-text-muted">Rollout % (0-100)</label>
-          <input
-            id="flag-rollout"
-            type="number"
-            min="0"
-            max="100"
-            bind:value={newFlag.rolloutPercentage}
-            class="w-full rounded-md border border-border bg-surface-base px-3 py-2 text-sm text-text-primary focus:border-brand focus:outline-none"
-          />
-        </div>
-      </div>
-      <div class="mt-4 flex items-center gap-4">
-        <label class="flex items-center gap-2 text-sm text-text-secondary">
-          <input type="checkbox" bind:checked={newFlag.enabled} class="rounded border-border" />
-          Enabled
-        </label>
-        <button
-          onclick={() => createFlagMutation.mutate()}
-          disabled={createFlagMutation.isPending || !newFlag.key || !newFlag.name}
-          class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:opacity-50"
-        >
-          {createFlagMutation.isPending ? 'Creating...' : 'Create Flag'}
-        </button>
-      </div>
-    </div>
-  {/if}
-
-  {#if flagsQuery.isPending}
-    <div class="flex items-center justify-center py-12">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent"></div>
-    </div>
-  {:else if flagsQuery.data}
-    {@const flags = flagsQuery.data}
-    {#if flags.length === 0}
-      <div class="rounded-lg border border-border bg-surface p-8 text-center">
-        <p class="text-sm text-text-muted">No feature flags yet. Create one to get started.</p>
+{#snippet cell(flag: Flag, column: string)}
+  {#if column === "flag"}
+    {#if edit?.key === flag.key}
+      <div class="flex flex-col gap-2">
+        <Input aria-label={admin_flags_name_label()} bind:value={edit.name} />
+        <Input
+          aria-label={admin_flags_description_label()}
+          placeholder={admin_common_description()}
+          bind:value={edit.description}
+        />
       </div>
     {:else}
-      <div class="overflow-hidden rounded-lg border border-border">
-        <table class="w-full">
-          <thead>
-            <tr class="border-b border-border bg-surface-deep">
-              <th class="px-4 py-3 text-start text-xs font-medium text-text-muted">Flag</th>
-              <th class="px-4 py-3 text-start text-xs font-medium text-text-muted">Status</th>
-              <th class="px-4 py-3 text-start text-xs font-medium text-text-muted">Rollout</th>
-              <th class="px-4 py-3 text-start text-xs font-medium text-text-muted">Environment</th>
-              <th class="px-4 py-3 text-start text-xs font-medium text-text-muted">Updated</th>
-              <th class="px-4 py-3 text-end text-xs font-medium text-text-muted">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each flags as flag (flag.key as string)}
-              {@const key = flag.key as string}
-              {@const isEnabled = flag.enabled as boolean}
-              {@const isKillSwitch = flag.killSwitch as boolean}
-              {@const pct = flag.rolloutPercentage as number}
-              <tr class="border-b border-border hover:bg-surface-deep/50">
-                <td class="px-4 py-3">
-                  {#if editingKey === key && editFlag}
-                    <div class="space-y-1">
-                      <input
-                        type="text"
-                        value={editFlag.name as string}
-                        oninput={(e) => (editFlag = { ...editFlag, name: (e.target as HTMLInputElement).value })}
-                        aria-label="Flag name"
-                        class="w-full rounded border border-brand/30 bg-surface-base px-2 py-1 text-sm text-text-primary"
-                      />
-                      <input
-                        type="text"
-                        value={editFlag.description as string ?? ''}
-                        oninput={(e) => (editFlag = { ...editFlag, description: (e.target as HTMLInputElement).value })}
-                        placeholder="Description"
-                        aria-label="Flag description"
-                        class="w-full rounded border border-border bg-surface-base px-2 py-1 text-xs text-text-secondary"
-                      />
-                    </div>
-                  {:else}
-                    <div>
-                      <p class="text-sm font-medium text-text-primary">{flag.name as string}</p>
-                      <p class="font-mono text-xs text-text-muted">{key}</p>
-                    </div>
-                  {/if}
-                </td>
-                <td class="px-4 py-3">
-                  {#if isKillSwitch}
-                    <span class="inline-flex items-center rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                      Kill Switch
-                    </span>
-                  {:else if isEnabled}
-                    <span class="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
-                      Enabled
-                    </span>
-                  {:else}
-                    <span class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-text-muted">
-                      Disabled
-                    </span>
-                  {/if}
-                </td>
-                <td class="px-4 py-3">
-                  {#if editingKey === key && editFlag}
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={editFlag.rolloutPercentage as number}
-                      oninput={(e) => (editFlag = { ...editFlag, rolloutPercentage: Number((e.target as HTMLInputElement).value) })}
-                      aria-label="Rollout percentage"
-                      class="w-20 rounded border border-brand/30 bg-surface-base px-2 py-1 text-sm text-text-primary"
-                    />
-                  {:else}
-                    <div class="flex items-center gap-2">
-                      <div class="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                        <div
-                          class="h-full rounded-full bg-brand"
-                          style="width: {Math.min(pct, 100)}%"
-                        ></div>
-                      </div>
-                      <span class="text-xs text-text-muted">{pct}%</span>
-                    </div>
-                  {/if}
-                </td>
-                <td class="px-4 py-3">
-                  {#if editingKey === key && editFlag}
-                    <select
-                      aria-label="Environment"
-                      value={editFlag.environment as string ?? ''}
-                      onchange={(e) => (editFlag = { ...editFlag, environment: (e.target as HTMLSelectElement).value })}
-                      class="rounded border border-brand/30 bg-surface-base px-2 py-1 text-sm text-text-primary"
-                    >
-                      <option value="">All</option>
-                      <option value="development">Dev</option>
-                      <option value="staging">Staging</option>
-                      <option value="production">Prod</option>
-                    </select>
-                  {:else}
-                    <span class="text-xs text-text-muted">{(flag.environment as string) ?? 'All'}</span>
-                  {/if}
-                </td>
-                <td class="px-4 py-3">
-                  <span class="text-xs text-text-muted">
-                    {formatDate(flag.updatedAt as number)}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <div class="flex items-center justify-end gap-1">
-                    {#if editingKey === key}
-                      <button
-                        onclick={saveEdit}
-                        class="rounded px-2 py-1 text-xs text-brand hover:bg-brand/10"
-                      >
-                        Save
-                      </button>
-                      <button
-                        onclick={() => { editingKey = null; editFlag = null }}
-                        class="rounded px-2 py-1 text-xs text-text-muted hover:bg-surface"
-                      >
-                        Cancel
-                      </button>
-                    {:else}
-                      <button
-                        onclick={() => toggleMutation.mutate({ enabled: !isEnabled, key })}
-                        class={cn(
-                          'rounded px-2 py-1 text-xs transition-colors',
-                          isEnabled
-                            ? 'text-warning hover:bg-warning/10'
-                            : 'text-success hover:bg-success/10',
-                        )}
-                      >
-                        {isEnabled ? 'Disable' : 'Enable'}
-                      </button>
-                      <button
-                        onclick={() => startEdit(flag)}
-                        class="rounded px-2 py-1 text-xs text-text-muted hover:bg-surface"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onclick={() => killSwitchMutation.mutate(key)}
-                        class="rounded px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
-                        title="Activate kill switch — immediately disables the flag"
-                      >
-                        Kill
-                      </button>
-                      <button
-                        onclick={() => { if (confirm('Delete this flag?')) deleteMutation.mutate(key) }}
-                        class="rounded px-2 py-1 text-xs text-text-faint hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        Delete
-                      </button>
-                    {/if}
-                  </div>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+      <p class="font-medium">{flag.name}</p>
+      <code dir="ltr" class="text-muted-foreground text-xs">{flag.key}</code>
+    {/if}
+  {:else if column === "status"}
+    <StatusTag {...statusOf(flag)} />
+  {:else if column === "rollout"}
+    {#if edit?.key === flag.key}
+      <Input class="w-24" type="number" min="0" max="100" aria-label={admin_flags_rollout_label()} bind:value={edit.rollout} />
+    {:else}
+      <div class="flex items-center gap-2">
+        <Progress class="w-16" value={flag.rolloutPercentage} aria-label={admin_flags_rollout_label()} />
+        <span class="text-muted-foreground text-xs">{flag.rolloutPercentage}%</span>
       </div>
     {/if}
-  {:else if flagsQuery.isError}
-    <div class="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      Failed to load feature flags
+  {:else if column === "environment"}
+    {#if edit?.key === flag.key}
+      <SelectField
+        label={admin_settings_environment()}
+        hideLabel
+        value={edit.environment}
+        options={environments}
+        onChange={(value) => edit && (edit.environment = value)}
+      />
+    {:else}
+      <span class="text-muted-foreground">{flag.environment ?? admin_common_all()}</span>
+    {/if}
+  {:else if column === "updated"}
+    <span class="text-muted-foreground">{formatDate(flag.updatedAt)}</span>
+  {:else}
+    <div class="flex justify-end gap-2">
+      {#if edit?.key === flag.key}
+        <Button size="xs" onclick={saveEdit}>{admin_common_save()}</Button>
+        <Button size="xs" variant="outline" onclick={() => (edit = null)}>{admin_common_cancel()}</Button>
+      {:else}
+        <Button size="xs" variant="outline" onclick={() => toggle(flag)}>
+          {flag.enabled ? admin_flags_disable() : admin_flags_enable()}
+        </Button>
+        <Button size="xs" variant="outline" onclick={() => startEdit(flag)}>{admin_common_edit()}</Button>
+        <Button
+          size="xs"
+          variant="outline"
+          title={admin_flags_kill_hint()}
+          onclick={() => {
+            target = flag.key;
+            showKill = true;
+          }}
+        >
+          {admin_flags_kill()}
+        </Button>
+        <Button
+          size="xs"
+          variant="destructive"
+          onclick={() => {
+            target = flag.key;
+            showDelete = true;
+          }}
+        >
+          {admin_common_delete()}
+        </Button>
+      {/if}
     </div>
   {/if}
-</div>
+{/snippet}
+
+{#snippet headerActions()}
+  <Button onclick={() => (showCreate = !showCreate)}>
+    {showCreate ? admin_common_cancel() : admin_flags_create()}
+  </Button>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_flags_title()} description={admin_flags_subtitle()} actions={headerActions} />
+    {#if error}
+      <Notice tone="destructive" title={error} />
+    {/if}
+    {#if showCreate}
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>{admin_flags_new()}</Card.Title>
+        </Card.Header>
+        <Card.Content>
+          <form onsubmit={create} class="grid gap-4 md:grid-cols-2">
+            <TextField id="flag-key" label={admin_flags_key_label()} placeholder={KEY_EXAMPLE} bind:value={draft.key} />
+            <TextField id="flag-name" label={admin_flags_name_required()} bind:value={draft.name} />
+            <div class="md:col-span-2">
+              <TextField id="flag-description" label={admin_common_description()} bind:value={draft.description} />
+            </div>
+            <SelectField
+              label={admin_settings_environment()}
+              value={draft.environment}
+              options={environments}
+              onChange={(value) => (draft.environment = value)}
+            />
+            <TextField
+              id="flag-rollout"
+              label={admin_flags_rollout_range()}
+              type="number"
+              min="0"
+              max="100"
+              bind:value={draft.rolloutPercentage}
+            />
+            <div class="flex items-center gap-2">
+              <Checkbox id="flag-enabled" bind:checked={draft.enabled} />
+              <Label for="flag-enabled">{admin_flags_enabled()}</Label>
+            </div>
+            <Button type="submit" class="justify-self-start" disabled={creating || !draft.key || !draft.name}>
+              {creating ? admin_common_creating() : admin_flags_create()}
+            </Button>
+          </form>
+        </Card.Content>
+      </Card.Root>
+    {/if}
+    <ListTable
+      {columns}
+      {cell}
+      rows={flagsQuery.data ?? []}
+      status={flagsQuery.status}
+      errorTitle={admin_flags_load_failed()}
+      onRetry={() => flagsQuery.refetch()}
+      emptyText={admin_flags_empty()}
+    />
+  </div>
+</AppPage>

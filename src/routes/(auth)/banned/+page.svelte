@@ -1,49 +1,35 @@
 <script lang="ts">
-  import { page } from '$app/state'
-  import { Button } from '$lib/components/ui/button'
-  import * as Card from '$lib/components/ui/card'
+  import StatusPanel from "@hmziqrs/brand-svelte/blocks/site/status-panel.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
 
-  const reason = $derived(page.url.searchParams.get('reason') ?? '')
-  const email = $derived(page.url.searchParams.get('email') ?? '')
+  import { page } from "$app/state";
+  import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { auth_appeal_title } from "#lib/paraglide/messages/auth_appeal_title.js";
+  import { auth_back_to_login } from "#lib/paraglide/messages/auth_back_to_login.js";
+  import { auth_banned_appeal_hint } from "#lib/paraglide/messages/auth_banned_appeal_hint.js";
+  import { auth_banned_body } from "#lib/paraglide/messages/auth_banned_body.js";
+  import { auth_banned_reason } from "#lib/paraglide/messages/auth_banned_reason.js";
+  import { auth_banned_status } from "#lib/paraglide/messages/auth_banned_status.js";
+  import { auth_banned_title } from "#lib/paraglide/messages/auth_banned_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
+
+  const reason = $derived(page.url.searchParams.get("reason") ?? "");
+  const email = $derived(page.url.searchParams.get("email") ?? "");
 </script>
 
-<svelte:head>
-	<title>Account Suspended — Vibekit</title>
-</svelte:head>
-
-<div class="w-full max-w-sm">
-  <Card.Root>
-    <Card.Header>
-      <Card.Title class="text-text-primary">Account Suspended</Card.Title>
-      <Card.Description class="text-text-muted">
-        Your account has been suspended by an administrator.
-      </Card.Description>
-    </Card.Header>
-
-    <Card.Content>
-      <div class="space-y-4">
-        {#if reason}
-          <div>
-            <p class="text-[12px] uppercase tracking-wider text-text-subtle">Reason</p>
-            <p class="mt-1 text-[14px] text-text-primary">{reason}</p>
-          </div>
-        {/if}
-
-        {#if email}
-          <p class="text-[13px] text-text-muted">
-            If you believe this is an error, you can submit an appeal using the button below.
-          </p>
-          <a href="/appeal?email={encodeURIComponent(email)}">
-            <Button variant="outline" class="w-full">Submit Appeal</Button>
-          </a>
-        {/if}
-      </div>
-    </Card.Content>
-
-    <Card.Footer class="justify-center">
-      <a href="/login" class="text-sm text-text-muted transition-colors hover:text-text-primary">
-        Back to login
-      </a>
-    </Card.Footer>
-  </Card.Root>
-</div>
+<AuthFrame title={auth_banned_title()}>
+  <StatusPanel as="h2" tone="destructive" title={auth_banned_status()} lede={auth_banned_body()}>
+    {#if reason}
+      <p class="text-sm break-words">{auth_banned_reason({ reason })}</p>
+    {/if}
+    {#if email}
+      <p class="text-sm text-muted-foreground">{auth_banned_appeal_hint()}</p>
+    {/if}
+    {#snippet actions()}
+      {#if email}
+        <Button href={localizeHref(`/appeal?email=${encodeURIComponent(email)}`)}>{auth_appeal_title()}</Button>
+      {/if}
+      <Button variant="outline" href={localizeHref("/login")}>{auth_back_to_login()}</Button>
+    {/snippet}
+  </StatusPanel>
+</AuthFrame>

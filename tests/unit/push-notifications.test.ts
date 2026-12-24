@@ -1,102 +1,74 @@
-import type { DrizzleDb } from '$lib/server/services/types'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, mock } from "bun:test";
 
-import { createMockDb } from '../helpers/mock-db'
+import { pushSubscription, user } from "#lib/server/db/tables/index.ts";
+import { pushSubscribeSchema } from "#lib/validators/push.ts";
+import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
-vi.mock('web-push', () => ({
-  default: {
-    sendNotification: vi
-      .fn<() => Promise<{ statusCode: number }>>()
-      .mockResolvedValue({ statusCode: 201 }),
-    setVapidDetails: vi.fn<() => void>(),
-  },
-}))
+const setVapidDetails = mock<(subject: string, publicKey: string, privateKey: string) => void>();
 
-// Mock db schema
-vi.mock('$lib/server/db/schema', () => ({
-  pushSubscription: {
-    auth: 'auth',
-    createdAt: 'created_at',
-    endpoint: 'endpoint',
-    id: 'id',
-    p256dh: 'p256dh',
-    userAgent: 'user_agent',
-    userId: 'user_id',
-  },
-}))
+await mock.module("web-push", () => ({ default: { sendNotification: mock(), setVapidDetails } }));
 
-vi.mock<typeof import('$lib/server/uuid')>(import('$lib/server/uuid'), () => ({
-  uuid: () => `test-uuid-${Math.random().toString(36).slice(2, 8)}`,
-}))
+const { configureWebPush, isWebPushConfigured, subscribeToPush, unsubscribeFromPush } =
+  await import("#lib/server/push.ts");
 
-import { pushSubscription } from '$lib/server/db/schema'
-import { configureWebPush, subscribeToPush, unsubscribeFromPush } from '$lib/server/push'
-import webpush from 'web-push'
+const database = temporaryDatabase();
+const { db } = database;
+db.insert(user).values({ id: "user-1", name: "Ada", email: "ada@example.com" }).run();
 
-function createMockDbPush() {
-  const { db } = createMockDb()
-  return db as unknown as DrizzleDb
-}
+const rows = () => db.select().from(pushSubscription).all();
+const endpoint = "https://push.example.com/sub/123";
+const subscription = { auth: "auth-key", p256dh: "p256dh-key" };
+const accepts = (input: Record<string, unknown>) =>
+  pushSubscribeSchema.safeParse({ endpoint, ...subscription, ...input }).success;
 
-describe('configureWebPush', () => {
-  it('calls setVapidDetails with correct arguments', () => {
-    configureWebPush('public-key', 'private-key', 'mailto:test@example.com')
-    expect(webpush.setVapidDetails).toHaveBeenCalledWith(
-      'mailto:test@example.com',
-      'public-key',
-      'private-key'
-    )
-  })
-})
+afterAll(() => {
+  database.remove();
+});
 
-describe('subscribeToPush', () => {
-  it('upserts subscription with onConflictDoUpdate', async () => {
-    const db = createMockDbPush()
-    await subscribeToPush(db, {
-      auth: 'auth-key',
-      endpoint: 'https://push.example.com/sub/123',
-      p256dh: 'p256dh-key',
-      userId: 'user-1',
-    })
+describe("configureWebPush", () => {
+  it("passes the VAPID details to the library", () => {
+    expect(isWebPushConfigured()).toBe(false);
 
-    expect(db.insert).toHaveBeenCalledWith(pushSubscription)
-  })
+    configureWebPush("public-key", "private-key", "mailto:test@example.com");
 
-  it('stores user agent when provided', async () => {
-    const db = createMockDbPush()
-    await subscribeToPush(db, {
-      auth: 'auth-key',
-      endpoint: 'https://push.example.com/sub/123',
-      p256dh: 'p256dh-key',
-      userAgent: 'Mozilla/5.0',
-      userId: 'user-1',
-    })
+    expect(setVapidDetails).toHaveBeenCalledWith("mailto:test@example.com", "public-key", "private-key");
+    expect(isWebPushConfigured()).toBe(true);
+  });
+});
 
-    expect(db.insert).toHaveBeenCalledWith(pushSubscription)
-  })
-})
+describe("push subscriptions", () => {
+  it("upserts one row per endpoint", async () => {
+    const input = { ...subscription, endpoint, userId: "user-1" };
+    await subscribeToPush(db, input);
+    await subscribeToPush(db, input);
 
-describe('unsubscribeFromPush', () => {
-  it('deletes subscription by endpoint', async () => {
-    const db = createMockDbPush()
-    await unsubscribeFromPush(db, 'https://push.example.com/sub/123')
-    expect(db.delete).toHaveBeenCalledWith(pushSubscription)
-  })
-})
+    expect(rows()).toHaveLength(1);
+  });
 
-describe('push subscription validation', () => {
-  it('endpoint must be a valid URL string', () => {
-    const endpoint = 'https://fcm.googleapis.com/fcm/send/abc123'
-    expect(endpoint.startsWith('https://')).toBeTruthy()
-  })
+  it("stores the user agent when provided", async () => {
+    await subscribeToPush(db, { ...subscription, endpoint, userAgent: "Mozilla/5.0", userId: "user-1" });
 
-  it('p256dh must be a base64 string', () => {
-    const p256dh = 'BEl62iUYgUivxIkuR5Q3b_abc123'
-    expect(p256dh.length).toBeGreaterThan(0)
-  })
+    expect(rows()[0]?.userAgent).toBe("Mozilla/5.0");
+  });
 
-  it('auth must be a base64 string', () => {
-    const auth = 'xyz789auth'
-    expect(auth.length).toBeGreaterThan(0)
-  })
-})
+  it("deletes a subscription by endpoint", async () => {
+    await unsubscribeFromPush(db, endpoint);
+
+    expect(rows()).toHaveLength(0);
+  });
+});
+
+describe("push subscription validation", () => {
+  it("requires the endpoint to be a URL", () => {
+    expect(accepts({})).toBe(true);
+    expect(accepts({ endpoint: "not a url" })).toBe(false);
+  });
+
+  it("requires a p256dh key", () => {
+    expect(accepts({ p256dh: "" })).toBe(false);
+  });
+
+  it("requires an auth key", () => {
+    expect(accepts({ auth: "" })).toBe(false);
+  });
+});

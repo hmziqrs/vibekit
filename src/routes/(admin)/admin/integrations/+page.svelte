@@ -1,125 +1,106 @@
 <script lang="ts">
-  import { createMutation, createQuery } from '@tanstack/svelte-query'
-  import { formatDate } from '$lib/i18n.svelte'
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_created } from "#lib/paraglide/messages/admin_common_created.js";
+  import { admin_common_scopes } from "#lib/paraglide/messages/admin_common_scopes.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_integrations_empty } from "#lib/paraglide/messages/admin_integrations_empty.js";
+  import { admin_integrations_health } from "#lib/paraglide/messages/admin_integrations_health.js";
+  import { admin_integrations_health_failed } from "#lib/paraglide/messages/admin_integrations_health_failed.js";
+  import { admin_integrations_load_failed } from "#lib/paraglide/messages/admin_integrations_load_failed.js";
+  import { admin_integrations_org_owner } from "#lib/paraglide/messages/admin_integrations_org_owner.js";
+  import { admin_integrations_owner } from "#lib/paraglide/messages/admin_integrations_owner.js";
+  import { admin_integrations_provider } from "#lib/paraglide/messages/admin_integrations_provider.js";
+  import { admin_integrations_subtitle } from "#lib/paraglide/messages/admin_integrations_subtitle.js";
+  import { admin_integrations_synced } from "#lib/paraglide/messages/admin_integrations_synced.js";
+  import { admin_integrations_title } from "#lib/paraglide/messages/admin_integrations_title.js";
+  import { admin_integrations_user_owner } from "#lib/paraglide/messages/admin_integrations_user_owner.js";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { createMutation, createQuery } from "@tanstack/svelte-query";
+
+  import { formatDate } from "#lib/i18n.svelte.ts";
+  import { getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
+
+  interface Integration {
+    createdAt: string;
+    id: string;
+    lastSyncedAt: string | null;
+    organizationId: string | null;
+    provider: string;
+    scopes: string[];
+    status: string;
+    userId: string | null;
+  }
 
   const integrationsQuery = createQuery(() => ({
-    queryFn: async () => {
-      const res = await fetch('/api/admin/integrations')
-      if (!res.ok) throw new Error('Failed to fetch')
-      return (await res.json()) as {
-        integrations: {
-          createdAt: string
-          id: string
-          lastError: string | null
-          lastSyncedAt: string | null
-          organizationId: string | null
-          provider: string
-          scopes: string[]
-          status: string
-          userId: string | null
-        }[]
-      }
-    },
-    queryKey: ['admin-integrations'],
-  }))
+    queryFn: () =>
+      getJson<{ integrations: Integration[] }>("/api/admin/integrations", admin_integrations_load_failed()),
+    queryKey: ["admin-integrations"],
+  }));
 
   const healthMutation = createMutation(() => ({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/admin/integrations/${id}/health`, { method: 'POST' })
-      if (!res.ok) throw new Error('Failed')
-      return await res.json()
-    },
+    mutationFn: (id: string) =>
+      send(`/api/admin/integrations/${id}/health`, "POST", admin_integrations_health_failed()),
     onSuccess: () => integrationsQuery.refetch(),
-  }))
+  }));
 
-  const statusColors: Record<string, string> = {
-    active: 'bg-success/15 text-success',
-    disconnected: 'bg-muted text-text-muted',
-    error: 'bg-destructive/15 text-destructive',
-    expired: 'bg-warning/15 text-warning',
+  function stamp(value: string): string {
+    return formatDate(value, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
+
+  const columns = $derived([
+    { key: "provider", label: admin_integrations_provider() },
+    { key: "status", label: admin_common_status() },
+    { key: "owner", label: admin_integrations_owner() },
+    { key: "scopes", label: admin_common_scopes() },
+    { key: "synced", label: admin_integrations_synced() },
+    { key: "created", label: admin_common_created() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 </script>
 
-<div class="space-y-6">
-  <div>
-    <h1 class="text-xl font-semibold text-text-primary">Integrations</h1>
-    <p class="mt-1 text-sm text-text-muted">Monitor third-party integration connections across the platform</p>
-  </div>
-
-  {#if integrationsQuery.isPending}
-    <div class="flex items-center justify-center py-12">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent"></div>
-    </div>
-  {:else if integrationsQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load integrations.</p>
-      <button
-        onclick={() => integrationsQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else if integrationsQuery.isSuccess && integrationsQuery.data}
-    {#if integrationsQuery.data.integrations.length === 0}
-      <div class="rounded-lg border border-border bg-surface p-8 text-center">
-        <p class="text-sm text-text-muted">No integrations found</p>
-      </div>
-    {:else}
-      <div class="overflow-hidden rounded-lg border border-border">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="border-b border-border bg-surface-deep">
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Provider</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Status</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Owner</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Scopes</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Last Sync</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Created</th>
-              <th class="px-4 py-3 text-start font-medium text-text-muted">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            {#each integrationsQuery.data.integrations as int (int.id)}
-              <tr class="bg-surface hover:bg-surface-deep/50">
-                <td class="px-4 py-3 capitalize text-text-primary">{int.provider}</td>
-                <td class="px-4 py-3">
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {statusColors[
-                      int.status
-                    ] ?? 'bg-muted text-text-muted'}"
-                  >
-                    {int.status}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <span class="text-xs text-text-subtle">
-                    {int.organizationId ? `Org: ${int.organizationId.slice(0, 8)}...` : `User: ${(int.userId ?? '').slice(0, 8)}...`}
-                  </span>
-                </td>
-                <td class="px-4 py-3 text-xs text-text-secondary">
-                  {int.scopes.join(', ') || '-'}
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {int.lastSyncedAt ? formatDate(int.lastSyncedAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
-                </td>
-                <td class="px-4 py-3 text-text-secondary">
-                  {formatDate(int.createdAt, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                </td>
-                <td class="px-4 py-3">
-                  <button
-                    onclick={() => healthMutation.mutate(int.id)}
-                    disabled={healthMutation.isPending}
-                    class="rounded px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10 disabled:opacity-50"
-                  >
-                    Health
-                  </button>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
+{#snippet cell(row: Integration, key: string)}
+  {#if key === "provider"}
+    <span class="capitalize">{row.provider}</span>
+  {:else if key === "status"}
+    <StatusTag status={row.status} />
+  {:else if key === "owner"}
+    <span class="text-muted-foreground text-xs">
+      {row.organizationId
+        ? admin_integrations_org_owner({ id: row.organizationId.slice(0, 8) })
+        : admin_integrations_user_owner({ id: (row.userId ?? "").slice(0, 8) })}
+    </span>
+  {:else if key === "scopes"}
+    <span class="text-xs">{row.scopes.join(", ") || "-"}</span>
+  {:else if key === "synced"}
+    {row.lastSyncedAt ? stamp(row.lastSyncedAt) : "-"}
+  {:else if key === "created"}
+    {stamp(row.createdAt)}
+  {:else}
+    <Button variant="outline" size="xs" disabled={healthMutation.isPending} onclick={() => healthMutation.mutate(row.id)}>
+      {admin_integrations_health()}
+    </Button>
   {/if}
-</div>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_integrations_title()} description={admin_integrations_subtitle()} />
+    {#if healthMutation.isError}
+      <Notice tone="destructive" title={healthMutation.error.message} />
+    {/if}
+    <ListTable
+      {columns}
+      {cell}
+      rows={integrationsQuery.data?.integrations ?? []}
+      status={integrationsQuery.status}
+      errorTitle={admin_integrations_load_failed()}
+      onRetry={() => integrationsQuery.refetch()}
+      emptyText={admin_integrations_empty()}
+    />
+  </div>
+</AppPage>

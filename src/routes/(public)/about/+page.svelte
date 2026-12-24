@@ -1,88 +1,65 @@
 <script lang="ts">
-  import Nav from '$lib/components/nav.svelte'
-  import Footer from '$lib/components/footer.svelte'
-  import SmartLink from '$lib/components/smart-link.svelte'
-  import SeoHead from '$lib/components/seo-head.svelte'
+  import Section from "@hmziqrs/brand-svelte/blocks/site/section.svelte";
+  import SitePage from "@hmziqrs/brand-svelte/blocks/site/site-page.svelte";
+  import { buttonVariants } from "@hmziqrs/brand-svelte/ui/button";
+  import { Card, CardContent, CardHeader, CardTitle } from "@hmziqrs/brand-svelte/ui/card";
+  import { type } from "@hmziqrs/brand-core/recipes";
+
+  import SmartLink from "#lib/app/smart-link.svelte";
+  import { about_auth_desc } from "#lib/paraglide/messages/about_auth_desc.js";
+  import { about_bun_desc } from "#lib/paraglide/messages/about_bun_desc.js";
+  import { about_cta_body } from "#lib/paraglide/messages/about_cta_body.js";
+  import { about_cta_title } from "#lib/paraglide/messages/about_cta_title.js";
+  import { about_mission } from "#lib/paraglide/messages/about_mission.js";
+  import { about_open_body } from "#lib/paraglide/messages/about_open_body.js";
+  import { about_open_title } from "#lib/paraglide/messages/about_open_title.js";
+  import { about_paraglide_desc } from "#lib/paraglide/messages/about_paraglide_desc.js";
+  import { about_sqlite_desc } from "#lib/paraglide/messages/about_sqlite_desc.js";
+  import { about_stack_title } from "#lib/paraglide/messages/about_stack_title.js";
+  import { about_sveltekit_desc } from "#lib/paraglide/messages/about_sveltekit_desc.js";
+  import { about_tailwind_desc } from "#lib/paraglide/messages/about_tailwind_desc.js";
+  import { about_tanstack_desc } from "#lib/paraglide/messages/about_tanstack_desc.js";
+  import { about_title } from "#lib/paraglide/messages/about_title.js";
+  import { about_title_accent } from "#lib/paraglide/messages/about_title_accent.js";
+  import { home_cta_start } from "#lib/paraglide/messages/home_cta_start.js";
 
   const stack = [
-    { desc: 'Full-stack framework with runes-mode Svelte 5', name: 'SvelteKit' },
-    { desc: 'Edge runtime with global distribution', name: 'Cloudflare Workers' },
-    { desc: 'Type-safe SQLite ORM at the edge', name: 'D1 / Drizzle' },
-    { desc: 'Self-hosted auth with sessions and RBAC', name: 'Better Auth' },
-    { desc: 'Utility-first styling with custom design tokens', name: 'Tailwind CSS' },
-    { desc: 'Query, Table, and Router for server state', name: 'TanStack' },
-    { desc: 'Compile-time i18n with zero runtime overhead', name: 'Paraglide JS' },
-  ]
+    { name: "SvelteKit", desc: about_sveltekit_desc() },
+    { name: "Bun", desc: about_bun_desc() },
+    { name: "SQLite / Drizzle", desc: about_sqlite_desc() },
+    { name: "Better Auth", desc: about_auth_desc() },
+    { name: "Tailwind CSS", desc: about_tailwind_desc() },
+    { name: "TanStack", desc: about_tanstack_desc() },
+    { name: "Paraglide JS", desc: about_paraglide_desc() },
+  ];
 </script>
 
-<SeoHead
-  description="Learn about Vibekit — an open-source SvelteKit SaaS boilerplate built for Cloudflare Workers."
-  title="About"
-/>
+<SitePage title={about_title()} accent={about_title_accent()}>
+  <div class="flex flex-col gap-16">
+    <p class={[type.lede, "max-w-2xl"]}>{about_mission()}</p>
 
-<Nav />
+    <section class="flex flex-col gap-6">
+      <h2 class={type.title}>{about_stack_title()}</h2>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {#each stack as item (item.name)}
+          <Card>
+            <CardHeader><CardTitle><h3>{item.name}</h3></CardTitle></CardHeader>
+            <CardContent><p class="text-sm text-muted-foreground">{item.desc}</p></CardContent>
+          </Card>
+        {/each}
+      </div>
+    </section>
 
-<!-- ===== MISSION ===== -->
-<section class="animate-fade-in-up relative overflow-hidden px-6 py-24">
-  <div class="pointer-events-none absolute left-1/2 top-0 h-[400px] w-[600px] -translate-x-1/2 opacity-30"
-    style="background: radial-gradient(ellipse at center, var(--glow-brand) 0%, transparent 70%);"></div>
-
-  <div class="relative mx-auto max-w-4xl text-center">
-    <h1 class="mb-6 text-[clamp(2rem,5vw,3rem)] font-semibold leading-tight tracking-[-0.02em] text-text-primary">
-      Built for developers who<br />want to <span class="text-brand">ship</span>.
-    </h1>
-    <p class="mx-auto max-w-2xl text-lg leading-relaxed text-text-muted">
-      Vibekit exists because every SaaS needs the same foundation — auth, database, admin panel, i18n.
-      Instead of rebuilding that foundation each time, we built it once, properly, and open-sourced it.
-    </p>
+    <section class="flex max-w-2xl flex-col gap-4">
+      <h2 class={type.title}>{about_open_title()}</h2>
+      <p class="text-muted-foreground">{about_open_body()}</p>
+    </section>
   </div>
-</section>
+</SitePage>
 
-<!-- ===== TECH STACK ===== -->
-<section class="px-6 py-24">
-  <div class="mx-auto max-w-6xl">
-    <h2 class="mb-12 text-center text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-[-0.02em] text-text-primary">
-      The stack
-    </h2>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {#each stack as item, i}
-        <div class="animate-fade-in-up delay-{i + 1}00 group rounded-2xl border border-white/[0.06] bg-surface p-6 transition-all duration-300 hover:border-white/[0.12]">
-          <h3 class="mb-1 text-[16px] font-semibold text-text-primary">{item.name}</h3>
-          <p class="text-[14px] leading-relaxed text-text-muted">{item.desc}</p>
-        </div>
-      {/each}
-    </div>
+<Section band="orange" title={about_cta_title()}>
+  <p class={type.lede}>{about_cta_body()}</p>
+  <div class="flex flex-wrap gap-3">
+    <SmartLink href="/register" fallback="/app" class={buttonVariants({ size: "lg" })}>{home_cta_start()}</SmartLink>
   </div>
-</section>
-
-<!-- ===== OPEN SOURCE ===== -->
-<section class="animate-fade-in px-6 py-24">
-  <div class="mx-auto max-w-4xl text-center">
-    <h2 class="mb-4 text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-[-0.02em] text-text-primary">
-      Open source, always
-    </h2>
-    <p class="mx-auto max-w-2xl text-lg leading-relaxed text-text-muted">
-      Vibekit is MIT-licensed and always will be. We believe the best developer tools are the ones
-      the community can inspect, fork, and improve. Bug reports, PRs, and discussions are welcome.
-    </p>
-  </div>
-</section>
-
-<!-- ===== CTA ===== -->
-<section class="animate-fade-in relative overflow-hidden px-6 py-24">
-  <div class="pointer-events-none absolute inset-0 opacity-30"
-    style="background: radial-gradient(ellipse at center, var(--glow-brand-hover) 0%, transparent 60%);"></div>
-  <div class="relative mx-auto max-w-3xl text-center">
-    <h2 class="mb-4 text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-[-0.02em] text-text-primary">
-      Start building today
-    </h2>
-    <p class="mx-auto mb-8 max-w-lg text-[15px] leading-relaxed text-text-muted">
-      Clone the repo, run one command, and have a full SaaS scaffold running locally in seconds.
-    </p>
-    <SmartLink href="/register" fallback="/app" class="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white font-medium rounded-lg hover:opacity-90 transition-opacity">
-      Get started free
-    </SmartLink>
-  </div>
-</section>
-
-<Footer />
+</Section>

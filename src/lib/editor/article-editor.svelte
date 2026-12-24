@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { editor_character_count } from "#lib/paraglide/messages/editor_character_count.js";
+  import { editor_placeholder } from "#lib/paraglide/messages/editor_placeholder.js";
+  import { editor_reading_time } from "#lib/paraglide/messages/editor_reading_time.js";
+  import { editor_word_count } from "#lib/paraglide/messages/editor_word_count.js";
   import { Editor } from '@tiptap/core'
   import { StarterKit } from '@tiptap/starter-kit'
+  import { untrack } from 'svelte'
   import { BubbleMenu } from '@tiptap/extension-bubble-menu'
   import { FloatingMenu } from '@tiptap/extension-floating-menu'
   import { Link } from '@tiptap/extension-link'
@@ -14,25 +19,29 @@
   import { TableCell } from '@tiptap/extension-table-cell'
   import { TableHeader } from '@tiptap/extension-table-header'
   import { CharacterCount } from '@tiptap/extension-character-count'
-  import EditorToolbar from './editor-toolbar.svelte'
-  import BubbleMenuContent from './bubble-menu.svelte'
-  import FloatingMenuContent from './floating-menu.svelte'
-  import { FigureImage } from './extensions/figure-image.svelte'
-  import { ImageDrop } from './extensions/image-drop'
-  import { ImageReorder } from './extensions/image-reorder'
-  import { EmbedBlock } from './extensions/embed-block.svelte'
-  import { PullQuote } from './extensions/pull-quote.svelte'
-  import { FactBox } from './extensions/fact-box.svelte'
-  import { RelatedArticle } from './extensions/related-article.svelte'
-  import { CorrectionNote } from './extensions/correction-note.svelte'
-  import { UpdateNote } from './extensions/update-note.svelte'
-  import { LinkPreviewCard } from './extensions/link-preview.svelte'
-  import { ArticleSectionEmbed } from './extensions/article-section-embed.svelte'
-  import { SlashCommand } from './extensions/slash-command'
-  import { SourceBlock } from './extensions/source-block.svelte'
-  import { TimelineBlock } from './extensions/timeline-block.svelte'
-  import { CleanPaste } from './utils/clean-paste'
-  import { clearDraft, loadDraft, saveDraft } from './utils/draft-recovery'
+
+  import "@hmziqrs/brand-core/prose.css";
+
+  import BubbleMenuContent from "#lib/editor/bubble-menu.svelte";
+  import EditorToolbar from "#lib/editor/editor-toolbar.svelte";
+  import { ArticleSectionEmbed } from "#lib/editor/extensions/article-section-embed.svelte.ts";
+  import { CorrectionNote } from "#lib/editor/extensions/correction-note.svelte.ts";
+  import { EmbedBlock } from "#lib/editor/extensions/embed-block.svelte.ts";
+  import { FactBox } from "#lib/editor/extensions/fact-box.svelte.ts";
+  import { FigureImage } from "#lib/editor/extensions/figure-image.svelte.ts";
+  import { ImageDrop } from "#lib/editor/extensions/image-drop.ts";
+  import { ImageReorder } from "#lib/editor/extensions/image-reorder.ts";
+  import { LinkPreviewCard } from "#lib/editor/extensions/link-preview.svelte.ts";
+  import { PullQuote } from "#lib/editor/extensions/pull-quote.svelte.ts";
+  import { RelatedArticle } from "#lib/editor/extensions/related-article.svelte.ts";
+  import { SlashCommand } from "#lib/editor/extensions/slash-command.ts";
+  import { SourceBlock } from "#lib/editor/extensions/source-block.svelte.ts";
+  import { TimelineBlock } from "#lib/editor/extensions/timeline-block.svelte.ts";
+  import { UpdateNote } from "#lib/editor/extensions/update-note.svelte.ts";
+  import FloatingMenuContent from "#lib/editor/floating-menu.svelte";
+  import PromptDialog from "#lib/editor/prompt-dialog.svelte";
+  import { CleanPaste } from "#lib/editor/utils/clean-paste.ts";
+  import { loadDraft, saveDraft } from "#lib/editor/utils/draft-recovery.ts";
 
   interface UpdatePayload {
     html: string
@@ -45,6 +54,7 @@
     placeholder?: string
     editable?: boolean
     draftId?: string
+    draftBase?: string | undefined
     onUpdate?: (payload: UpdatePayload) => void
     onAutoSave?: (payload: { json: object }) => void
     onReady?: (editor: Editor) => void
@@ -52,9 +62,10 @@
 
   let {
     content = null,
-    placeholder = 'Start writing your article...',
+    placeholder = editor_placeholder(),
     editable = true,
     draftId,
+    draftBase,
     onUpdate,
     onAutoSave,
     onReady,
@@ -78,6 +89,7 @@
       BubbleMenu.configure({
         element: bubbleMenuEl,
       }),
+      // why: this plugin turns its element visible on window resize and scroll, even before it was ever shown.
       FloatingMenu.configure({
         element: floatingMenuEl,
       }),
@@ -128,12 +140,18 @@
     const el = editorEl
     if (!el || !bubbleMenuEl || !floatingMenuEl) return
 
+    const draft = untrack(() => (draftId ? loadDraft(draftId) : null))
+    const restored = draft && draft.base === untrack(() => draftBase) ? draft.json : null
     const instance = new Editor({
-      content: draftId ? (loadDraft(draftId)?.json ?? content ?? undefined) : (content ?? undefined),
+      content: restored ?? content ?? undefined,
       editable,
+      editorProps: { attributes: { "data-size": "compact", "data-slot": "prose" } },
       element: el,
       extensions: getExtensions(),
-      onCreate: ({ editor: e }) => updateCounts(e),
+      onCreate: ({ editor: e }) => {
+        updateCounts(e)
+        if (restored) onUpdate?.({ html: e.getHTML(), json: e.getJSON(), text: e.getText() })
+      },
       onUpdate: ({ editor: e }) => {
         updateCounts(e)
         onUpdate?.({
@@ -146,7 +164,7 @@
           if (autoSaveTimer) clearTimeout(autoSaveTimer)
           autoSaveTimer = setTimeout(() => {
             const json = e.getJSON()
-            if (draftId) saveDraft(draftId, json)
+            if (draftId) saveDraft(draftId, json, draftBase)
             onAutoSave?.({ json })
           }, 5000)
         }
@@ -164,145 +182,54 @@
   })
 </script>
 
-<div class="overflow-hidden rounded-lg border border-border bg-surface-base">
+<div class="border-border bg-background rounded-card overflow-hidden border">
   <EditorToolbar {editor} />
 
-  <div class="relative min-h-[500px] px-6 py-4">
+  <div class="relative px-6 py-4">
     <div bind:this={editorEl}></div>
   </div>
 
-  <div class="flex items-center gap-4 border-t border-border px-4 py-2 text-xs text-text-muted">
-    <span>{wordCount} words</span>
-    <span>{charCount} characters</span>
+  <div class="border-border text-muted-foreground flex items-center gap-4 border-t px-4 py-2 text-xs">
+    <span>{editor_word_count({ count: wordCount })}</span>
+    <span>{editor_character_count({ count: charCount })}</span>
     {#if wordCount > 0}
-      <span>{Math.max(1, Math.ceil(wordCount / 200))} min read</span>
+      <span>{editor_reading_time({ count: Math.max(1, Math.ceil(wordCount / 200)) })}</span>
     {/if}
   </div>
 </div>
 
-<div bind:this={bubbleMenuEl} style="visibility: hidden; position: absolute;">
-  <BubbleMenuContent editor={editor} />
+<div class="hidden">
+  <div bind:this={bubbleMenuEl} style="visibility: hidden; position: absolute;">
+    <BubbleMenuContent {editor} />
+  </div>
+  <div bind:this={floatingMenuEl} style="visibility: hidden; position: absolute;">
+    <FloatingMenuContent {editor} />
+  </div>
 </div>
-<div bind:this={floatingMenuEl} style="visibility: hidden; position: absolute;">
-  <FloatingMenuContent editor={editor} />
-</div>
+<PromptDialog />
 
 <style>
   :global(.ProseMirror) {
-    min-height: 500px;
+    min-height: 31rem;
     outline: none;
-  }
-
-  :global(.ProseMirror > p + p) {
-    margin-top: 0.75rem;
-    line-height: 1.8;
-  }
-
-  :global(.ProseMirror h2) {
-    font-size: 1.75rem;
-    font-weight: 700;
-    margin-top: 2rem;
-    line-height: 1.3;
-  }
-
-  :global(.ProseMirror h3) {
-    font-size: 1.35rem;
-    font-weight: 700;
-    margin-top: 1.5rem;
-    line-height: 1.4;
-  }
-
-  :global(.ProseMirror h4) {
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin-top: 1.25rem;
-    line-height: 1.5;
-  }
-
-  :global(.ProseMirror blockquote) {
-    border-left: 4px solid var(--brand);
-    padding-left: 1rem;
-    opacity: 0.85;
-    font-style: italic;
-  }
-
-  :global(.ProseMirror img) {
-    max-width: 100%;
-    border-radius: 0.75rem;
-    margin: 1rem 0;
-  }
-
-  :global(.ProseMirror table) {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 1rem 0;
   }
 
   :global(.ProseMirror td),
   :global(.ProseMirror th) {
-    border: 1px solid var(--text-muted);
+    border: 1px solid var(--border);
     padding: 0.5rem 0.75rem;
-  }
-
-  :global(.ProseMirror th) {
-    background: var(--muted);
-    font-weight: 600;
-    text-align: left;
   }
 
   :global(.ProseMirror p.is-editor-empty:first-child::before) {
     content: attr(data-placeholder);
-    float: left;
-    color: var(--text-faint);
+    float: inline-start;
+    color: var(--muted-foreground);
     pointer-events: none;
     height: 0;
   }
 
-  :global(.ProseMirror ul) {
-    list-style: disc;
-    padding-left: 1.5rem;
-    margin: 0.75rem 0;
-  }
-
-  :global(.ProseMirror ol) {
-    list-style: decimal;
-    padding-left: 1.5rem;
-    margin: 0.75rem 0;
-  }
-
-  :global(.ProseMirror a) {
-    color: var(--brand);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  :global(.ProseMirror hr) {
-    border: none;
-    border-top: 2px solid var(--border);
-    margin: 2rem 0;
-  }
-
-  :global(.ProseMirror pre) {
-    background: var(--surface-deep);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    padding: 1rem;
-    overflow-x: auto;
-    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-  }
-
   :global(.figure-image-nodeview) {
     position: relative;
-    padding-left: 2rem;
-  }
-
-  :global(.ProseMirror code) {
-    background: var(--muted);
-    border-radius: 0.25rem;
-    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-    font-size: 0.875em;
-    padding: 0.125rem 0.375rem;
+    padding-inline-start: 2rem;
   }
 </style>

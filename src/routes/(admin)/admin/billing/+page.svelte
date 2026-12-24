@@ -1,291 +1,271 @@
 <script lang="ts">
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
+  import { admin_billing_name_example } from "#lib/paraglide/messages/admin_billing_name_example.js";
+  import { admin_billing_active } from "#lib/paraglide/messages/admin_billing_active.js";
+  import { admin_billing_active_subscriptions } from "#lib/paraglide/messages/admin_billing_active_subscriptions.js";
+  import { admin_billing_create_failed } from "#lib/paraglide/messages/admin_billing_create_failed.js";
+  import { admin_billing_create_plan } from "#lib/paraglide/messages/admin_billing_create_plan.js";
+  import { admin_billing_delete_body } from "#lib/paraglide/messages/admin_billing_delete_body.js";
+  import { admin_billing_delete_failed } from "#lib/paraglide/messages/admin_billing_delete_failed.js";
+  import { admin_billing_delete_title } from "#lib/paraglide/messages/admin_billing_delete_title.js";
+  import { admin_billing_distribution } from "#lib/paraglide/messages/admin_billing_distribution.js";
+  import { admin_billing_free } from "#lib/paraglide/messages/admin_billing_free.js";
+  import { admin_billing_inactive } from "#lib/paraglide/messages/admin_billing_inactive.js";
+  import { admin_billing_interval } from "#lib/paraglide/messages/admin_billing_interval.js";
+  import { admin_billing_month } from "#lib/paraglide/messages/admin_billing_month.js";
+  import { admin_billing_monthly } from "#lib/paraglide/messages/admin_billing_monthly.js";
+  import { admin_billing_new_plan } from "#lib/paraglide/messages/admin_billing_new_plan.js";
+  import { admin_billing_no_plans } from "#lib/paraglide/messages/admin_billing_no_plans.js";
+  import { admin_billing_overview_failed } from "#lib/paraglide/messages/admin_billing_overview_failed.js";
+  import { admin_billing_plan } from "#lib/paraglide/messages/admin_billing_plan.js";
+  import { admin_billing_plans } from "#lib/paraglide/messages/admin_billing_plans.js";
+  import { admin_billing_plans_failed } from "#lib/paraglide/messages/admin_billing_plans_failed.js";
+  import { admin_billing_price } from "#lib/paraglide/messages/admin_billing_price.js";
+  import { admin_billing_price_field } from "#lib/paraglide/messages/admin_billing_price_field.js";
+  import { admin_billing_title } from "#lib/paraglide/messages/admin_billing_title.js";
+  import { admin_billing_toggle_failed } from "#lib/paraglide/messages/admin_billing_toggle_failed.js";
+  import { admin_billing_total_subscriptions } from "#lib/paraglide/messages/admin_billing_total_subscriptions.js";
+  import { admin_billing_trial } from "#lib/paraglide/messages/admin_billing_trial.js";
+  import { admin_billing_year } from "#lib/paraglide/messages/admin_billing_year.js";
+  import { admin_billing_yearly } from "#lib/paraglide/messages/admin_billing_yearly.js";
+  import { admin_common_actions } from "#lib/paraglide/messages/admin_common_actions.js";
+  import { admin_common_cancel } from "#lib/paraglide/messages/admin_common_cancel.js";
+  import { admin_common_deactivate } from "#lib/paraglide/messages/admin_common_deactivate.js";
+  import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
+  import { admin_common_name } from "#lib/paraglide/messages/admin_common_name.js";
+  import { admin_common_slug } from "#lib/paraglide/messages/admin_common_slug.js";
+  import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { admin_users_activate } from "#lib/paraglide/messages/admin_users_activate.js";
+  import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
+  import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
+  import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
+  import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
+  import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
+  import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
+  import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import * as Card from "@hmziqrs/brand-svelte/ui/card";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+
+  import { formatNumber } from "#lib/i18n.svelte.ts";
+  import { attempt, confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
+  import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
+  import SelectField from "#src/routes/(admin)/_admin/select-field.svelte";
+  import StatusTag from "#src/routes/(admin)/_admin/status-tag.svelte";
+  import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
 
   interface Plan {
-    currency: string
-    description: string | null
-    features: string | null
-    id: string
-    interval: 'month' | 'year'
-    isActive: boolean
-    name: string
-    priceInCents: number
-    slug: string
-    sortOrder: number
-    trialDays: number
+    currency: string;
+    id: string;
+    interval: "month" | "year";
+    isActive: boolean;
+    name: string;
+    priceInCents: number;
+    slug: string;
+    trialDays: number;
   }
 
-  interface BillingOverview {
-    activeSubscriptions: number
-    planDistribution: { count: number; planName: string }[]
-    totalSubscriptions: number
+  interface Overview {
+    activeSubscriptions: number;
+    planDistribution: { count: number; planName: string }[];
+    totalSubscriptions: number;
   }
 
-  let showCreatePlan = $state(false)
-  let newPlanName = $state('')
-  let newPlanSlug = $state('')
-  let newPlanPrice = $state('')
-  let newPlanInterval = $state<'month' | 'year'>('month')
-  let mutationError = $state('')
+  const SLUG_EXAMPLE = "pro";
 
-  const queryClient = useQueryClient()
+  let showCreate = $state(false);
+  let name = $state("");
+  let slug = $state("");
+  let price = $state("");
+  let interval = $state("month");
+  let mutationError = $state("");
+  let deleteTarget = $state<Plan | null>(null);
+  let showDelete = $state(false);
+
+  const queryClient = useQueryClient();
 
   const overviewQuery = createQuery(() => ({
-    queryFn: async (): Promise<BillingOverview> => {
-      const res = await fetch('/api/admin/billing/overview')
-      if (!res.ok) throw new Error('Failed to fetch billing overview')
-      return (await res.json()) as BillingOverview
-    },
-    queryKey: ['admin', 'billing', 'overview'],
-  }))
+    queryFn: () => getJson<Overview>("/api/admin/billing/overview", admin_billing_overview_failed()),
+    queryKey: ["admin", "billing", "overview"],
+  }));
 
   const plansQuery = createQuery(() => ({
-    queryFn: async (): Promise<Plan[]> => {
-      const res = await fetch('/api/admin/billing/plans')
-      if (!res.ok) throw new Error('Failed to fetch plans')
-      const data = (await res.json()) as { plans: Plan[] }
-      return data.plans
-    },
-    queryKey: ['admin', 'billing', 'plans'],
-  }))
+    queryFn: async () => (await getJson<{ plans: Plan[] }>("/api/admin/billing/plans", admin_billing_plans_failed())).plans,
+    queryKey: ["admin", "billing", "plans"],
+  }));
 
-  async function togglePlan(planId: string, isActive: boolean) {
-    try {
-      mutationError = ''
-      const res = await fetch(`/api/admin/billing/plans/${planId}`, {
-        body: JSON.stringify({ isActive: !isActive }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'PATCH',
-      })
-      if (!res.ok) {
-        mutationError = 'Failed to update plan status. Please try again.'
-        return
-      }
-      queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] })
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to update plan status.'
-    }
+  function reload() {
+    return queryClient.invalidateQueries({ queryKey: ["admin", "billing"] });
   }
 
-  async function deletePlan(planId: string) {
-    try {
-      mutationError = ''
-      const res = await fetch(`/api/admin/billing/plans/${planId}`, { method: 'DELETE' })
-      if (!res.ok) {
-        mutationError = 'Failed to delete plan. Please try again.'
-        return
-      }
-      queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] })
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to delete plan.'
-    }
+  async function togglePlan(plan: Plan) {
+    mutationError = await attempt(async () => {
+      await send(`/api/admin/billing/plans/${plan.id}`, "PATCH", admin_billing_toggle_failed(), {
+        isActive: !plan.isActive,
+      });
+      await reload();
+    });
   }
 
-  async function createPlan() {
-    if (!newPlanName.trim() || !newPlanSlug.trim() || !newPlanPrice) return
-
-    try {
-      mutationError = ''
-      const res = await fetch('/api/admin/billing/plans', {
-        body: JSON.stringify({
-          interval: newPlanInterval,
-          name: newPlanName.trim(),
-          priceInCents: Math.round(Number(newPlanPrice) * 100),
-          slug: newPlanSlug.trim(),
-        }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      if (!res.ok) {
-        mutationError = 'Failed to create plan. Please try again.'
-        return
-      }
-
-      newPlanName = ''
-      newPlanSlug = ''
-      newPlanPrice = ''
-      showCreatePlan = false
-      queryClient.invalidateQueries({ queryKey: ['admin', 'billing'] })
-    } catch (error) {
-      mutationError = error instanceof Error ? error.message : 'Failed to create plan.'
-    }
+  function deletePlan() {
+    return confirmed(async () => {
+      await send(`/api/admin/billing/plans/${deleteTarget?.id}`, "DELETE", admin_billing_delete_failed());
+      await reload();
+    });
   }
 
-  function formatPrice(cents: number, currency: string): string {
-    if (cents === 0) return 'Free'
-    return `${currency.toUpperCase()} $${(cents / 100).toFixed(2)}`
+  async function createPlan(event: SubmitEvent) {
+    event.preventDefault();
+    if (!name.trim() || !slug.trim() || price === "") return;
+    mutationError = await attempt(async () => {
+      await send("/api/admin/billing/plans", "POST", admin_billing_create_failed(), {
+        interval,
+        name: name.trim(),
+        priceInCents: Math.round(Number(price) * 100),
+        slug: slug.trim(),
+      });
+      name = "";
+      slug = "";
+      price = "";
+      showCreate = false;
+      await reload();
+    });
   }
 
-  const totalActive = $derived(overviewQuery.data?.activeSubscriptions ?? 0)
-  const totalAll = $derived(overviewQuery.data?.totalSubscriptions ?? 0)
+  function formatPrice(plan: Plan): string {
+    if (plan.priceInCents === 0) return admin_billing_free();
+    return formatNumber(plan.priceInCents / 100, { style: "currency", currency: plan.currency });
+  }
+
+  const intervals = $derived([
+    { value: "month", label: admin_billing_monthly() },
+    { value: "year", label: admin_billing_yearly() },
+  ]);
+
+  const columns = $derived([
+    { key: "plan", label: admin_billing_plan() },
+    { key: "price", label: admin_billing_price() },
+    { key: "status", label: admin_common_status() },
+    { key: "actions", label: admin_common_actions(), end: true },
+  ]);
 </script>
 
-<div class="space-y-6 p-6">
-  {#if mutationError}
-    <p class="mb-4 rounded-lg bg-destructive/10 px-4 py-2 text-[13px] text-destructive">{mutationError}</p>
-  {/if}
+<ConfirmAction
+  bind:open={showDelete}
+  title={admin_billing_delete_title()}
+  description={admin_billing_delete_body()}
+  confirmLabel={admin_common_delete()}
+  onConfirm={deletePlan}
+/>
 
-  <div class="flex items-center justify-between">
-    <h1 class="text-2xl font-bold text-text-primary">Billing</h1>
-    <button
-      onclick={() => (showCreatePlan = !showCreatePlan)}
-      class="rounded-lg bg-brand px-4 py-2 text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover"
-    >
-      {showCreatePlan ? 'Cancel' : 'Create Plan'}
-    </button>
-  </div>
-
-  <!-- Overview Stats -->
-  {#if overviewQuery.error}
-    <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-      <p class="text-[14px] text-destructive">Failed to load billing overview.</p>
-      <button
-        onclick={() => overviewQuery.refetch()}
-        class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-      >
-        Try again
-      </button>
-    </div>
-  {:else}
-    <div class="grid gap-4 sm:grid-cols-3">
-      <div class="rounded-xl border border-border bg-surface p-5">
-        <p class="text-[13px] text-text-muted">Active Subscriptions</p>
-        <p class="mt-1 text-2xl font-bold text-text-primary">{totalActive}</p>
-      </div>
-      <div class="rounded-xl border border-border bg-surface p-5">
-        <p class="text-[13px] text-text-muted">Total Subscriptions</p>
-        <p class="mt-1 text-2xl font-bold text-text-primary">{totalAll}</p>
-      </div>
-      <div class="rounded-xl border border-border bg-surface p-5">
-        <p class="text-[13px] text-text-muted">Plans</p>
-        <p class="mt-1 text-2xl font-bold text-text-primary">{plansQuery.data?.length ?? 0}</p>
-      </div>
-    </div>
-  {/if}
-
-  <!-- Plan Distribution -->
-  {#if overviewQuery.data?.planDistribution && overviewQuery.data.planDistribution.length > 0}
-    <div class="rounded-xl border border-border bg-surface p-5">
-      <h2 class="mb-3 text-[15px] font-semibold text-text-primary">Plan Distribution</h2>
-      <div class="space-y-2">
-        {#each overviewQuery.data.planDistribution as dist}
-          <div class="flex items-center justify-between">
-            <span class="text-[13px] text-text-muted">{dist.planName}</span>
-            <span class="text-[13px] font-medium text-text-primary">{dist.count}</span>
-          </div>
-        {/each}
-      </div>
-    </div>
-  {/if}
-
-  <!-- Create Plan Form -->
-  {#if showCreatePlan}
-    <div class="rounded-xl border border-brand/20 bg-brand/[0.02] p-5">
-      <h2 class="mb-4 text-[15px] font-semibold text-text-primary">New Plan</h2>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label for="plan-name" class="mb-1 block text-[12px] text-text-muted">Name</label>
-          <input
-            id="plan-name"
-            bind:value={newPlanName}
-            class="w-full rounded-lg border border-border bg-surface-base px-3 py-2 text-[14px] text-text-primary"
-            placeholder="Pro"
-          />
-        </div>
-        <div>
-          <label for="plan-slug" class="mb-1 block text-[12px] text-text-muted">Slug</label>
-          <input
-            id="plan-slug"
-            bind:value={newPlanSlug}
-            class="w-full rounded-lg border border-border bg-surface-base px-3 py-2 text-[14px] text-text-primary"
-            placeholder="pro"
-          />
-        </div>
-        <div>
-          <label for="plan-price" class="mb-1 block text-[12px] text-text-muted">Price ($)</label>
-          <input
-            id="plan-price"
-            bind:value={newPlanPrice}
-            class="w-full rounded-lg border border-border bg-surface-base px-3 py-2 text-[14px] text-text-primary"
-            placeholder="29.00"
-            type="number"
-          />
-        </div>
-        <div>
-          <label for="plan-interval" class="mb-1 block text-[12px] text-text-muted">Interval</label>
-          <select
-            id="plan-interval"
-            bind:value={newPlanInterval}
-            class="w-full rounded-lg border border-border bg-surface-base px-3 py-2 text-[14px] text-text-primary"
-          >
-            <option value="month">Monthly</option>
-            <option value="year">Yearly</option>
-          </select>
-        </div>
-      </div>
-      <button
-        onclick={createPlan}
-        class="mt-4 rounded-lg bg-brand px-4 py-2 text-[13px] font-medium text-brand-foreground transition-colors hover:bg-brand-hover"
-      >
-        Create Plan
-      </button>
-    </div>
-  {/if}
-
-  <!-- Plans List -->
-  <div>
-    <h2 class="mb-3 text-[15px] font-semibold text-text-primary">Plans</h2>
-    {#if plansQuery.isPending}
-      <div class="space-y-2">
-        {#each Array(3) as _}
-          <div class="h-14 animate-pulse rounded-xl bg-surface-deep"></div>
-        {/each}
-      </div>
-    {:else if plansQuery.error}
-      <div class="rounded-xl border border-destructive/20 bg-surface p-8 text-center">
-        <p class="text-[14px] text-destructive">Failed to load plans.</p>
-        <button
-          onclick={() => plansQuery.refetch()}
-          class="mt-2 text-[13px] font-medium text-brand transition-colors hover:text-brand-hover"
-        >
-          Try again
-        </button>
-      </div>
-    {:else if plansQuery.data && plansQuery.data.length > 0}
-      <div class="space-y-2">
-        {#each plansQuery.data as plan (plan.id)}
-          <div class="flex items-center justify-between rounded-xl border border-border bg-surface px-5 py-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <p class="text-[14px] font-medium text-text-primary">{plan.name}</p>
-                <span class="rounded-full px-1.5 py-0.5 text-[10px] font-medium {plan.isActive ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}">
-                  {plan.isActive ? 'active' : 'inactive'}
-                </span>
-              </div>
-              <p class="mt-0.5 text-[12px] text-text-muted">
-                {plan.slug} &middot; {formatPrice(plan.priceInCents, plan.currency)}/{plan.interval}
-                {#if plan.trialDays > 0}&middot; {plan.trialDays}d trial{/if}
-              </p>
-            </div>
-            <div class="flex gap-2">
-              <button
-                onclick={() => togglePlan(plan.id, plan.isActive)}
-                class="rounded-lg border border-border px-3 py-1.5 text-[12px] text-text-muted transition-colors hover:bg-surface"
-              >
-                {plan.isActive ? 'Deactivate' : 'Activate'}
-              </button>
-              <button
-                onclick={() => deletePlan(plan.id)}
-                class="rounded-lg border border-destructive/20 px-3 py-1.5 text-[12px] text-destructive transition-colors hover:bg-destructive/10"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <p class="text-text-muted">No plans configured</p>
+{#snippet cell(plan: Plan, key: string)}
+  {#if key === "plan"}
+    <p class="font-medium">{plan.name}</p>
+    <p class="text-muted-foreground text-xs">{plan.slug}</p>
+  {:else if key === "price"}
+    <span>{formatPrice(plan)} / {plan.interval === "month" ? admin_billing_month() : admin_billing_year()}</span>
+    {#if plan.trialDays > 0}
+      <p class="text-muted-foreground text-xs">{admin_billing_trial({ days: plan.trialDays })}</p>
     {/if}
+  {:else if key === "status"}
+    <StatusTag
+      status={plan.isActive ? "active" : "suspended"}
+      label={plan.isActive ? admin_billing_active() : admin_billing_inactive()}
+    />
+  {:else}
+    <div class="flex justify-end gap-2">
+      <Button variant="outline" size="xs" onclick={() => togglePlan(plan)}>
+        {plan.isActive ? admin_common_deactivate() : admin_users_activate()}
+      </Button>
+      <Button
+        variant="destructive"
+        size="xs"
+        onclick={() => {
+          deleteTarget = plan;
+          showDelete = true;
+        }}
+      >
+        {admin_common_delete()}
+      </Button>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet headerActions()}
+  <Button onclick={() => (showCreate = !showCreate)}>
+    {showCreate ? admin_common_cancel() : admin_billing_create_plan()}
+  </Button>
+{/snippet}
+
+<AppPage width="wide">
+  <div class="flex flex-col gap-6">
+    <AppPageHeader title={admin_billing_title()} actions={headerActions} />
+    {#if mutationError}
+      <Notice tone="destructive" title={mutationError} />
+    {/if}
+    {#if overviewQuery.error}
+      <ErrorState
+        size="section"
+        title={admin_billing_overview_failed()}
+        retry
+        onRetry={() => void overviewQuery.refetch()}
+      />
+    {:else}
+      <StatGrid columns={3}>
+        <StatCard
+          label={admin_billing_active_subscriptions()}
+          value={String(overviewQuery.data?.activeSubscriptions ?? 0)}
+        />
+        <StatCard
+          label={admin_billing_total_subscriptions()}
+          value={String(overviewQuery.data?.totalSubscriptions ?? 0)}
+        />
+        <StatCard label={admin_billing_plans()} value={String(plansQuery.data?.length ?? 0)} />
+      </StatGrid>
+    {/if}
+    {#if overviewQuery.data?.planDistribution.length}
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>{admin_billing_distribution()}</Card.Title>
+        </Card.Header>
+        <Card.Content>
+          <ul class="flex flex-col gap-2 text-sm">
+            {#each overviewQuery.data.planDistribution as dist (dist.planName)}
+              <li class="flex justify-between">
+                <span class="text-muted-foreground">{dist.planName}</span>
+                <span class="font-medium">{dist.count}</span>
+              </li>
+            {/each}
+          </ul>
+        </Card.Content>
+      </Card.Root>
+    {/if}
+    {#if showCreate}
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>
+            <h2>{admin_billing_new_plan()}</h2>
+          </Card.Title>
+        </Card.Header>
+        <Card.Content>
+          <form onsubmit={createPlan} class="grid gap-4 sm:grid-cols-2">
+            <TextField id="plan-name" label={admin_common_name()} placeholder={admin_billing_name_example()} bind:value={name} />
+            <TextField id="plan-slug" label={admin_common_slug()} placeholder={SLUG_EXAMPLE} bind:value={slug} />
+            <TextField id="plan-price" label={admin_billing_price_field()} placeholder="29.00" type="number" bind:value={price} />
+            <SelectField label={admin_billing_interval()} value={interval} options={intervals} onChange={(value) => (interval = value)} />
+            <Button type="submit" class="justify-self-start">{admin_billing_create_plan()}</Button>
+          </form>
+        </Card.Content>
+      </Card.Root>
+    {/if}
+    <h2 class="text-lg font-semibold">{admin_billing_plans()}</h2>
+    <ListTable
+      {columns}
+      {cell}
+      rows={plansQuery.data ?? []}
+      status={plansQuery.status}
+      errorTitle={admin_billing_plans_failed()}
+      onRetry={() => plansQuery.refetch()}
+      emptyText={admin_billing_no_plans()}
+    />
   </div>
-</div>
+</AppPage>

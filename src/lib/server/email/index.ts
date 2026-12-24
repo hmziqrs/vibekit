@@ -1,13 +1,7 @@
-import type {
-  EmailClient,
-  EmailMessage,
-  EmailResult,
-  QueueClient,
-  QueueMessage,
-} from '$lib/server/services/types'
+import type { EmailClient, EmailResult, MailMessage } from "#lib/server/services/types.ts";
 
-import { renderAccountDeleted, type AccountDeletedData } from './templates/account-deleted'
-import { renderAccountSuspended, type AccountSuspendedData } from './templates/account-suspended'
+import { renderAccountDeleted, type AccountDeletedData } from "./templates/account-deleted.ts";
+import { renderAccountSuspended, type AccountSuspendedData } from "./templates/account-suspended.ts";
 import {
   renderPaymentFailed,
   renderPaymentSucceeded,
@@ -16,250 +10,206 @@ import {
   type PlanChangedData,
   renderSubscriptionCanceled,
   renderTrialEndingSoon,
-} from './templates/billing'
-import {
-  renderCommentNotification,
-  type CommentNotificationData,
-} from './templates/comment-notification'
-import {
-  renderContactNotification,
-  type ContactNotificationData,
-} from './templates/contact-notification'
-import { renderEmailVerification } from './templates/email-verification'
-import { renderNewsletterConfirm } from './templates/newsletter-confirm'
-import { renderPasswordReset } from './templates/password-reset'
-import { renderSecurityAlert, type SecurityAlertData } from './templates/security-alert'
-import { renderTeamInvite, type TeamInviteData } from './templates/team-invite'
-import { renderWelcome } from './templates/welcome'
+} from "./templates/billing.ts";
+import { renderCommentNotification, type CommentNotificationData } from "./templates/comment-notification.ts";
+import { renderContactNotification, type ContactNotificationData } from "./templates/contact-notification.ts";
+import { renderEmailVerification } from "./templates/email-verification.ts";
+import { renderNewsletterConfirm } from "./templates/newsletter-confirm.ts";
+import { renderPasswordReset } from "./templates/password-reset.ts";
+import { renderSecurityAlert, type SecurityAlertData } from "./templates/security-alert.ts";
+import { renderTeamInvite, type TeamInviteData } from "./templates/team-invite.ts";
+import { renderWelcome } from "./templates/welcome.ts";
 
 export class EmailService {
-  private client: EmailClient
-  private queue: QueueClient | null
+  private readonly client: EmailClient;
+  private readonly origin: string;
 
-  constructor(client: EmailClient, queue?: QueueClient) {
-    this.client = client
-    this.queue = queue ?? null
+  constructor(client: EmailClient, origin: string) {
+    this.client = client;
+    this.origin = origin;
   }
 
-  /** Route through the queue if available, otherwise send directly. */
-  private async dispatch(message: EmailMessage): Promise<EmailResult> {
-    if (this.queue) {
-      const queueMessage: QueueMessage = {
-        payload: message,
-        type: 'send_email',
-      }
-      await this.queue.enqueue(queueMessage)
-      // Optimistic success — actual delivery is async via queue consumer.
-      // Delivered is empty because the message has not been sent yet.
-      const recipients = Array.isArray(message.to) ? message.to : [message.to]
-      return { delivered: [], ok: true, queued: recipients }
-    }
-    // Fallback: send directly when no queue is available
-    return this.client.send(message)
+  private dispatch(message: Omit<MailMessage, "locale">): Promise<EmailResult> {
+    return this.client.send({ locale: "en", ...message });
   }
 
   async sendNewsletterConfirmation(
     email: string,
     confirmUrl: string,
-    options?: { unsubscribeToken?: string }
+    options?: { unsubscribeToken?: string },
   ): Promise<void> {
-    const { html, text } = renderNewsletterConfirm(confirmUrl)
-    const unsubUrl = options?.unsubscribeToken
-      ? `<https://vibekit.com/api/newsletter/unsubscribe?token=${options.unsubscribeToken}>`
-      : '<https://vibekit.com/api/newsletter/unsubscribe>'
+    const { html, text } = renderNewsletterConfirm(confirmUrl);
+    const endpoint = `${this.origin}/api/newsletter/unsubscribe`;
+    const unsubscribeUrl = options?.unsubscribeToken ? `${endpoint}?token=${options.unsubscribeToken}` : endpoint;
     await this.dispatch({
-      from: 'Vibekit Blog <noreply@vibekit.com>',
+      fromName: "Vibekit Blog",
       headers: {
-        'List-Unsubscribe': unsubUrl,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
       html,
-      subject: 'Confirm your subscription to Vibekit Blog',
+      subject: "Confirm your subscription to Vibekit Blog",
       text,
       to: email,
-    })
+      unsubscribeUrl,
+    });
   }
 
-  async sendPasswordReset(
-    email: string,
-    resetUrl: string,
-    userName?: string
-  ): Promise<EmailResult> {
-    const { html, text } = renderPasswordReset(resetUrl, userName)
+  async sendPasswordReset(email: string, resetUrl: string, userName?: string): Promise<EmailResult> {
+    const { html, text } = renderPasswordReset(resetUrl, userName);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Reset your Vibekit password',
+      subject: "Reset your Vibekit password",
       text,
       to: email,
-    })
+    });
   }
 
-  async sendEmailVerification(
-    email: string,
-    verifyUrl: string,
-    userName?: string
-  ): Promise<EmailResult> {
-    const { html, text } = renderEmailVerification(verifyUrl, userName)
+  async sendEmailVerification(email: string, verifyUrl: string, userName?: string): Promise<EmailResult> {
+    const { html, text } = renderEmailVerification(verifyUrl, userName);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Verify your email address',
+      subject: "Verify your email address",
       text,
       to: email,
-    })
+    });
   }
 
-  async sendContactNotification(data: ContactNotificationData): Promise<EmailResult> {
-    const { html, text } = renderContactNotification(data)
+  async sendContactNotification(data: ContactNotificationData, to: string = data.email): Promise<EmailResult> {
+    const { html, text } = renderContactNotification(data);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Contact: ${data.subject}`,
       text,
-      to: data.email,
-    })
+      to,
+    });
   }
 
   async sendWelcome(email: string, userName: string): Promise<EmailResult> {
-    const { html, text } = renderWelcome(userName)
+    const { html, text } = renderWelcome(userName);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Welcome to Vibekit!',
+      subject: "Welcome to Vibekit!",
       text,
       to: email,
-    })
+    });
   }
 
   async sendPaymentFailed(
     email: string,
-    data: { planName: string; retryDate?: string; userName: string }
+    data: { planName: string; retryDate?: string; userName: string },
   ): Promise<EmailResult> {
-    const { html, text } = renderPaymentFailed(data.userName, data.planName, data.retryDate)
+    const { html, text } = renderPaymentFailed(data.userName, data.planName, data.retryDate);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Payment failed — action required',
+      subject: "Payment failed — action required",
       text,
       to: email,
-    })
+    });
   }
 
   async sendPaymentSucceeded(email: string, data: PaymentSucceededData): Promise<EmailResult> {
-    const { html, text } = renderPaymentSucceeded(data)
+    const { html, text } = renderPaymentSucceeded(data);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Payment receipt — ${data.amount}`,
       text,
       to: email,
-    })
+    });
   }
 
   async sendSubscriptionCanceled(
     email: string,
-    data: { endDate: string; planName: string; userName: string }
+    data: { endDate: string; planName: string; userName: string },
   ): Promise<EmailResult> {
-    const { html, text } = renderSubscriptionCanceled(data.userName, data.planName, data.endDate)
+    const { html, text } = renderSubscriptionCanceled(data.userName, data.planName, data.endDate);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Subscription canceled',
+      subject: "Subscription canceled",
       text,
       to: email,
-    })
+    });
   }
 
   async sendTrialEndingSoon(
     email: string,
-    data: { planName: string; trialEndDate: string; userName: string }
+    data: { planName: string; trialEndDate: string; userName: string },
   ): Promise<EmailResult> {
-    const { html, text } = renderTrialEndingSoon(data.userName, data.planName, data.trialEndDate)
+    const { html, text } = renderTrialEndingSoon(data.userName, data.planName, data.trialEndDate);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Your ${data.planName} trial ends soon`,
       text,
       to: email,
-    })
+    });
   }
 
   async sendPlanChanged(email: string, data: PlanChangedData): Promise<EmailResult> {
-    const { html, text } = renderPlanChanged(data)
+    const { html, text } = renderPlanChanged(data);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject: `Subscription updated — ${data.newPlanName}`,
       text,
       to: email,
-    })
+    });
   }
 
   async sendSecurityAlert(email: string, data: SecurityAlertData): Promise<EmailResult> {
-    const { html, text } = renderSecurityAlert(data)
-    const subject = `Security alert: ${data.eventType.replace(/_/g, ' ')}`
+    const { html, text } = renderSecurityAlert(data, this.origin);
+    const subject = `Security alert: ${data.eventType.replace(/_/g, " ")}`;
     return this.dispatch({
-      from: 'Vibekit Security <noreply@vibekit.com>',
+      fromName: "Vibekit Security",
       html,
       subject,
       text,
       to: email,
-    })
+    });
   }
 
   async sendAccountSuspended(email: string, data: AccountSuspendedData): Promise<EmailResult> {
-    const { html, text } = renderAccountSuspended(data)
-    const subject = data.expiresAt
-      ? 'Your account has been temporarily suspended'
-      : 'Your account has been suspended'
+    const { html, text } = renderAccountSuspended(data);
+    const subject = data.expiresAt ? "Your account has been temporarily suspended" : "Your account has been suspended";
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject,
       text,
       to: email,
-    })
+    });
   }
 
   async sendTeamInvite(email: string, data: TeamInviteData): Promise<EmailResult> {
-    const { html, text } = renderTeamInvite(data)
-    const subject = `${data.inviterName} invited you to join ${data.organizationName}`
+    const { html, text } = renderTeamInvite(data);
+    const subject = `${data.inviterName} invited you to join ${data.organizationName}`;
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
       subject,
       text,
       to: email,
-    })
+    });
   }
 
   async sendAccountDeleted(email: string, data: AccountDeletedData): Promise<EmailResult> {
-    const { html, text } = renderAccountDeleted(data)
+    const { html, text } = renderAccountDeleted(data);
     return this.dispatch({
-      from: 'Vibekit <noreply@vibekit.com>',
       html,
-      subject: 'Your account has been deleted',
+      subject: "Your account has been deleted",
       text,
       to: email,
-    })
+    });
   }
 
-  async sendCommentNotification(
-    email: string,
-    data: CommentNotificationData
-  ): Promise<EmailResult> {
-    const { html, text } = renderCommentNotification(data)
+  async sendCommentNotification(email: string, data: CommentNotificationData): Promise<EmailResult> {
+    const { html, text } = renderCommentNotification(data);
     return this.dispatch({
-      from: 'Vibekit Blog <noreply@vibekit.com>',
+      fromName: "Vibekit Blog",
       html,
       subject: `New comment on "${data.postTitle}"`,
       text,
       to: email,
-    })
+    });
   }
 }
 
-export function createEmailService(client: EmailClient, queue?: QueueClient): EmailService {
-  return new EmailService(client, queue)
+export function createEmailService(client: EmailClient, origin: string): EmailService {
+  return new EmailService(client, origin);
 }

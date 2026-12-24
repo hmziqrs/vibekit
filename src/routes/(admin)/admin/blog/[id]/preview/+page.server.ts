@@ -1,16 +1,14 @@
-import { blogPost } from '$lib/server/db/schema'
-import { error } from '@sveltejs/kit'
-import { eq } from 'drizzle-orm'
+import { error } from "@sveltejs/kit";
+import { eq } from "drizzle-orm";
 
-import type { PageServerLoad } from './$types'
+import { blogPost } from "#lib/server/db/tables/index.ts";
 
-export const load: PageServerLoad = async ({ params, locals }) => {
-  const { db } = locals.services
-  const post = await db.select().from(blogPost).where(eq(blogPost.id, params.id)).get()
+import type { PageServerLoad } from "./$types";
 
-  if (!post) {
-    throw error(404, 'Post not found')
-  }
+export const load: PageServerLoad = ({ params, locals }) => {
+  const post = locals.deps.db.select().from(blogPost).where(eq(blogPost.id, params.id)).get();
 
-  return { post }
-}
+  if (!post) error(404, "Post not found");
+
+  return { post };
+};

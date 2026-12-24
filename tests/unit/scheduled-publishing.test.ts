@@ -1,102 +1,116 @@
-import { createPostSchema, updatePostSchema } from '$lib/validators/blog'
-import { describe, expect, it } from 'vitest'
+import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { blogPost, user } from "#lib/server/db/tables/index.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
+import { createPostSchema, updatePostSchema } from "#lib/validators/blog.ts";
+import { describe, expect, it } from "bun:test";
 
-describe('createPostSchema', () => {
-  it('accepts draft status', () => {
+describe("createPostSchema", () => {
+  it("accepts draft status", () => {
     const result = createPostSchema.safeParse({
-      slug: 'test-post',
-      title: 'Test Post',
-    })
-    expect(result.success).toBe(true)
-    expect(result.success && result.data.status).toBe('draft')
-  })
+      slug: "test-post",
+      title: "Test Post",
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.status).toBe("draft");
+  });
 
-  it('accepts scheduled status', () => {
+  it("accepts scheduled status", () => {
     const result = createPostSchema.safeParse({
-      slug: 'test-post',
-      status: 'scheduled',
-      title: 'Test Post',
-    })
-    expect(result.success).toBe(true)
-    expect(result.success && result.data.status).toBe('scheduled')
-  })
+      slug: "test-post",
+      status: "scheduled",
+      title: "Test Post",
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.status).toBe("scheduled");
+  });
 
-  it('rejects invalid status', () => {
+  it("rejects invalid status", () => {
     const result = createPostSchema.safeParse({
-      slug: 'test-post',
-      status: 'invalid',
-      title: 'Test Post',
-    })
-    expect(result.success).toBe(false)
-  })
-})
+      slug: "test-post",
+      status: "invalid",
+      title: "Test Post",
+    });
+    expect(result.success).toBe(false);
+  });
+});
 
-describe('updatePostSchema', () => {
-  it('accepts scheduled status', () => {
+describe("updatePostSchema", () => {
+  it("accepts scheduled status", () => {
     const result = updatePostSchema.safeParse({
-      status: 'scheduled',
-    })
-    expect(result.success).toBe(true)
-  })
+      status: "scheduled",
+    });
+    expect(result.success).toBe(true);
+  });
 
-  it('accepts scheduledAt as ISO datetime string', () => {
-    const future = new Date(Date.now() + 86_400_000).toISOString()
+  it("accepts scheduledAt as ISO datetime string", () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
     const result = updatePostSchema.safeParse({
       scheduledAt: future,
-      status: 'scheduled',
-    })
-    expect(result.success).toBe(true)
-    expect(result.success && result.data.scheduledAt).toBeInstanceOf(Date)
-  })
+      status: "scheduled",
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.scheduledAt).toBeInstanceOf(Date);
+  });
 
-  it('accepts null scheduledAt to cancel scheduling', () => {
+  it("accepts null scheduledAt to cancel scheduling", () => {
     const result = updatePostSchema.safeParse({
       scheduledAt: null,
-      status: 'draft',
-    })
-    expect(result.success).toBe(true)
-    expect(result.success && result.data.scheduledAt).toBeNull()
-  })
+      status: "draft",
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.scheduledAt).toBeNull();
+  });
 
-  it('omits scheduledAt when not provided', () => {
+  it("omits scheduledAt when not provided", () => {
     const result = updatePostSchema.safeParse({
-      status: 'draft',
-    })
-    expect(result.success).toBe(true)
-    expect(result.success && result.data.scheduledAt).toBeUndefined()
-  })
+      status: "draft",
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.scheduledAt).toBeUndefined();
+  });
 
-  // oxlint-disable-next-line jest/prefer-ending-with-an-expect
-  it('accepts all valid statuses', () => {
-    const statuses = ['draft', 'published', 'archived', 'scheduled'] as const
+  it("accepts all valid statuses", () => {
+    const statuses = ["draft", "published", "archived", "scheduled"] as const;
     for (const status of statuses) {
-      const result = updatePostSchema.safeParse({ status })
-      expect(result.success).toBe(true)
+      const result = updatePostSchema.safeParse({ status });
+      expect(result.success).toBe(true);
     }
-  })
-})
+  });
+});
 
-describe('scheduled publishing logic', () => {
-  it('a scheduled post with past scheduledAt should be due for publishing', () => {
-    const now = new Date()
-    const pastDate = new Date(now.getTime() - 60_000)
-    expect(pastDate.getTime()).toBeLessThanOrEqual(now.getTime())
-  })
+describe("scheduled publishing logic", () => {
+  const now = new Date("2026-01-02T00:00:00Z");
 
-  it('a scheduled post with future scheduledAt should not be due yet', () => {
-    const now = new Date()
-    const futureDate = new Date(now.getTime() + 86_400_000)
-    expect(futureDate.getTime()).toBeGreaterThan(now.getTime())
-  })
+  async function statusAfterRun(offsetMs: number | null, values: { status?: "draft"; deletedAt?: Date } = {}) {
+    const db = createTestDb();
+    db.insert(user).values({ id: "author", name: "A", email: "a@example.test" }).run();
+    db.insert(blogPost)
+      .values({
+        id: "post",
+        authorId: "author",
+        title: "P",
+        slug: "p",
+        contentBody: "x",
+        status: "scheduled",
+        scheduledAt: offsetMs === null ? null : new Date(now.getTime() + offsetMs),
+        ...values,
+      })
+      .run();
+    await publishDue(db, now);
+    return db.select().from(blogPost).get()?.status;
+  }
 
-  it('cron should only query posts with status scheduled and non-null scheduledAt', () => {
-    const queryConditions = {
-      deletedAt: null,
-      scheduledAt: new Date(),
-      status: 'scheduled',
-    }
-    expect(queryConditions.status).toBe('scheduled')
-    expect(queryConditions.scheduledAt).toBeInstanceOf(Date)
-    expect(queryConditions.deletedAt).toBeNull()
-  })
-})
+  it("publishes a scheduled post whose time has passed", async () => {
+    expect(await statusAfterRun(-60_000)).toBe("published");
+  });
+
+  it("leaves a post scheduled for the future", async () => {
+    expect(await statusAfterRun(86_400_000)).toBe("scheduled");
+  });
+
+  it("only publishes live scheduled posts that have a date", async () => {
+    expect(await statusAfterRun(null)).toBe("scheduled");
+    expect(await statusAfterRun(-60_000, { status: "draft" })).toBe("draft");
+    expect(await statusAfterRun(-60_000, { deletedAt: now })).toBe("scheduled");
+  });
+});

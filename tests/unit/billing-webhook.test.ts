@@ -1,464 +1,349 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import type Stripe from "stripe";
 
-vi.mock('$lib/server/db/schema', () => ({
-  invoice: {
-    amountInCents: 'amountInCents',
-    currency: 'currency',
-    dueDate: 'dueDate',
-    id: 'id',
-    paidAt: 'paidAt',
-    status: 'status',
-    stripeInvoiceId: 'stripeInvoiceId',
-    subscriptionId: 'subscriptionId',
-    userId: 'userId',
-  },
-  subscription: {
-    id: 'id',
-    status: 'status',
-    stripeSubscriptionId: 'stripeSubscriptionId',
-    userId: 'userId',
-  },
-  subscriptionPlan: {
-    id: 'id',
-  },
-}))
+import { changePlan } from "#lib/domains/billing/service.server.ts";
+import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "#lib/server/billing/stripe-events.ts";
+import type { Db } from "#lib/server/db/client.server.ts";
+import * as tables from "#lib/server/db/tables/index.ts";
+import type { EmailService } from "#lib/server/email/index.ts";
+import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
-vi.mock('$lib/server/uuid', () => ({
-  uuid: () => 'test-uuid-' + Math.random().toString(36).slice(2, 8),
-}))
+const emails = new Proxy({} as EmailService, { get: () => () => Promise.resolve({ success: true }) });
+const stripe = { invoicePayments: { list: () => Promise.resolve({ data: [] }) } } as unknown as Stripe;
 
-describe('billing webhook logic', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+function billing() {
+  const db = createTestDb();
+  db.insert(tables.user)
+    .values([
+      { id: "ann", name: "Ann", email: "ann@example.com" },
+      { id: "meta", name: "Meta", email: "meta@example.com" },
+    ])
+    .run();
+  db.insert(tables.subscriptionPlan)
+    .values([
+      { id: "plan", slug: "starter-test", name: "Starter", interval: "month", priceInCents: 500 },
+      { id: "legacy", slug: "legacy-test", name: "Legacy", interval: "month", priceInCents: 700, isActive: false },
+    ])
+    .run();
+  return db;
+}
 
-  describe('invoice idempotency', () => {
-    it('skips insert when invoice with same stripeInvoiceId exists', async () => {
-      const mockInsert = vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) })
-      const existingInvoice = { id: 'existing-inv-1' }
-      const db = {
-        insert: mockInsert,
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              get: vi.fn().mockResolvedValue(existingInvoice),
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn() }) }),
-      }
-
-      const stripeInvoiceId = 'in_12345'
-      const result = await db
-        .select({ id: 'id' })
-        .from('invoice')
-        .where('stripeInvoiceId = ' + stripeInvoiceId)
-        .get()
-
-      expect(result).toEqual({ id: 'existing-inv-1' })
-      expect(mockInsert).not.toHaveBeenCalled()
+function subscribed(db = billing()) {
+  db.insert(tables.subscription)
+    .values({
+      id: "local",
+      userId: "ann",
+      planId: "plan",
+      status: "active",
+      stripeCustomerId: "cus_1",
+      stripeSubscriptionId: "sub_1",
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 86_400_000),
     })
-
-    it('inserts when no existing invoice found', async () => {
-      const mockValues = vi.fn().mockResolvedValue(undefined)
-      const mockInsert = vi.fn().mockReturnValue({ values: mockValues })
-      const db = {
-        insert: mockInsert,
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              get: vi.fn().mockResolvedValue(undefined),
-            }),
-          }),
-        }),
-        update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn() }) }),
-      }
-
-      const result = await db
-        .select({ id: 'id' })
-        .from('invoice')
-        .where('stripeInvoiceId = in_new')
-        .get()
-
-      expect(result).toBeUndefined()
-    })
-  })
-
-  describe('invoice userId resolution', () => {
-    it('falls back to subscription userId when metadata is missing', async () => {
-      const subUserId = 'user-from-subscription'
-
-      // Simulates: lookup subscription by stripeSubscriptionId to find userId
-      const subscriptionLookup = [{ userId: subUserId }]
-      expect(subscriptionLookup[0].userId).toBe('user-from-subscription')
-    })
-
-    it('uses metadata userId when available', () => {
-      const metadata = { userId: 'user-from-meta' }
-      const invoiceUserId = metadata?.userId ?? null
-
-      expect(invoiceUserId).toBe('user-from-meta')
-    })
-
-    it('produces null when both metadata and subscription are missing', () => {
-      const metadata: Record<string, unknown> | undefined = undefined
-      const invoiceUserId = (metadata as Record<string, unknown> | undefined)?.userId as
-        | string
-        | null
-
-      expect(invoiceUserId).toBeUndefined()
-    })
-  })
-
-  describe('payment_failed updates subscription status', () => {
-    it('sets subscription to past_due when payment fails', () => {
-      const mockSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
-      const mockUpdate = vi.fn().mockReturnValue({ set: mockSet })
-      const db = { update: mockUpdate }
-
-      // Simulating the payment_failed handler
-      const subscriptionId = 'sub_123'
-      db.update('subscription')
-        .set({ status: 'past_due' })
-        .where('stripeSubscriptionId = ' + subscriptionId)
-
-      expect(mockSet).toHaveBeenCalledWith({ status: 'past_due' })
-    })
-  })
-
-  describe('checkout planId validation', () => {
-    it('rejects checkout without planId in metadata', () => {
-      const metadata = null as Record<string, unknown> | null
-      const planId = metadata?.planId
-
-      expect(planId).toBeUndefined()
-    })
-
-    it('uses planId from checkout metadata', () => {
-      const metadata = { planId: 'plan_starter' } as Record<string, unknown>
-      const planId = metadata?.planId
-
-      expect(planId).toBe('plan_starter')
-    })
-  })
-
-  describe('plan isActive check', () => {
-    it('blocks checkout for inactive plan', () => {
-      const plan = { id: 'plan-old', isActive: false, name: 'Legacy Plan' }
-      const isBlocked = !plan.isActive
-
-      expect(isBlocked).toBe(true)
-    })
-
-    it('allows checkout for active plan', () => {
-      const plan = { id: 'plan-pro', isActive: true, name: 'Pro Plan' }
-      const isBlocked = !plan.isActive
-
-      expect(isBlocked).toBe(false)
-    })
-  })
-
-  describe('webhook event idempotency', () => {
-    it('skips processing when event ID already recorded', async () => {
-      const existingEvent = { id: 'evt-record-1' }
-      const db = {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              get: vi.fn().mockResolvedValue(existingEvent),
-            }),
-          }),
-        }),
-        insert: vi.fn(),
-      }
-
-      const eventId = 'evt_12345'
-      const result = await db
-        .select({ id: 'id' })
-        .from('stripe_webhook_event')
-        .where('eventId = ' + eventId)
-        .get()
-
-      expect(result).toEqual({ id: 'evt-record-1' })
-      expect(db.insert).not.toHaveBeenCalled()
-    })
-
-    it('records event ID after successful processing', async () => {
-      const mockValues = vi.fn().mockResolvedValue(undefined)
-      const mockInsert = vi.fn().mockReturnValue({ values: mockValues })
-      const db = {
-        insert: mockInsert,
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              get: vi.fn().mockResolvedValue(null),
-            }),
-          }),
-        }),
-      }
-
-      const eventId = 'evt_new_123'
-      const result = await db
-        .select({ id: 'id' })
-        .from('stripe_webhook_event')
-        .where('eventId = ' + eventId)
-        .get()
-
-      expect(result).toBeNull()
-      db.insert('stripe_webhook_event').values({ eventId, eventType: 'invoice.payment_succeeded' })
-      expect(mockValues).toHaveBeenCalledWith({
-        eventId,
-        eventType: 'invoice.payment_succeeded',
-      })
-    })
-
-    it('handles concurrent duplicate events by unique constraint', () => {
-      // Two events with the same ID should only be processed once
-      const eventId = 'evt_duplicate'
-      const processedEventIds = new Set<string>()
-
-      // First event processes
-      const firstResult = !processedEventIds.has(eventId)
-      processedEventIds.add(eventId)
-
-      // Second event should be detected as duplicate
-      const secondResult = !processedEventIds.has(eventId)
-
-      expect(firstResult).toBe(true)
-      expect(secondResult).toBe(false)
-      expect(processedEventIds.size).toBe(1)
-    })
-  })
-
-  describe('payment_method.attached', () => {
-    it('inserts payment method when customer has subscription', () => {
-      const stripePmId = 'pm_1234'
-      const customerId = 'cus_abc'
-      const card = { brand: 'visa', exp_month: 12, exp_year: 2028, last4: '4242' }
-      const pm = { id: stripePmId, customer: customerId, type: 'card', card }
-
-      // Verify the mapping logic
-      expect(pm.id).toBe(stripePmId)
-      expect(pm.type).toBe('card')
-      expect(pm.card?.last4).toBe('4242')
-    })
-
-    it('skips when no subscription found for customer', () => {
-      const customerId = 'cus_no_sub'
-      // If subRow is undefined, no payment method should be inserted
-      const subRow = undefined as { userId?: string } | undefined
-      expect(subRow?.userId).toBeUndefined()
-    })
-
-    it('skips when payment method already exists', () => {
-      const existingPm = { id: 'pm-existing-1' }
-      // If existingPm is found, skip insert
-      expect(existingPm).toBeDefined()
-    })
-  })
-
-  describe('payment_method.detached', () => {
-    it('deletes payment method by stripe ID', () => {
-      const mockWhere = vi.fn().mockResolvedValue(undefined)
-      const mockDelete = vi.fn().mockReturnValue({ where: mockWhere })
-
-      // Simulate the handler calling delete
-      const stripePmId = 'pm_detached'
-      mockDelete('paymentMethod').where('stripePaymentMethodId = ' + stripePmId)
-
-      expect(mockDelete).toHaveBeenCalledWith('paymentMethod')
-      expect(mockWhere).toHaveBeenCalled()
-    })
-  })
-
-  describe('charge.refunded', () => {
-    it('updates invoice status to void when charge has invoice', () => {
-      const mockSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
-      const mockUpdate = vi.fn().mockReturnValue({ set: mockSet })
-
-      const charge = { invoice: 'in_refunded_123' }
-
-      // Simulating the handler
-      mockUpdate('invoice')
-        .set({ status: 'void' })
-        .where('stripeInvoiceId = ' + charge.invoice)
-
-      expect(mockSet).toHaveBeenCalledWith({ status: 'void' })
-    })
-
-    it('skips when charge has no invoice reference', () => {
-      const charge = { invoice: null }
-      const stripeInvoiceId = charge.invoice as string | null
-
-      expect(stripeInvoiceId).toBeNull()
-    })
-  })
-
-  describe('customer.subscription.trial_will_end', () => {
-    it('updates subscription status to trialing', () => {
-      const mockSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) })
-      const mockUpdate = vi.fn().mockReturnValue({ set: mockSet })
-
-      const sub = { id: 'sub_trial_ending' }
-
-      mockUpdate('subscription')
-        .set({ status: 'trialing' })
-        .where('stripeSubscriptionId = ' + sub.id)
-
-      expect(mockSet).toHaveBeenCalledWith({ status: 'trialing' })
-    })
-  })
-
-  describe('customer.subscription.created', () => {
-    it('creates subscription from metadata when planId and userId present', () => {
-      const metadata = { planId: 'plan-pro', userId: 'user-123' }
-      const sub = {
-        id: 'sub_new',
-        customer: 'cus_new',
-        current_period_end: 1719792000,
-        current_period_start: 1717200000,
-        metadata,
-      }
-
-      expect(sub.metadata?.planId).toBe('plan-pro')
-      expect(sub.metadata?.userId).toBe('user-123')
-    })
-
-    it('skips when subscription already exists', () => {
-      const existingSub = { id: 'sub-existing-1' }
-      // If existingSub is found, no new subscription should be created
-      expect(existingSub).toBeDefined()
-    })
-
-    it('skips when metadata has no planId', () => {
-      const metadata = { userId: 'user-123' } as Record<string, unknown>
-      const planId = metadata?.planId
-
-      expect(planId).toBeUndefined()
-    })
-
-    it('skips when metadata has no userId', () => {
-      const metadata = { planId: 'plan-pro' } as Record<string, unknown>
-      const userId = metadata?.userId ?? metadata?.clientReferenceId
-
-      expect(userId).toBeUndefined()
-    })
-  })
-
-  describe('stripe webhook retry logic', () => {
-    it('records failed event with status and error message', () => {
-      const error = new Error('DB connection lost')
-      const message = error.message
-      const retryCount = 0
-      const shouldRetry = retryCount < 5
-      const nextRetryDelay = shouldRetry ? Math.min(1000 * 5 ** retryCount, 60_000) : null
-
-      expect(message).toBe('DB connection lost')
-      expect(shouldRetry).toBe(true)
-      expect(nextRetryDelay).toBe(1000)
-    })
-
-    it('calculates exponential backoff for retries', () => {
-      const backoff = (attempt: number) => Math.min(1000 * 5 ** attempt, 60_000)
-
-      expect(backoff(0)).toBe(1000)
-      expect(backoff(1)).toBe(5000)
-      expect(backoff(2)).toBe(25_000)
-      expect(backoff(3)).toBe(60_000)
-      expect(backoff(4)).toBe(60_000)
-    })
-
-    it('marks event as failed after max retries', () => {
-      const MAX_RETRIES = 5
-      const retryCount = 5
-      const shouldRetry = retryCount < MAX_RETRIES
-
-      expect(shouldRetry).toBe(false)
-    })
-
-    it('marks event as retrying when retries remain', () => {
-      const MAX_RETRIES = 5
-      const retryCount = 3
-      const shouldRetry = retryCount < MAX_RETRIES
-      const status = shouldRetry ? 'retrying' : 'failed'
-
-      expect(status).toBe('retrying')
-    })
-
-    it('handles unknown error types gracefully', () => {
-      const error: unknown = 'string error'
-      const message = error instanceof Error ? error.message : 'Unknown error'
-
-      expect(message).toBe('Unknown error')
-    })
-
-    it('skips idempotency for non-processed existing events', () => {
-      const existingEvent = { id: 'evt-1', retryCount: 2, status: 'retrying' }
-      const shouldSkip = existingEvent?.status === 'processed'
-
-      expect(shouldSkip).toBe(false)
-    })
-
-    it('skips idempotency for processed existing events', () => {
-      const existingEvent = { id: 'evt-1', retryCount: 0, status: 'processed' }
-      const shouldSkip = existingEvent?.status === 'processed'
-
-      expect(shouldSkip).toBe(true)
-    })
-
-    it('sets nextRetryAt using backoff from current retry count', () => {
-      const retryCount = 2
-      const nextRetryDelay = Math.min(1000 * 5 ** retryCount, 60_000)
-      const nextRetryAt = new Date(Date.now() + nextRetryDelay)
-
-      expect(nextRetryAt.getTime()).toBeGreaterThan(Date.now())
-      expect(nextRetryAt.getTime()).toBeLessThanOrEqual(Date.now() + 60_000)
-    })
-
-    it('sets nextRetryAt to null when max retries exceeded', () => {
-      const retryCount = 5
-      const MAX_RETRIES = 5
-      const shouldRetry = retryCount < MAX_RETRIES
-      const nextRetryDelay = shouldRetry ? Math.min(1000 * 5 ** retryCount, 60_000) : null
-
-      expect(nextRetryDelay).toBeNull()
-    })
-  })
-
-  describe('invoice INSERT unique constraint catch', () => {
-    it('catches UNIQUE constraint error on duplicate invoice insert', async () => {
-      const constraintError = new Error(
-        'D1_ERROR: UNIQUE constraint failed: invoice.stripeInvoiceId'
-      )
-      const mockValues = vi.fn().mockRejectedValue(constraintError)
-      const mockInsert = vi.fn().mockReturnValue({ values: mockValues })
-
-      let caught = false
-      try {
-        await mockInsert('invoice').values({ stripeInvoiceId: 'in_dup', status: 'paid' })
-      } catch (error) {
-        caught = true
-        expect(String(error)).toContain('UNIQUE constraint')
-      }
-
-      expect(caught).toBe(true)
-      expect(mockValues).toHaveBeenCalled()
-    })
-
-    it('re-throws non-UNIQUE constraint errors', async () => {
-      const otherError = new Error('D1_ERROR: something else went wrong')
-      const mockValues = vi.fn().mockRejectedValue(otherError)
-      const mockInsert = vi.fn().mockReturnValue({ values: mockValues })
-
-      await expect(mockInsert('invoice').values({ stripeInvoiceId: 'in_new' })).rejects.toThrow(
-        'something else went wrong'
-      )
-    })
-
-    it('gracefully handles concurrent webhook delivery for same invoice', () => {
-      const err = new Error('D1_ERROR: UNIQUE constraint failed: invoice.stripeInvoiceId')
-      const isUniqueViolation = String(err).includes('UNIQUE constraint')
-      expect(isUniqueViolation).toBe(true)
-    })
-  })
-})
+    .run();
+  return db;
+}
+
+let events = 0;
+
+function deliver(db: Db, type: string, object: Record<string, unknown>, id = `evt_${(events += 1)}`) {
+  const event = { id, type, created: Math.floor(Date.now() / 1000), data: { object } } as unknown as Stripe.Event;
+  return processStripeEvent({ db, emails, stripe }, event);
+}
+
+const paid = (fields: Record<string, unknown> = {}) => ({
+  id: "in_1",
+  subscription: "sub_1",
+  amount_paid: 500,
+  currency: "usd",
+  ...fields,
+});
+
+const invoices = (db: Db) => db.select().from(tables.invoice).all();
+const subscriptions = (db: Db) => db.select().from(tables.subscription).all();
+const methods = (db: Db) => db.select().from(tables.paymentMethod).all();
+const eventRow = (db: Db, id: string) =>
+  db.select().from(tables.stripeWebhookEvent).where(eq(tables.stripeWebhookEvent.eventId, id)).get();
+
+describe("invoice idempotency", () => {
+  it("keeps one invoice when the same Stripe invoice arrives in two events", async () => {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_succeeded", paid());
+    await deliver(db, "invoice.payment_succeeded", paid({ amount_paid: 999 }));
+    expect(invoices(db).map((row) => row.amountInCents)).toEqual([500]);
+  });
+
+  it("inserts an invoice seen for the first time", async () => {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_succeeded", paid({ id: "in_new" }));
+    expect(invoices(db)).toMatchObject([{ stripeInvoiceId: "in_new", status: "paid" }]);
+  });
+});
+
+describe("invoice userId resolution", () => {
+  async function ownerAfter(db: Db, fields: Record<string, unknown>) {
+    await deliver(db, "invoice.payment_succeeded", paid(fields));
+    return invoices(db)[0]?.userId;
+  }
+
+  it("falls back to the subscription's user when metadata is missing", async () => {
+    expect(await ownerAfter(subscribed(), {})).toBe("ann");
+  });
+
+  it("prefers the user named in metadata", async () => {
+    expect(await ownerAfter(subscribed(), { metadata: { userId: "meta" } })).toBe("meta");
+  });
+
+  it("stores no user when neither metadata nor a subscription names one", async () => {
+    expect(await ownerAfter(billing(), {})).toBeNull();
+  });
+});
+
+describe("payment_failed updates subscription status", () => {
+  it("marks the subscription past_due", async () => {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_failed", {
+      id: "in_1",
+      subscription: "sub_1",
+      amount_due: 500,
+      currency: "usd",
+    });
+    expect(subscriptions(db)[0]?.status).toBe("past_due");
+  });
+});
+
+describe("checkout planId validation", () => {
+  const session = { client_reference_id: "ann", subscription: "sub_new", customer: "cus_new" };
+
+  it("creates nothing for a checkout without a planId", async () => {
+    const db = billing();
+    await deliver(db, "checkout.session.completed", session);
+    expect(subscriptions(db)).toHaveLength(0);
+  });
+
+  it("uses the planId from checkout metadata", async () => {
+    const db = billing();
+    await deliver(db, "checkout.session.completed", { ...session, metadata: { planId: "plan" } });
+    expect(subscriptions(db)).toMatchObject([{ planId: "plan", userId: "ann", status: "active" }]);
+  });
+});
+
+describe("plan isActive check", () => {
+  function change(newPlanId: string) {
+    const db = subscribed();
+    db.insert(tables.subscriptionPlan)
+      .values({ id: "free", slug: "free-test", name: "Free", interval: "month", priceInCents: 0 })
+      .run();
+    db.update(tables.subscription).set({ stripeSubscriptionId: null }).run();
+    const env = { origin: "http://localhost:3000", STRIPE_SECRET_KEY: undefined };
+    return changePlan({ db, env }, { organizationId: null, userId: "ann" }, { newPlanId });
+  }
+
+  it("blocks a change to an inactive plan", async () => {
+    await expect(change("legacy")).rejects.toThrow("Plan is not available");
+  });
+
+  it("allows a change to an active plan", async () => {
+    expect(await change("free")).toMatchObject({ success: true });
+  });
+});
+
+describe("webhook event idempotency", () => {
+  it("skips an event id that was already processed", async () => {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_succeeded", paid(), "evt_same");
+    expect(await deliver(db, "invoice.payment_succeeded", paid({ id: "in_2" }), "evt_same")).toBe("duplicate");
+    expect(invoices(db)).toHaveLength(1);
+  });
+
+  it("records the event id after processing", async () => {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_succeeded", paid(), "evt_new");
+    expect(eventRow(db, "evt_new")).toMatchObject({ eventType: "invoice.payment_succeeded", status: "processed" });
+  });
+
+  it("processes concurrent deliveries of one event once", async () => {
+    const db = subscribed();
+    const twice = [0, 1].map(() => deliver(db, "invoice.payment_succeeded", paid(), "evt_race"));
+    expect((await Promise.all(twice)).toSorted()).toEqual(["duplicate", "processed"]);
+  });
+});
+
+const card = {
+  id: "pm_1",
+  customer: "cus_1",
+  type: "card",
+  card: { brand: "visa", exp_month: 12, exp_year: 2028, last4: "4242" },
+};
+
+describe("payment_method.attached", () => {
+  it("stores the card when the customer has a subscription", async () => {
+    const db = subscribed();
+    await deliver(db, "payment_method.attached", card);
+    expect(methods(db)).toMatchObject([{ stripePaymentMethodId: "pm_1", userId: "ann", last4: "4242", type: "card" }]);
+  });
+
+  it("skips a customer with no subscription", async () => {
+    const db = billing();
+    await deliver(db, "payment_method.attached", card);
+    expect(methods(db)).toHaveLength(0);
+  });
+
+  it("skips a card that is already stored", async () => {
+    const db = subscribed();
+    await deliver(db, "payment_method.attached", card);
+    await deliver(db, "payment_method.attached", card);
+    expect(methods(db)).toHaveLength(1);
+  });
+});
+
+describe("payment_method.detached", () => {
+  it("deletes the card by its Stripe id", async () => {
+    const db = subscribed();
+    await deliver(db, "payment_method.attached", card);
+    await deliver(db, "payment_method.detached", { id: "pm_1" });
+    expect(methods(db)).toHaveLength(0);
+  });
+});
+
+describe("charge.refunded", () => {
+  async function statusAfterRefund(invoice: string | null) {
+    const db = subscribed();
+    await deliver(db, "invoice.payment_succeeded", paid());
+    await deliver(db, "charge.refunded", { id: "ch_1", invoice, refunded: true });
+    return invoices(db)[0]?.status;
+  }
+
+  it("voids the invoice named by the charge", async () => {
+    expect(await statusAfterRefund("in_1")).toBe("void");
+  });
+
+  it("leaves invoices alone when the charge has no invoice", async () => {
+    expect(await statusAfterRefund(null)).toBe("paid");
+  });
+});
+
+describe("customer.subscription.trial_will_end", () => {
+  it("marks the subscription as trialing", async () => {
+    const db = subscribed();
+    await deliver(db, "customer.subscription.trial_will_end", { id: "sub_1" });
+    expect(subscriptions(db)[0]?.status).toBe("trialing");
+  });
+});
+
+describe("customer.subscription.created", () => {
+  const created = (metadata: Record<string, string>) => ({
+    id: "sub_new",
+    customer: "cus_new",
+    current_period_start: 1_717_200_000,
+    current_period_end: 1_719_792_000,
+    metadata,
+  });
+
+  async function after(db: Db, metadata: Record<string, string>) {
+    await deliver(db, "customer.subscription.created", created(metadata));
+    return subscriptions(db);
+  }
+
+  it("creates a subscription when metadata names a plan and a user", async () => {
+    const [row] = await after(billing(), { planId: "plan", userId: "ann" });
+    expect(row).toMatchObject({ planId: "plan", userId: "ann", stripeSubscriptionId: "sub_new" });
+    expect(row?.currentPeriodEnd).toEqual(new Date(1_719_792_000_000));
+  });
+
+  it("skips a subscription that already exists", async () => {
+    const db = billing();
+    await after(db, { planId: "plan", userId: "ann" });
+    expect(await after(db, { planId: "plan", userId: "ann" })).toHaveLength(1);
+  });
+
+  it("skips when metadata has no planId", async () => {
+    expect(await after(billing(), { userId: "ann" })).toHaveLength(0);
+  });
+
+  it("skips when metadata has no userId", async () => {
+    expect(await after(billing(), { planId: "plan" })).toHaveLength(0);
+  });
+});
+
+describe("stripe webhook retry logic", () => {
+  const event = { id: "evt_fail", type: "invoice.payment_succeeded" };
+
+  function failures(count: number, db = createTestDb(), error: unknown = new Error("DB connection lost")) {
+    for (let index = 0; index < count; index++) recordStripeFailure(db, event, error);
+    return db;
+  }
+
+  function delayAfter(count: number) {
+    const before = Date.now();
+    const next = eventRow(failures(count), "evt_fail")?.nextRetryAt?.getTime() ?? 0;
+    return next - before;
+  }
+
+  it("records the failed event with its error message", () => {
+    expect(eventRow(failures(1), "evt_fail")).toMatchObject({ errorMessage: "DB connection lost", retryCount: 1 });
+  });
+
+  it("backs off exponentially up to a minute", () => {
+    const delays = [1, 2, 3, 4, 5].map((count) => Math.round(delayAfter(count) / 1000));
+    expect(delays).toEqual([1, 5, 25, 60, 60]);
+  });
+
+  it("marks the event failed after the last retry", () => {
+    expect(eventRow(failures(MAX_STRIPE_RETRIES + 1), "evt_fail")?.status).toBe("failed");
+  });
+
+  it("marks the event retrying while retries remain", () => {
+    expect(eventRow(failures(3), "evt_fail")?.status).toBe("retrying");
+  });
+
+  it("describes a thrown value that is not an Error", () => {
+    const db = failures(1, createTestDb(), "string error");
+    expect(eventRow(db, "evt_fail")?.errorMessage).toBe("Unknown error");
+  });
+
+  it("processes a redelivered event that is still retrying", async () => {
+    const db = failures(2, subscribed());
+    expect(await deliver(db, event.type, paid(), event.id)).toBe("processed");
+  });
+
+  it("leaves a processed event alone when a failure is reported for it", async () => {
+    const db = subscribed();
+    await deliver(db, event.type, paid(), event.id);
+    failures(1, db);
+    expect(eventRow(db, "evt_fail")).toMatchObject({ status: "processed", retryCount: 0 });
+  });
+
+  it("schedules the next retry in the future", () => {
+    expect(delayAfter(3)).toBeGreaterThan(0);
+    expect(delayAfter(3)).toBeLessThanOrEqual(60_000);
+  });
+
+  it("schedules no retry once retries are used up", () => {
+    expect(eventRow(failures(MAX_STRIPE_RETRIES + 1), "evt_fail")?.nextRetryAt).toBeNull();
+  });
+});
+
+describe("duplicate invoice inserts", () => {
+  const row = { amountInCents: 1, currency: "usd", status: "paid" as const, stripeInvoiceId: "in_dup" };
+
+  it("are refused by a unique constraint", () => {
+    const db = billing();
+    db.insert(tables.invoice).values(row).run();
+    expect(() => db.insert(tables.invoice).values(row).run()).toThrow();
+  });
+
+  it("do not hide other database errors", async () => {
+    const db = subscribed();
+    const broken = deliver(db, "invoice.payment_succeeded", paid({ amount_paid: "not a number" }), "evt_broken");
+    await expect(broken).rejects.toThrow();
+    expect(eventRow(db, "evt_broken")).toBeUndefined();
+  });
+
+  it("never happen when two events deliver one invoice at once", async () => {
+    const db = subscribed();
+    await Promise.all([0, 1].map(() => deliver(db, "invoice.payment_succeeded", paid())));
+    expect(invoices(db)).toHaveLength(1);
+  });
+});
