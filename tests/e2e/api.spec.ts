@@ -356,7 +356,7 @@ function adminUserTests(): void {
   });
 }
 
-test.describe("Hono API integration", () => {
+test.describe("API integration", () => {
   test.describe.configure({ mode: "serial" });
 
   test.describe("Health endpoint", () => {
