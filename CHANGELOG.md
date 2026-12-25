@@ -8,6 +8,7 @@ Notable changes to this project. Format: Keep a Changelog.
 
 - Page views are counted with Firebase Analytics once a visitor accepts. Set `PUBLIC_FIREBASE_CONFIG` to turn it on.
 - The daily cleanup deletes abandoned uploads, and sign-in attempts older than 30 days.
+- MIT licence. The brand kit packages keep their own licence.
 
 ### Changed
 

@@ -131,4 +131,8 @@ systemctl start vibekit
 
 ## Licence and credits
 
-The Hyper code in `src/lib/server/vendor/hyper/` is MIT licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Vibekit is [MIT licensed](LICENSE).
+
+The `@hmziqrs/brand-*` packages it installs are not. Under the [hmziq Brand Kit License](https://github.com/hmziqrs/brand/blob/HEAD/LICENSE), personal use is free with a visible credit, and commercial use needs a paid licence.
+
+The Hyper code in `src/lib/server/vendor/hyper/` is MIT licensed by its authors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
