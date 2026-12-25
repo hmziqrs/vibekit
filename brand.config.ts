@@ -18,7 +18,7 @@ export default defineConfig({
     },
     {
       name: "repo",
-      paths: ["scripts", "tests", "vite.config.ts", "drizzle.config.ts", "brand.config.ts"],
+      paths: ["scripts", "tests", "vite.config.ts", "drizzle.config.ts", "playwright.config.ts", "brand.config.ts"],
       rules: ["suppressions"],
       enable: ["comments"],
     },

@@ -2,6 +2,21 @@
 
 Notable changes to this project. Format: Keep a Changelog.
 
+## [Unreleased]
+
+### Added
+
+- Page views are counted with Firebase Analytics once a visitor accepts. Set `PUBLIC_FIREBASE_CONFIG` to turn it on.
+- The daily cleanup deletes abandoned uploads, and sign-in attempts older than 30 days.
+
+### Changed
+
+- Brand kit 0.5.4.
+
+### Removed
+
+- Files, exports, packages and text that nothing used.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
