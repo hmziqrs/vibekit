@@ -2,7 +2,7 @@ export type SniffedType = "audio/mpeg" | "image/gif" | "image/jpeg" | "image/png
 
 type Bytes = number;
 
-export const MEDIA_SIZE_LIMITS: Partial<Record<SniffedType, Bytes>> = {
+const MEDIA_SIZE_LIMITS: Partial<Record<SniffedType, Bytes>> = {
   "audio/mpeg": 20 * 1024 * 1024,
   "video/mp4": 50 * 1024 * 1024,
 };

@@ -144,7 +144,6 @@ describe("Integration token encryption", () => {
   it("should have encryptToken and decryptToken functions", async () => {
     const mod = await import("#lib/server/integrations/service.ts");
     expect(typeof mod.createIntegration).toBe("function");
-    expect(typeof mod.updateIntegrationTokens).toBe("function");
   });
 
   it("should have crypto helpers for token encryption", async () => {

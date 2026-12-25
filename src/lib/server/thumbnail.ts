@@ -1,7 +1,7 @@
 import { transformImage } from "#lib/server/image-variants.server.ts";
 import type { StorageClient } from "#lib/server/services/types.ts";
 
-export interface ThumbnailOptions {
+interface ThumbnailOptions {
   height?: number;
   quality?: number;
   width?: number;
@@ -40,12 +40,4 @@ export async function generateThumbnail(
     contentType: thumbnail.contentType,
   });
   return { key, url: `/cdn/blog/${key}` };
-}
-
-export function getThumbnailSizes(): Record<string, ThumbnailOptions> {
-  return {
-    large: { height: 400, quality: 85, width: 400 },
-    medium: { height: 200, quality: 80, width: 200 },
-    small: { height: 100, quality: 75, width: 100 },
-  };
 }

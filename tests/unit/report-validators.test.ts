@@ -1,4 +1,4 @@
-import { createReportSchema, resolveReportSchema } from "#lib/validators/report.ts";
+import { createReportSchema } from "#lib/validators/report.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("create report schema", () => {
@@ -89,62 +89,5 @@ describe("create report schema", () => {
       reason: "spam",
     });
     expect(result.description).toBe("spaced content");
-  });
-});
-
-describe("resolve report schema", () => {
-  it("validates resolved status with note", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Content removed and user warned",
-      status: "resolved",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("validates dismissed status with note", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Not a violation",
-      status: "dismissed",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("rejects invalid status", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Some note",
-      status: "pending",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects missing resolutionNote", () => {
-    const result = resolveReportSchema.safeParse({
-      status: "resolved",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects empty resolutionNote", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "",
-      status: "resolved",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects note over 500 chars", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "x".repeat(501),
-      status: "resolved",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("trims resolution note whitespace", () => {
-    const result = resolveReportSchema.parse({
-      resolutionNote: "  some note  ",
-      status: "resolved",
-    });
-    expect(result.resolutionNote).toBe("some note");
   });
 });

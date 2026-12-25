@@ -30,7 +30,7 @@ const SORT_COLUMNS = {
   updatedAt: item.updatedAt,
 } as const;
 
-export interface ItemQuery {
+interface ItemQuery {
   status?: string | undefined;
   search?: string | undefined;
   sort?: string | undefined;
@@ -38,7 +38,7 @@ export interface ItemQuery {
   limit: number;
 }
 
-export interface ItemTarget {
+interface ItemTarget {
   userId: string;
   id: string;
 }

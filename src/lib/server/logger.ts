@@ -13,7 +13,7 @@ function serializeMetadata(metadata: Record<string, unknown>): Record<string, un
   return result;
 }
 
-export interface LogEntry {
+interface LogEntry {
   level: "debug" | "error" | "info" | "warn";
   message: string;
   metadata?: Record<string, unknown>;

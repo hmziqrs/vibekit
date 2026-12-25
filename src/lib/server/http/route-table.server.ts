@@ -13,7 +13,7 @@ export interface Target {
   security: RouteSecurity | undefined;
 }
 
-export interface Lookup {
+interface Lookup {
   method: string;
   pathname: string;
   routeId: string | null;

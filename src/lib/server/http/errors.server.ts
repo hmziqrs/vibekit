@@ -10,7 +10,7 @@ export class ApiError extends HyperError {
   }
 }
 
-export interface ErrorOptions {
+interface ErrorOptions {
   details?: unknown;
   headers?: Record<string, string>;
 }

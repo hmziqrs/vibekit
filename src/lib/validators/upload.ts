@@ -7,10 +7,6 @@ export const createUploadSessionSchema = z.object({
   fileType: z.string().trim().min(1).max(100),
 });
 
-export const chunkUploadSchema = z.object({
-  chunkIndex: z.number().int().min(0),
-});
-
 export const listUploadSessionsSchema = z.object({
   status: z.enum(["complete", "expired", "failed", "pending", "uploading"]).optional(),
 });

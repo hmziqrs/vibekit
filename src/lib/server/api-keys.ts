@@ -1,7 +1,7 @@
 import { apiKey, apiKeyUsageLog } from "#lib/server/db/tables/index.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
-import { and, desc, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 
 const KEY_PREFIX = "vk_live_";
 
@@ -45,7 +45,7 @@ export async function createApiKey(
   return { id, key: fullKey, keyPrefix, name: input.name, scopes: input.scopes };
 }
 
-export const ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
+const ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export class RotationPendingError extends Error {
   override name = "RotationPendingError";
@@ -61,84 +61,6 @@ export function endRotationGrace(db: Db, keyId: string, usedHash: string): void 
     .set({ previousKeyHash: null, previousKeyExpiresAt: null })
     .where(and(eq(apiKey.id, keyId), eq(apiKey.keyHash, usedHash), isNotNull(apiKey.previousKeyHash)))
     .run();
-}
-
-export async function validateApiKey(
-  db: Db,
-  bearerToken: string,
-): Promise<{
-  id: string;
-  keyPrefix: string;
-  name: string;
-  rateLimit: number | null;
-  requestCount: number;
-  scopes: string[];
-  userId: string;
-} | null> {
-  const keyHash = await hashKey(bearerToken);
-
-  const rows = await db.select().from(apiKey).where(liveKeyMatching(keyHash));
-
-  const key = rows[0] as
-    | {
-        expiresAt: Date | null;
-        id: string;
-        keyPrefix: string;
-        name: string;
-        rateLimit: number | null;
-        requestCount: number;
-        scopes: string[];
-        userId: string;
-      }
-    | undefined;
-
-  if (!key) return null;
-
-  if (key.expiresAt && new Date(key.expiresAt) < new Date()) return null;
-  endRotationGrace(db, key.id, keyHash);
-
-  return {
-    id: key.id,
-    keyPrefix: key.keyPrefix,
-    name: key.name,
-    rateLimit: key.rateLimit,
-    requestCount: key.requestCount,
-    scopes: key.scopes,
-    userId: key.userId,
-  };
-}
-
-export async function touchApiKey(db: Db, keyId: string) {
-  await db
-    .update(apiKey)
-    .set({
-      lastUsedAt: new Date(),
-      requestCount: sql`${apiKey.requestCount} + 1`,
-    })
-    .where(eq(apiKey.id, keyId));
-}
-
-export async function logApiKeyUsage(
-  db: Db,
-  input: {
-    apiKeyId: string;
-    endpoint: string;
-    ipAddress?: string;
-    method: string;
-    statusCode: number;
-    userAgent?: string;
-  },
-) {
-  await db.insert(apiKeyUsageLog).values({
-    apiKeyId: input.apiKeyId,
-    createdAt: new Date(),
-    endpoint: input.endpoint,
-    id: uuid(),
-    ipAddress: input.ipAddress ?? null,
-    method: input.method,
-    statusCode: input.statusCode,
-    userAgent: input.userAgent ?? null,
-  });
 }
 
 export async function listApiKeys(db: Db, userId: string) {

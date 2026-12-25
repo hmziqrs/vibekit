@@ -1,4 +1,4 @@
-export const READING_WORDS_PER_MINUTE = 200;
+const READING_WORDS_PER_MINUTE = 200;
 
 export function estimateReadingTime(content: string | null | undefined): number {
   if (!content) return 1;

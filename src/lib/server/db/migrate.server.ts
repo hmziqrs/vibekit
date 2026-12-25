@@ -7,7 +7,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 
 import { openSqlite } from "./client.server.ts";
 
-export type MigrationResult =
+type MigrationResult =
   { kind: "migrated" } | { kind: "adopted"; backupPath: string; damaged: boolean; rows: Record<string, number> };
 
 export class MigrationRefusedError extends Error {

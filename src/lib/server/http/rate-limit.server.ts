@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { rateLimitLog } from "#lib/server/db/tables/gateway.ts";
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean;
   limit: number;
   remaining: number;

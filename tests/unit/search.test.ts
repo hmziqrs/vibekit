@@ -1,49 +1,9 @@
 import { createSqliteSearchAdapter } from "#lib/server/search/adapter-sqlite.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { deleteIndexSchema, indexDocumentSchema, reindexSchema, searchSchema } from "#lib/validators/search.ts";
+import { indexDocumentSchema, reindexSchema } from "#lib/validators/search.ts";
 import { beforeAll, describe, expect, it } from "bun:test";
 
 describe("search Validators", () => {
-  describe("searchSchema", () => {
-    it("validates a valid search query", () => {
-      const result = searchSchema.safeParse({ query: "hello world" });
-      expect(result.success).toBe(true);
-    });
-
-    it("validates with options", () => {
-      const result = searchSchema.safeParse({
-        limit: 10,
-        offset: 0,
-        query: "test",
-        types: ["blog_post"],
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it("rejects empty query", () => {
-      const result = searchSchema.safeParse({ query: "" });
-      expect(result.success).toBe(false);
-    });
-
-    it("rejects query over 500 chars", () => {
-      const result = searchSchema.safeParse({ query: "a".repeat(501) });
-      expect(result.success).toBe(false);
-    });
-
-    it("rejects limit over 100", () => {
-      const result = searchSchema.safeParse({ limit: 101, query: "test" });
-      expect(result.success).toBe(false);
-    });
-
-    it("trims whitespace from query", () => {
-      const result = searchSchema.safeParse({ query: "  test  " });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.query).toBe("test");
-      }
-    });
-  });
-
   describe("indexDocumentSchema", () => {
     it("validates a valid document", () => {
       const result = indexDocumentSchema.safeParse({
@@ -91,21 +51,6 @@ describe("search Validators", () => {
         entityType: "type",
         title: "Title",
       });
-      expect(result.success).toBe(false);
-    });
-  });
-
-  describe("deleteIndexSchema", () => {
-    it("validates deletion params", () => {
-      const result = deleteIndexSchema.safeParse({
-        entityId: "post-1",
-        entityType: "blog_post",
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it("rejects missing fields", () => {
-      const result = deleteIndexSchema.safeParse({ entityId: "post-1" });
       expect(result.success).toBe(false);
     });
   });

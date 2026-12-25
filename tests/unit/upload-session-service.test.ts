@@ -3,11 +3,9 @@ import { eq } from "drizzle-orm";
 
 import { uploadSession, user } from "#lib/server/db/tables/index.ts";
 import {
-  cleanupExpiredSessions,
   completeUploadSession,
   createUploadSession,
   deleteUploadSession,
-  failUploadSession,
   getUploadProgress,
   getUploadSession,
   recordChunk,
@@ -146,28 +144,6 @@ describe("upload-session service", () => {
       await completeUploadSession(db, sessionId, "uploads/video.mp4");
 
       expect(stored()).toMatchObject({ status: "complete", storageKey: "uploads/video.mp4" });
-    });
-  });
-
-  describe("failUploadSession", () => {
-    it("marks the session as failed", async () => {
-      seed();
-
-      await failUploadSession(db, sessionId);
-
-      expect(stored()?.status).toBe("failed");
-    });
-  });
-
-  describe("cleanupExpiredSessions", () => {
-    it("marks only expired sessions", async () => {
-      seed({ expiresAt: new Date(Date.now() - 1000) });
-      seed({ id: "019f1a2b-3c4d-7e5f-8a9b-0c1d2e3f4a5c" });
-
-      await cleanupExpiredSessions(db);
-
-      expect(stored()?.status).toBe("expired");
-      expect(stored("019f1a2b-3c4d-7e5f-8a9b-0c1d2e3f4a5c")?.status).toBe("pending");
     });
   });
 

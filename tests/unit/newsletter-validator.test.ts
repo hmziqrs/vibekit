@@ -1,4 +1,4 @@
-import { subscribeSchema, unsubscribeSchema } from "#lib/validators/newsletter.ts";
+import { subscribeSchema } from "#lib/validators/newsletter.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("subscribeSchema", () => {
@@ -211,27 +211,5 @@ describe("subscribeSchema", () => {
     if (result.success) {
       expect(result.data.name).toBe("Jane Doe");
     }
-  });
-});
-
-describe("unsubscribeSchema", () => {
-  it("accepts token string", () => {
-    const result = unsubscribeSchema.safeParse({ token: "abc123" });
-    expect(result.success).toBe(true);
-  });
-
-  it("accepts empty object (token optional)", () => {
-    const result = unsubscribeSchema.safeParse({});
-    expect(result.success).toBe(true);
-  });
-
-  it("accepts undefined token", () => {
-    const result = unsubscribeSchema.safeParse({ token: undefined });
-    expect(result.success).toBe(true);
-  });
-
-  it("rejects non-string token", () => {
-    const result = unsubscribeSchema.safeParse({ token: 123 });
-    expect(result.success).toBe(false);
   });
 });

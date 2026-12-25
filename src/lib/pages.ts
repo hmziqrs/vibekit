@@ -8,7 +8,7 @@ function socialHref(platform: string): string | undefined {
   return site.socials.find((social) => social.platform === platform)?.href;
 }
 
-export const pagesInput: StandardPagesInput = {
+const pagesInput: StandardPagesInput = {
   siteName: site.name,
   siteUrl: site.url,
   updated: latest?.date ?? "",

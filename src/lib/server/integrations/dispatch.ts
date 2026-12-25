@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 
 const logger = createLogger("dispatch");
 
-export interface DispatchMessage {
+interface DispatchMessage {
   body?: string;
   link?: string;
   title: string;

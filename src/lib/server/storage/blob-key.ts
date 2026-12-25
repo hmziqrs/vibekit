@@ -1,7 +1,7 @@
 const MAX_KEY_LENGTH = 200;
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
 
-export class InvalidBlobKeyError extends Error {
+class InvalidBlobKeyError extends Error {
   constructor() {
     super("Invalid storage key");
     this.name = "InvalidBlobKeyError";

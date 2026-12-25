@@ -5,12 +5,12 @@ import { and, asc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 
 type Milliseconds = number;
 
-export const LEASE_MS: Milliseconds = 60_000;
+const LEASE_MS: Milliseconds = 60_000;
 const BACKOFF_BASE_MS: Milliseconds = 60_000;
 const BACKOFF_MAX_MS: Milliseconds = 3_600_000;
 const JITTER_MS: Milliseconds = 1000;
 
-export interface JobInput {
+interface JobInput {
   name: string;
   payload: Record<string, unknown>;
   runAt?: Date | undefined;
@@ -18,7 +18,7 @@ export interface JobInput {
   maxAttempts?: number | undefined;
 }
 
-export interface Lease {
+interface Lease {
   id: string;
   fence: number;
 }
@@ -121,11 +121,11 @@ export function release(db: Db, lease: Lease): boolean {
   });
 }
 
-export function backoffMs(attempts: number): Milliseconds {
+function backoffMs(attempts: number): Milliseconds {
   return Math.min(BACKOFF_BASE_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS);
 }
 
-export function describeError(error: unknown): string {
+function describeError(error: unknown): string {
   if (!(error instanceof Error)) return "UnknownError";
   const code = (error as { responseCode?: unknown }).responseCode;
   return typeof code === "number" ? `${error.name} ${code}` : error.name;

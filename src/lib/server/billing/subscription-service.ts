@@ -7,14 +7,9 @@ import {
   stripeWebhookEvent,
   usageRecord,
 } from "#lib/server/db/tables/index.ts";
-import { createLogger } from "#lib/server/logger.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, gt, gte, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
-
-import { getStripeClient, reportMeteredUsage } from "./stripe.ts";
-
-const logger = createLogger("billing");
 
 type MetricType = "api_calls" | "requests" | "seats" | "storage";
 
@@ -124,8 +119,6 @@ export function getOrgSubscription(db: Db, orgId: string) {
   return currentSubscription(db, eq(subscription.organizationId, orgId));
 }
 
-export type Subscription = typeof subscription.$inferSelect;
-
 export interface SubscriptionOwner {
   organizationId: string | null;
   userId: string;
@@ -230,59 +223,8 @@ export const blocksOrganizationRemoval = () =>
     ),
   );
 
-export async function createSubscription(
-  db: Db,
-  input: {
-    currentPeriodEnd: Date;
-    currentPeriodStart: Date;
-    organizationId?: string;
-    planId: string;
-    stripeCustomerId?: string;
-    stripePriceId?: string;
-    stripeSubscriptionId?: string;
-    trialEnd?: Date;
-    userId?: string;
-  },
-) {
-  const id = uuid();
-  const status = input.trialEnd ? "trialing" : "active";
-
-  await db.insert(subscription).values({
-    canceledAt: null,
-    currentPeriodEnd: input.currentPeriodEnd,
-    currentPeriodStart: input.currentPeriodStart,
-    id,
-    metadata: null,
-    organizationId: input.organizationId ?? null,
-    planId: input.planId,
-    status,
-    stripeCustomerId: input.stripeCustomerId ?? null,
-    stripePriceId: input.stripePriceId ?? null,
-    stripeSubscriptionId: input.stripeSubscriptionId ?? null,
-    trialEnd: input.trialEnd ?? null,
-    userId: input.userId ?? null,
-  });
-
-  await logSubscriptionEvent(db, {
-    subscriptionId: id,
-    toPlanId: input.planId,
-    type: "created",
-  });
-
-  return getSubscriptionById(db, id);
-}
-
 export function getSubscriptionById(db: Db, subId: string) {
   return Promise.resolve(db.select().from(subscription).where(eq(subscription.id, subId)).get());
-}
-
-export async function updateSubscriptionStatus(db: Db, subId: string, status: string) {
-  await db
-    .update(subscription)
-    .set({
-      status: status as "active" | "canceled" | "incomplete" | "past_due" | "paused" | "trialing",
-    })
-    .where(eq(subscription.id, subId));
 }
 
 export async function cancelSubscription(db: Db, subId: string) {
@@ -385,36 +327,6 @@ async function logSubscriptionEvent(
   });
 }
 
-export async function recordUsage(
-  db: Db,
-  input: {
-    metricType: "api_calls" | "requests" | "seats" | "storage";
-    periodEnd: Date;
-    periodStart: Date;
-    quantity: number;
-    stripeSubscriptionItemId?: string;
-    subscriptionId: string;
-  },
-) {
-  insertUsage(db, input);
-
-  if (input.stripeSubscriptionItemId) {
-    const [sub] = await db.select().from(subscription).where(eq(subscription.id, input.subscriptionId));
-    if (sub?.stripePriceId) {
-      const stripe = getStripeClient(process.env.STRIPE_SECRET_KEY);
-      if (stripe) {
-        await reportMeteredUsage(stripe, {
-          quantity: input.quantity,
-          stripeSubscriptionItemId: input.stripeSubscriptionItemId,
-          timestamp: Math.floor(input.periodStart.getTime() / 1000),
-        }).catch((error: unknown) => {
-          logger.error("Failed to report metered usage to Stripe", { error });
-        });
-      }
-    }
-  }
-}
-
 export function insertUsage(
   db: Db | Transaction,
   input: {
@@ -437,19 +349,6 @@ export function insertUsage(
     .run();
 }
 
-export async function getUsageForPeriod(db: Db, subId: string, periodStart: Date, periodEnd: Date) {
-  return db
-    .select()
-    .from(usageRecord)
-    .where(
-      and(
-        eq(usageRecord.subscriptionId, subId),
-        gte(usageRecord.periodStart, periodStart),
-        lte(usageRecord.periodEnd, periodEnd),
-      ),
-    );
-}
-
 const DEFAULT_PLAN_LIMITS: Record<string, Record<string, number>> = {
   pro: { api_calls: 50_000, storage: 10_000 },
   starter: { api_calls: 1000, storage: 100 },
@@ -465,7 +364,7 @@ interface PlanFeatures {
   overagePricing?: Record<string, number>;
 }
 
-function parsePlanFeatures(planSlug: string, featuresJson: string | null): PlanFeatures {
+function parsePlanFeatures(featuresJson: string | null): PlanFeatures {
   if (featuresJson) {
     try {
       const parsed = JSON.parse(featuresJson);
@@ -483,12 +382,12 @@ function parsePlanFeatures(planSlug: string, featuresJson: string | null): PlanF
 }
 
 function parsePlanLimits(planSlug: string, featuresJson: string | null): Record<string, number> {
-  const features = parsePlanFeatures(planSlug, featuresJson);
+  const features = parsePlanFeatures(featuresJson);
   return features.limits ?? DEFAULT_PLAN_LIMITS[planSlug] ?? {};
 }
 
 function parseOveragePricing(planSlug: string, featuresJson: string | null): Record<string, number> {
-  const features = parsePlanFeatures(planSlug, featuresJson);
+  const features = parsePlanFeatures(featuresJson);
   return features.overagePricing ?? DEFAULT_OVERAGE_PRICING[planSlug] ?? {};
 }
 
@@ -556,19 +455,6 @@ export function usageLimitOf(
     overageRateInCents,
     overageUnits,
   };
-}
-
-export async function checkUsageLimit(
-  db: Db,
-  input: {
-    metricType: "api_calls" | "requests" | "seats" | "storage";
-    periodEnd: Date;
-    periodStart: Date;
-    userId: string;
-  },
-): Promise<UsageLimitResult> {
-  const sub = await getUserSubscription(db, input.userId);
-  return sub ? usageLimitOf(db, sub, input) : NO_LIMIT;
 }
 
 export function getBillingOverview(db: Db) {
@@ -745,21 +631,4 @@ export async function redeemCoupon(db: Db, code: string, userId: string) {
 
   if (refusal) return { error: refusal, redeemed: false };
   return { coupon: c, redeemed: true };
-}
-
-export function calculateTax(input: { amountInCents: number; taxInclusive: boolean; taxRate: number | null }): {
-  taxAmountInCents: number;
-  totalInCents: number;
-} {
-  if (!input.taxRate || input.taxRate <= 0) {
-    return { taxAmountInCents: 0, totalInCents: input.amountInCents };
-  }
-
-  if (input.taxInclusive) {
-    const taxAmountInCents = Math.round((input.amountInCents * input.taxRate) / (10_000 + input.taxRate));
-    return { taxAmountInCents, totalInCents: input.amountInCents };
-  }
-
-  const taxAmountInCents = Math.round((input.amountInCents * input.taxRate) / 10_000);
-  return { taxAmountInCents, totalInCents: input.amountInCents + taxAmountInCents };
 }

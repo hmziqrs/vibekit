@@ -1,8 +1,8 @@
 import { ApiError } from "#lib/server/http/errors.server.ts";
 
-export type Role = "user" | "admin";
+type Role = "user" | "admin";
 
-export interface AnonymousPrincipal {
+interface AnonymousPrincipal {
   kind: "anonymous";
   rejectedKey?: boolean;
 }

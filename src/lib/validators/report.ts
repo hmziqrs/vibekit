@@ -7,14 +7,4 @@ export const createReportSchema = z.object({
   reason: z.enum(["harassment", "inappropriate", "misinformation", "other", "spam"]),
 });
 
-export const resolveReportSchema = z.object({
-  resolutionNote: z
-    .string()
-    .trim()
-    .min(1, "Resolution note is required")
-    .max(500, "Note must be at most 500 characters"),
-  status: z.enum(["resolved", "dismissed"]),
-});
-
 export type CreateReportInput = z.infer<typeof createReportSchema>;
-export type ResolveReportInput = z.infer<typeof resolveReportSchema>;

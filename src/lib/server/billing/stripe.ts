@@ -23,20 +23,6 @@ export function getStripeClient(secretKey?: string): Stripe | null {
   return _stripe;
 }
 
-export function resetStripeClient(): void {
-  _stripe = null;
-  _cachedKey = null;
-}
-
-export function isSameOrigin(url: string, origin: string): boolean {
-  try {
-    const parsed = new URL(url, origin);
-    return parsed.origin === origin;
-  } catch {
-    return false;
-  }
-}
-
 export function isSafeRedirectUrl(url: string): boolean {
   const isRelative = url.startsWith("/") && !url.startsWith("//");
   return isRelative;
@@ -118,46 +104,6 @@ export async function createBillingPortalSession(
   }
 }
 
-export async function createCustomer(
-  stripe: Stripe,
-  input: { email: string; idempotencyKey?: string; name?: string; userId: string },
-) {
-  try {
-    const customer = await stripe.customers.create(
-      {
-        email: input.email,
-        metadata: { userId: input.userId },
-        name: input.name,
-      },
-      input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined,
-    );
-
-    return { customerId: customer.id };
-  } catch (error) {
-    throw new StripeApiError("Failed to create Stripe customer", error);
-  }
-}
-
-export async function listPaymentMethods(stripe: Stripe, customerId: string) {
-  try {
-    const methods = await stripe.paymentMethods.list({
-      customer: customerId,
-      type: "card",
-    });
-
-    return methods.data.map((pm) => ({
-      brand: pm.card?.brand ?? null,
-      expiryMonth: pm.card?.exp_month ?? null,
-      expiryYear: pm.card?.exp_year ?? null,
-      id: pm.id,
-      last4: pm.card?.last4 ?? null,
-      type: pm.type === "card" ? ("card" as const) : ("bank_transfer" as const),
-    }));
-  } catch (error) {
-    throw new StripeApiError("Failed to list payment methods", error);
-  }
-}
-
 export async function verifyWebhookSignature(
   stripe: Stripe,
   input: { body: string | Buffer; signature: string; webhookSecret: string },
@@ -227,26 +173,5 @@ export async function reactivateStripeSubscription(stripe: Stripe, stripeSubscri
     return { cancelAtPeriodEnd: updated.cancel_at_period_end };
   } catch (error) {
     throw new StripeApiError("Failed to reactivate Stripe subscription", error);
-  }
-}
-
-export async function reportMeteredUsage(
-  stripe: Stripe,
-  input: { quantity: number; stripeSubscriptionItemId: string; timestamp: number },
-) {
-  try {
-    const { createUsageRecord } = stripe.subscriptionItems as unknown as {
-      createUsageRecord: (
-        id: string,
-        params: { action: string; quantity: number; timestamp: number },
-      ) => Promise<unknown>;
-    };
-    return await createUsageRecord(input.stripeSubscriptionItemId, {
-      action: "set",
-      quantity: input.quantity,
-      timestamp: input.timestamp,
-    });
-  } catch (error) {
-    throw new StripeApiError("Failed to report metered usage to Stripe", error);
   }
 }

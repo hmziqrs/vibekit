@@ -1,14 +1,14 @@
 export const DEFAULT_BODY_LIMIT_BYTES = 1_048_576;
 export const UPLOAD_BODY_LIMIT_BYTES = 54_525_952;
-export const READ_TIMEOUT_MS = 10_000;
-export const WRITE_TIMEOUT_MS = 15_000;
+const READ_TIMEOUT_MS = 10_000;
+const WRITE_TIMEOUT_MS = 15_000;
 export const LONG_TIMEOUT_MS = 25_000;
 
 const ACCESS_KINDS = ["public", "session", "session-or-key", "admin", "signed:stripe", "signed:unsubscribe"] as const;
 
 export type Access = (typeof ACCESS_KINDS)[number];
 
-export interface RateLimitRule {
+interface RateLimitRule {
   name: string;
   limit: number;
   windowMs: number;

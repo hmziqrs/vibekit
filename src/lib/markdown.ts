@@ -53,4 +53,4 @@ export function renderAndSanitize(raw: string): string {
   return sanitizeHtml(highlighted);
 }
 
-export { escapeHtml, highlightCodeBlocks, renderMarkdown, sanitizeHtml };
+export { escapeHtml, highlightCodeBlocks, sanitizeHtml };

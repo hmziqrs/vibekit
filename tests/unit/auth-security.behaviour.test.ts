@@ -4,8 +4,8 @@ import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { createAuth } from "#lib/domains/auth/instance.server.ts";
-import { recordFailedAttempt } from "#lib/server/auth-lockout.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
+import { failAttempt } from "#root/tests/helpers/failed-attempt.ts";
 import { EmailService } from "#lib/server/email/index.ts";
 import { renderSecurityAlert, type SecurityAlertData } from "#lib/server/email/templates/security-alert.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
@@ -30,8 +30,8 @@ function attemptsFor(email: string) {
   return deps.db.select().from(tables.loginAttempt).where(eq(tables.loginAttempt.id, email)).get();
 }
 
-async function lockMinutes(email: string) {
-  await recordFailedAttempt(deps.db, email);
+function lockMinutes(email: string) {
+  failAttempt(deps.db, email);
   return Math.round(((attemptsFor(email)?.lockedUntil?.getTime() ?? 0) - Date.now()) / 60_000);
 }
 
@@ -144,16 +144,16 @@ describe("brute-force lockout", () => {
 });
 
 describe("login_attempt table", () => {
-  it("counts attempts per address", async () => {
+  it("counts attempts per address", () => {
     const email = "schema@example.com";
-    await recordFailedAttempt(deps.db, email);
-    await recordFailedAttempt(deps.db, email);
+    failAttempt(deps.db, email);
+    failAttempt(deps.db, email);
     expect(attemptsFor(email)).toMatchObject({ id: email, attemptCount: 2, lockedUntil: null });
   });
 
-  it("stores the lock end and the last attempt time", async () => {
+  it("stores the lock end and the last attempt time", () => {
     const email = "columns@example.com";
-    for (let count = 0; count < 5; count++) await recordFailedAttempt(deps.db, email);
+    for (let count = 0; count < 5; count++) failAttempt(deps.db, email);
     const row = attemptsFor(email);
     expect(row?.lockedUntil).toBeInstanceOf(Date);
     expect(row?.lastAttemptAt).toBeInstanceOf(Date);
@@ -161,16 +161,16 @@ describe("login_attempt table", () => {
 });
 
 describe("progressive backoff", () => {
-  it("starts at five minutes on the fifth failure", async () => {
+  it("starts at five minutes on the fifth failure", () => {
     const email = "base@example.com";
-    for (let count = 0; count < 4; count++) await recordFailedAttempt(deps.db, email);
-    expect(await lockMinutes(email)).toBe(5);
+    for (let count = 0; count < 4; count++) failAttempt(deps.db, email);
+    expect(lockMinutes(email)).toBe(5);
   });
 
-  it("doubles with each further failure", async () => {
+  it("doubles with each further failure", () => {
     const email = "double@example.com";
-    for (let count = 0; count < 5; count++) await recordFailedAttempt(deps.db, email);
-    expect([await lockMinutes(email), await lockMinutes(email)]).toEqual([10, 20]);
+    for (let count = 0; count < 5; count++) failAttempt(deps.db, email);
+    expect([lockMinutes(email), lockMinutes(email)]).toEqual([10, 20]);
   });
 });
 

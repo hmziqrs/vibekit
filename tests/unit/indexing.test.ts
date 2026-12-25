@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { blogPost, item, searchContent, user } from "#lib/server/db/tables/index.ts";
-import { indexBlogPost, indexItem } from "#lib/server/search/indexer.ts";
+import { blogPost, searchContent, user } from "#lib/server/db/tables/index.ts";
+import { indexBlogPost } from "#lib/server/search/indexer.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();
@@ -47,27 +47,5 @@ describe("blog documents", () => {
 
   it.each(["draft", "scheduled", "archived"] as const)("does not index a %s post", async (status) => {
     expect(await post({ id: status, status })).toBeUndefined();
-  });
-});
-
-describe("item documents", () => {
-  async function row(id: string, description: string | null, status: "active" | "archived" = "active") {
-    db.insert(item).values({ id, userId: "author", name: "Test Item", description, status }).run();
-    await indexItem(db, id);
-    return document(id);
-  }
-
-  it("indexes name, description and status", async () => {
-    const indexed = await row("item-1", "A test item");
-    expect(indexed).toMatchObject({ entityType: "item", title: "Test Item", content: "A test item" });
-    expect(JSON.parse(String(indexed?.metadata))).toMatchObject({ status: "active" });
-  });
-
-  it("stores empty content for a null description", async () => {
-    expect((await row("item-2", null))?.content).toBe("");
-  });
-
-  it("does not index an archived item", async () => {
-    expect(await row("item-3", "old", "archived")).toBeUndefined();
   });
 });

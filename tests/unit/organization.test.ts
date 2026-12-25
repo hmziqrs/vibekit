@@ -1,5 +1,5 @@
 import { acceptInvitation, inviteMember } from "#lib/domains/orgs/invitations.server.ts";
-import { getPermissions, hasPermission, ORG_ACTIONS } from "#lib/permissions.ts";
+import { hasPermission, ORG_ACTIONS } from "#lib/permissions.ts";
 import {
   createOrganizationSchema,
   inviteMemberSchema,
@@ -177,7 +177,7 @@ describe("transferring ownership", () => {
 
 describe("organization role hierarchy", () => {
   it("owner can do everything", () => {
-    expect(getPermissions("owner").toSorted()).toEqual([...ORG_ACTIONS].toSorted());
+    expect(ORG_ACTIONS.filter((action) => !hasPermission("owner", action))).toEqual([]);
   });
 
   it("admin can manage members but not transfer", () => {

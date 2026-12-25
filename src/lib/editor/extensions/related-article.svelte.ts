@@ -2,7 +2,7 @@ import RelatedArticleView from "#lib/editor/nodeviews/related-article-view.svelt
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface RelatedArticleOptions {
+interface RelatedArticleOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

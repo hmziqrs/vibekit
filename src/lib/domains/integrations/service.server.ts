@@ -27,7 +27,7 @@ const logger = createLogger("integrations");
 const MASK = "••••••••";
 const SETTINGS_PAGE = "/app/settings/integrations";
 
-export interface IntegrationContext {
+interface IntegrationContext {
   db: Db;
   env: Pick<Env, "origin" | "providerEnv">;
 }

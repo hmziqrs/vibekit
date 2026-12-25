@@ -4,7 +4,7 @@ import { Suggestion } from "@tiptap/suggestion";
 import { slashItems, type SlashMenuItem } from "#lib/editor/slash-items.ts";
 import { SlashPopup } from "#lib/editor/slash-popup.ts";
 
-export interface SlashCommandOptions {
+interface SlashCommandOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

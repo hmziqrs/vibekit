@@ -53,7 +53,7 @@ export function listMedia(storage: StorageClient, query: MediaQuery): Promise<Li
   return collect(storage, query, []);
 }
 
-export function requireMediaKey(key: string): string {
+function requireMediaKey(key: string): string {
   const parsed = parseBlobKey(key);
   if (parsed === null) throw new BadRequestError("Invalid media key");
   return parsed;
@@ -71,7 +71,7 @@ export async function deleteMedia(storage: StorageClient, keys: string[]): Promi
   await Promise.all(keys.map(requireMediaKey).map((key) => removeWithVariants(storage, key)));
 }
 
-export interface Requester {
+interface Requester {
   userId: string;
   role: "admin" | "user";
 }

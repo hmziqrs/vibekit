@@ -16,7 +16,7 @@ export { createNotification, getNotificationPreferences, isEmailEnabled } from "
 export { setNotificationPreference } from "#lib/server/notifications.ts";
 export { getUserPushSubscriptions, sendPushNotification, subscribeToPush } from "#lib/server/push.ts";
 
-export interface ListFilters {
+interface ListFilters {
   type?: string | undefined;
   read?: string | undefined;
   archived?: string | undefined;

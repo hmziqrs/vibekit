@@ -48,14 +48,3 @@ export async function decryptToken(encrypted: string): Promise<string> {
 
   return new TextDecoder().decode(decrypted);
 }
-
-export function isEncrypted(value: string): boolean {
-  const parts = value.split(":");
-  if (parts.length !== 2) return false;
-  try {
-    for (const part of parts) atob(part);
-    return true;
-  } catch {
-    return false;
-  }
-}

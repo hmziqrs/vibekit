@@ -30,7 +30,7 @@ describe("POST /api/admin/cleanup", () => {
     expect(body).toMatchObject({
       announcements: { activated: 0, deactivated: 0 },
       expiredBans: 1,
-      purged: { apiKeys: 0, items: 1, oAuthStates: 0, organizations: 0, posts: 0 },
+      purged: { apiKeys: 0, items: 1, loginAttempts: 0, oAuthStates: 0, organizations: 0, posts: 0, uploads: 0 },
     });
     expect(Number.isNaN(Date.parse(body.cutoff))).toBe(false);
     expect(deps.db.select().from(user).where(eq(user.id, banned)).get()?.status).toBe("active");

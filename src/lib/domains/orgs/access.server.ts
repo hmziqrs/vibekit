@@ -5,9 +5,9 @@ import { organization, organizationMember, team, teamMember } from "#lib/server/
 import { ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { hasPermission, hasTeamPermission, type OrgAction, type TeamAction } from "#lib/server/permissions.ts";
 
-export type Organization = typeof organization.$inferSelect;
-export type Membership = typeof organizationMember.$inferSelect;
-export type Team = typeof team.$inferSelect;
+type Organization = typeof organization.$inferSelect;
+type Membership = typeof organizationMember.$inferSelect;
+type Team = typeof team.$inferSelect;
 
 export interface OrgContext {
   userId: string;
@@ -20,7 +20,7 @@ export interface TeamContext extends OrgContext {
   teamMembership: typeof teamMember.$inferSelect | null;
 }
 
-export interface OrgTarget {
+interface OrgTarget {
   userId: string;
   orgId: string;
 }

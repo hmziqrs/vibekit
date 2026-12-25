@@ -7,21 +7,31 @@ import {
   auditLog,
   blogPost,
   item,
+  loginAttempt,
   oauthState,
   organization,
   subscription,
   user,
 } from "#lib/server/db/tables/index.ts";
 import { cleanupExpiredOAuthStates } from "#lib/server/integrations/oauth.ts";
+import { purgeAbandonedUploads } from "#lib/server/upload-session.ts";
 import { and, eq, isNotNull, lt, lte, notInArray } from "drizzle-orm";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface CleanupResult {
+interface CleanupResult {
   cutoff: string;
   announcements: { activated: number; deactivated: number };
   expiredBans: number;
-  purged: { apiKeys: number; items: number; oAuthStates: number; organizations: number; posts: number };
+  purged: {
+    apiKeys: number;
+    items: number;
+    loginAttempts: number;
+    oAuthStates: number;
+    organizations: number;
+    posts: number;
+    uploads: number;
+  };
 }
 
 function purgePosts(db: Db, cutoff: Date): number {
@@ -97,6 +107,12 @@ function purgeApiKeys(db: Db, now: Date): number {
   ).length;
 }
 
+function purgeLoginAttempts(db: Db, cutoff: Date): number {
+  return transact(db, (tx) =>
+    tx.delete(loginAttempt).where(lt(loginAttempt.lastAttemptAt, cutoff)).returning({ id: loginAttempt.id }).all(),
+  ).length;
+}
+
 function toggleAnnouncements(db: Db, now: Date): CleanupResult["announcements"] {
   return transact(db, (tx) => {
     const activated = tx
@@ -128,12 +144,14 @@ export async function runCleanup(db: Db, now = new Date()): Promise<CleanupResul
   const organizations = purgeOrganizations(db, cutoff);
   const expiredBans = expireBans(db, now);
   const apiKeys = purgeApiKeys(db, now);
+  const loginAttempts = purgeLoginAttempts(db, cutoff);
   const announcements = toggleAnnouncements(db, now);
   const oAuthStates = await purgeOAuthStates(db);
+  const uploads = await purgeAbandonedUploads(db, now);
   return {
     cutoff: cutoff.toISOString(),
     announcements,
     expiredBans,
-    purged: { apiKeys, items, oAuthStates, organizations, posts },
+    purged: { apiKeys, items, loginAttempts, oAuthStates, organizations, posts, uploads },
   };
 }

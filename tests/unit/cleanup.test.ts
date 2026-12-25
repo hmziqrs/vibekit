@@ -82,7 +82,7 @@ describe("runCleanup", () => {
       cutoff: "2030-05-02T00:00:00.000Z",
       announcements: { activated: 1, deactivated: 1 },
       expiredBans: 1,
-      purged: { apiKeys: 1, items: 1, oAuthStates: 1, organizations: 1, posts: 1 },
+      purged: { apiKeys: 1, items: 1, loginAttempts: 0, oAuthStates: 1, organizations: 1, posts: 1, uploads: 0 },
     });
     expect(ids(db.select().from(blogPost).all())).toEqual(["recent"]);
     expect(ids(db.select().from(item).all())).toEqual(["recent"]);

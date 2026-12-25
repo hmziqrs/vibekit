@@ -45,36 +45,6 @@ export async function indexBlogPost(db: Db, postId: string): Promise<void> {
   await getAdapter(db).index(document);
 }
 
-export async function indexItem(db: Db, itemId: string): Promise<void> {
-  const rows = await db
-    .select({
-      description: item.description,
-      id: item.id,
-      name: item.name,
-      status: item.status,
-      deletedAt: item.deletedAt,
-    })
-    .from(item)
-    .where(eq(item.id, itemId))
-    .limit(1);
-
-  const row = rows[0];
-  if (!row || row.deletedAt || row.status === "archived") {
-    await deindexEntity(db, itemId, "item");
-    return;
-  }
-
-  const document: SearchDocument = {
-    content: row.description ?? "",
-    entityId: row.id,
-    entityType: "item",
-    metadata: { status: row.status },
-    title: row.name,
-  };
-
-  await getAdapter(db).index(document);
-}
-
 export async function deindexEntity(db: Db, entityId: string, entityType: string): Promise<void> {
   await getAdapter(db).delete(entityId, entityType);
 }

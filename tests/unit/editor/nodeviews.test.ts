@@ -1,4 +1,4 @@
-import { getEmbedUrl, detectEmbedProvider, isGistProvider } from "#lib/editor/utils/detect-embed-provider.ts";
+import { getEmbedUrl, detectEmbedProvider } from "#lib/editor/utils/detect-embed-provider.ts";
 import { describe, expect, it } from "bun:test";
 
 describe(detectEmbedProvider, () => {
@@ -92,17 +92,5 @@ describe(getEmbedUrl, () => {
   it("preserves file parameter in Gist embed URL", () => {
     const result = getEmbedUrl("https://gist.github.com/user/abc123?file=main.ts");
     expect(result).toContain(".js?file=main.ts");
-  });
-});
-
-describe(isGistProvider, () => {
-  it("returns true for gist provider", () => {
-    const provider = detectEmbedProvider("https://gist.github.com/user/abc123");
-    expect(provider && isGistProvider(provider)).toBe(true);
-  });
-
-  it("returns false for non-gist provider", () => {
-    const provider = detectEmbedProvider("https://www.youtube.com/watch?v=test");
-    expect(provider && isGistProvider(provider)).toBe(false);
   });
 });

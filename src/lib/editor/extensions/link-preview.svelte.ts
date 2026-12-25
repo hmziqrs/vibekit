@@ -2,7 +2,7 @@ import LinkPreviewView from "#lib/editor/nodeviews/link-preview-view.svelte";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface LinkPreviewOptions {
+interface LinkPreviewOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

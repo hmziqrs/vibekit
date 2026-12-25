@@ -9,7 +9,7 @@ import type { Principal } from "#lib/server/http/principal.server.ts";
 type Auth = ReturnType<typeof createAuth>;
 type AuthResult = Auth["$Infer"]["Session"];
 
-export interface ResolvedPrincipal {
+interface ResolvedPrincipal {
   principal: Principal;
   session?: AuthResult["session"];
   user?: AuthResult["user"];

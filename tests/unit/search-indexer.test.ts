@@ -5,7 +5,6 @@ import { blogPost, item, searchContent, user } from "#lib/server/db/tables/index
 import {
   deindexEntity,
   indexBlogPost,
-  indexItem,
   indexUser,
   reindexAllBlogPosts,
   reindexAllItems,
@@ -104,37 +103,11 @@ describe("indexBlogPost", () => {
   });
 });
 
-describe("indexItem", () => {
-  it("indexes an active item", async () => {
-    addItem("item-1", "active", "A useful tool");
-
-    await indexItem(db, "item-1");
-
-    expect(indexed("item")[0]).toMatchObject({ entityId: "item-1", title: "Name item-1", content: "A useful tool" });
-  });
-
-  it("skips archived items", async () => {
-    addItem("item-2", "archived", "Old tool");
-
-    await indexItem(db, "item-2");
-
-    expect(indexed("item")).toHaveLength(0);
-  });
-
-  it("indexes a missing description as empty content", async () => {
-    addItem("item-3", "active");
-
-    await indexItem(db, "item-3");
-
-    expect(indexed("item")[0]?.content).toBe("");
-  });
-});
-
 describe("deindexEntity", () => {
   it("removes only the row with that id and type", async () => {
     addItem("same", "active");
     addPost("same", "published");
-    await indexItem(db, "same");
+    await reindexAllItems(db);
     await indexBlogPost(db, "same");
 
     await deindexEntity(db, "same", "blog_post");
@@ -159,7 +132,7 @@ describe("reindexing", () => {
     addItem("i2", "archived");
 
     expect(await reindexAllItems(db)).toBe(1);
-    expect(indexed("item").map((row) => row.entityId)).toEqual(["i1"]);
+    expect(indexed("item")).toMatchObject([{ entityId: "i1", title: "Name i1", content: "" }]);
   });
 
   it("indexes all users", async () => {

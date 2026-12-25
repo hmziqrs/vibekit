@@ -57,9 +57,6 @@ export const updatePostSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
 });
 
-export type CreatePostInput = z.infer<typeof createPostSchema>;
-export type UpdatePostInput = z.infer<typeof updatePostSchema>;
-
 export const createSeriesSchema = z.object({
   coverImageUrl: z.string().url().optional().nullable(),
   description: z.string().max(1000).trim().optional().nullable(),
@@ -129,8 +126,3 @@ export const linkPreviewSchema = z.object({
       }
     }, "URL must not point to internal or private addresses"),
 });
-
-export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;
-export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>;
-export type CreateSectionInput = z.infer<typeof createSectionSchema>;
-export type UpdateSectionInput = z.infer<typeof updateSectionSchema>;

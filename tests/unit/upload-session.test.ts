@@ -1,7 +1,7 @@
 import { user } from "#lib/server/db/tables/index.ts";
 import { createUploadSession, getUploadProgress } from "#lib/server/upload-session.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { chunkUploadSchema, createUploadSessionSchema, listUploadSessionsSchema } from "#lib/validators/upload.ts";
+import { createUploadSessionSchema, listUploadSessionsSchema } from "#lib/validators/upload.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("upload Session Validators", () => {
@@ -77,23 +77,6 @@ describe("upload Session Validators", () => {
       if (result.success) {
         expect(result.data.fileName).toBe("test.mp4");
       }
-    });
-  });
-
-  describe("chunkUploadSchema", () => {
-    it("validates valid chunk index", () => {
-      const result = chunkUploadSchema.safeParse({ chunkIndex: 0 });
-      expect(result.success).toBe(true);
-    });
-
-    it("validates large chunk index", () => {
-      const result = chunkUploadSchema.safeParse({ chunkIndex: 999 });
-      expect(result.success).toBe(true);
-    });
-
-    it("rejects negative chunk index", () => {
-      const result = chunkUploadSchema.safeParse({ chunkIndex: -1 });
-      expect(result.success).toBe(false);
     });
   });
 

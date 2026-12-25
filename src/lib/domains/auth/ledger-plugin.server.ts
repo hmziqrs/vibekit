@@ -14,7 +14,7 @@ import { clientAddressOf } from "#lib/server/http/principal.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { isNewDevice, writeSecurityEvent } from "#lib/server/services/security-events.ts";
 
-export interface LedgerDeps {
+interface LedgerDeps {
   db: Db;
   email: AlertSender;
 }

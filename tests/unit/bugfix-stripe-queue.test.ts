@@ -1,14 +1,12 @@
-import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { changePlan, setDefaultPaymentMethod, type Billing } from "#lib/domains/billing/service.server.ts";
-import { getStripeClient, resetStripeClient } from "#lib/server/billing/stripe.ts";
+import { getStripeClient } from "#lib/server/billing/stripe.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const KEY = "sk_test_vibekit";
-
-afterEach(() => resetStripeClient());
 
 function client() {
   const stripe = getStripeClient(KEY);
@@ -60,12 +58,6 @@ describe("Stripe client key caching", () => {
     const first = client();
     expect(client()).toBe(first);
     expect(getStripeClient("sk_test_other")).not.toBe(first);
-  });
-
-  it("builds a new client after a reset", () => {
-    const first = client();
-    resetStripeClient();
-    expect(client()).not.toBe(first);
   });
 });
 

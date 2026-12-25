@@ -1,5 +1,5 @@
 import { hasScope, hashKey } from "#lib/server/api-keys.ts";
-import { createApiKeySchema, updateApiKeySchema, rotateApiKeySchema, API_KEY_SCOPES } from "#lib/validators/api-key.ts";
+import { createApiKeySchema, updateApiKeySchema, API_KEY_SCOPES } from "#lib/validators/api-key.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createApiKeySchema", () => {
@@ -118,18 +118,6 @@ describe("updateApiKeySchema", () => {
   it("rejects empty object", () => {
     const result = updateApiKeySchema.safeParse({});
     expect(result.success).toBeTruthy();
-  });
-});
-
-describe("rotateApiKeySchema", () => {
-  it("validates correct input", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "key-123" });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("rejects empty id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "" });
-    expect(result.success).toBeFalsy();
   });
 });
 

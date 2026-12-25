@@ -15,20 +15,3 @@ export function formatTimeAgo(dateStr: string): string {
   if (days < 30) return time_days_ago({ count: days });
   return formatDate(dateStr);
 }
-
-export function notificationTypeColor(type: string): string {
-  switch (type) {
-    case "success": {
-      return "text-success";
-    }
-    case "warning": {
-      return "text-warning";
-    }
-    case "error": {
-      return "text-destructive";
-    }
-    default: {
-      return "text-brand";
-    }
-  }
-}

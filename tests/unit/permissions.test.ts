@@ -1,43 +1,5 @@
-import {
-  getPermissions,
-  getRoleLevel,
-  getTeamPermissions,
-  hasPermission,
-  hasTeamPermission,
-  ORG_ACTIONS,
-  TEAM_ACTIONS,
-} from "#lib/permissions.ts";
+import { hasPermission, hasTeamPermission, TEAM_ACTIONS } from "#lib/permissions.ts";
 import { describe, expect, it } from "bun:test";
-
-describe("permission matrix completeness", () => {
-  it("owner has a permission set", () => {
-    expect(getPermissions("owner").length).toBeGreaterThan(0);
-  });
-
-  it("admin has a permission set", () => {
-    expect(getPermissions("admin").length).toBeGreaterThan(0);
-  });
-
-  it("member has a permission set", () => {
-    expect(getPermissions("member").length).toBeGreaterThan(0);
-  });
-
-  it("viewer has a permission set", () => {
-    expect(getPermissions("viewer").length).toBeGreaterThan(0);
-  });
-
-  it("owner has all actions", () => {
-    expect(getPermissions("owner")).toHaveLength(ORG_ACTIONS.length);
-  });
-
-  it("admin has more permissions than member", () => {
-    expect(getPermissions("admin").length).toBeGreaterThan(getPermissions("member").length);
-  });
-
-  it("member and viewer have same permission count", () => {
-    expect(getPermissions("member")).toHaveLength(getPermissions("viewer").length);
-  });
-});
 
 describe("owner permissions", () => {
   it("can read org", () => {
@@ -203,41 +165,6 @@ describe("viewer permissions", () => {
   });
 });
 
-describe("role hierarchy", () => {
-  it("owner has highest level", () => {
-    expect(getRoleLevel("owner")).toBeGreaterThan(getRoleLevel("admin"));
-  });
-
-  it("admin has higher level than member", () => {
-    expect(getRoleLevel("admin")).toBeGreaterThan(getRoleLevel("member"));
-  });
-
-  it("member has higher level than viewer", () => {
-    expect(getRoleLevel("member")).toBeGreaterThan(getRoleLevel("viewer"));
-  });
-
-  it("viewer has lowest non-zero level", () => {
-    expect(getRoleLevel("viewer")).toBeGreaterThan(0);
-  });
-
-  it("owner has level 4", () => {
-    expect(getRoleLevel("owner")).toBe(4);
-  });
-});
-
-describe(getPermissions, () => {
-  it("returns valid actions for admin", () => {
-    const perms = getPermissions("admin");
-    expect(perms.length).toBeGreaterThan(0);
-  });
-
-  it("returns only known actions", () => {
-    const perms = getPermissions("admin");
-    const knownSet = new Set(ORG_ACTIONS);
-    expect(perms.every((p) => knownSet.has(p))).toBe(true);
-  });
-});
-
 describe("team permission checks", () => {
   it("org owner can perform any team action without team role", () => {
     const results = TEAM_ACTIONS.map((action) => hasTeamPermission("owner", null, action));
@@ -281,26 +208,5 @@ describe("team permission checks", () => {
   it("team lead role adds permissions on top of org member", () => {
     expect(hasTeamPermission("member", "lead", "team.delete")).toBe(false);
     expect(hasTeamPermission("member", "lead", "team.settings.read")).toBe(true);
-  });
-});
-
-describe("team permission listing", () => {
-  it("combines org and team role permissions", () => {
-    const perms = getTeamPermissions("member", "lead");
-    expect(perms).toContain("team.settings.update");
-    expect(perms).toContain("team.read");
-    expect(perms).not.toContain("team.delete");
-  });
-
-  it("returns only org permissions when no team role", () => {
-    const perms = getTeamPermissions("member", null);
-    expect(perms).toContain("team.read");
-    expect(perms).toContain("team.create");
-    expect(perms).not.toContain("team.update");
-  });
-
-  it("returns all for org owner with no team role", () => {
-    const perms = getTeamPermissions("owner", null);
-    expect(perms).toHaveLength(TEAM_ACTIONS.length);
   });
 });

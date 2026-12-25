@@ -5,7 +5,7 @@ import type { Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { blogPost } from "#lib/server/db/tables/index.ts";
 
-export const PAGE_SIZE = 10;
+const PAGE_SIZE = 10;
 
 export const published = and(eq(blogPost.status, "published"), isNull(blogPost.deletedAt));
 

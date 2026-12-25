@@ -2,7 +2,7 @@ const HIBP_API = "https://api.pwnedpasswords.com/range";
 const MAX_BREACH_COUNT = 10;
 const LOOKUP_TIMEOUT_MS = 3000;
 
-export interface HIBPCheckResult {
+interface HIBPCheckResult {
   breached: boolean;
   count: number;
 }

@@ -2,7 +2,7 @@ import { createAuth } from "#lib/domains/auth/instance.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 
-export type Auth = ReturnType<typeof createAuth>;
+type Auth = ReturnType<typeof createAuth>;
 
 const instances = new WeakMap<Deps, Auth>();
 

@@ -29,7 +29,3 @@ export const updateApiKeySchema = z.object({
   rateLimit: z.number().int().min(1).max(10_000).optional().nullable(),
   scopes: z.array(z.enum(API_KEY_SCOPES)).min(1).max(20).optional(),
 });
-
-export const rotateApiKeySchema = z.object({
-  id: z.string().trim().min(1),
-});

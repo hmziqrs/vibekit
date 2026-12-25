@@ -21,7 +21,7 @@ import { uuid } from "#lib/server/uuid.ts";
 import { record } from "./record.server.ts";
 import { reindexPosts } from "./reindex.server.ts";
 
-export type UpdatePost = z.infer<typeof updatePostSchema>;
+type UpdatePost = z.infer<typeof updatePostSchema>;
 type Post = typeof blogPost.$inferSelect;
 
 const PAGE_SIZE = 20;

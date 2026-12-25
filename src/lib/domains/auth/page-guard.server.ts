@@ -12,7 +12,7 @@ function isWithin(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
-export function requireUser({ locals, url }: Pick<RequestEvent, "locals" | "url">): NonNullable<User> {
+function requireUser({ locals, url }: Pick<RequestEvent, "locals" | "url">): NonNullable<User> {
   const { user } = locals;
   if (!user) redirect(302, loginPath(url.pathname));
   const onboarded = Boolean(user.onboardingCompleted) || user.role === "admin" || url.pathname === "/app/onboarding";

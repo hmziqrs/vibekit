@@ -10,7 +10,7 @@ export type Db = BunSQLiteDatabase<typeof schema>;
 
 export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export type SyncResult<T> = T extends PromiseLike<unknown> ? never : T;
+type SyncResult<T> = T extends PromiseLike<unknown> ? never : T;
 
 export function openSqlite(path: string): Database {
   mkdirSync(dirname(path), { recursive: true });

@@ -60,18 +60,6 @@ describe("api key validators", () => {
     const result = updateApiKeySchema.safeParse({ name: "Updated" });
     expect(result.success).toBe(true);
   });
-
-  it("rotateApiKeySchema accepts valid id", async () => {
-    const { rotateApiKeySchema } = await import("#lib/validators/api-key.ts");
-    const result = rotateApiKeySchema.safeParse({ id: "key-123" });
-    expect(result.success).toBe(true);
-  });
-
-  it("rotateApiKeySchema rejects empty id", async () => {
-    const { rotateApiKeySchema } = await import("#lib/validators/api-key.ts");
-    const result = rotateApiKeySchema.safeParse({ id: "" });
-    expect(result.success).toBe(false);
-  });
 });
 
 describe("webhook validators", () => {
@@ -191,21 +179,6 @@ describe("webhook validators", () => {
       events: ["item.create"],
       url: "https://example.com/webhook",
     });
-    expect(result.success).toBe(false);
-  });
-
-  it("listDeliveriesSchema applies defaults", async () => {
-    const { listDeliveriesSchema } = await import("#lib/validators/webhook.ts");
-    const result = listDeliveriesSchema.safeParse({});
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.limit).toBe(50);
-    }
-  });
-
-  it("listDeliveriesSchema validates status enum", async () => {
-    const { listDeliveriesSchema } = await import("#lib/validators/webhook.ts");
-    const result = listDeliveriesSchema.safeParse({ status: "invalid" });
     expect(result.success).toBe(false);
   });
 });

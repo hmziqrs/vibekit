@@ -1,4 +1,4 @@
-export interface IntegrationProvider {
+interface IntegrationProvider {
   authorizeUrl: string;
   category: string;
   clientIdEnvKey: string;

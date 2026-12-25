@@ -12,14 +12,14 @@ const TOP_LIMIT = 10;
 const COMPLETED_PROGRESS = 80;
 const COMPLETED_SECONDS = 30;
 
-export interface ViewInput {
+interface ViewInput {
   postId: string;
   referrer?: string | undefined;
   userAgent: string;
   visitorHash: string;
 }
 
-export interface ReadingInput {
+interface ReadingInput {
   postId: string;
   progress: number;
   readTime: number;

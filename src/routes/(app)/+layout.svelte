@@ -27,7 +27,7 @@
   import SearchDialog from "#lib/app/search-dialog.svelte";
   import ShortcutsHelp from "#lib/app/shortcuts-help.svelte";
   import type { AuthContext } from "#lib/auth.svelte.ts";
-  import { initWebVitals, reportToConsole } from "#lib/performance.svelte.ts";
+  import { initWebVitals, markWebVitals } from "#lib/performance.svelte.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
 
   const { children, data } = $props();
@@ -103,7 +103,7 @@
 
   $effect(() => {
     initWebVitals();
-    if (dev) reportToConsole();
+    return dev ? markWebVitals() : undefined;
   });
   const chrome = $derived(siteChrome());
 </script>

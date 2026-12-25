@@ -5,7 +5,7 @@ const MAX_SHUTDOWN_SECONDS = 25;
 const PROVIDERS = ["DISCORD", "GITHUB", "GOOGLE", "LINEAR", "NOTION", "SLACK"] as const;
 const SIZE_UNITS: Record<string, number> = { "": 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3 };
 
-export type EnvSource = Record<string, string | undefined>;
+type EnvSource = Record<string, string | undefined>;
 
 export interface S3Settings {
   endpoint: string;
@@ -15,7 +15,7 @@ export interface S3Settings {
   region: string;
 }
 
-export interface VapidSettings {
+interface VapidSettings {
   publicKey: string;
   privateKey: string;
   subject: string;

@@ -2,7 +2,7 @@ import TimelineView from "#lib/editor/nodeviews/timeline-view.svelte";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface TimelineBlockOptions {
+interface TimelineBlockOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

@@ -2,7 +2,7 @@ import ArticleSectionEmbedView from "#lib/editor/nodeviews/article-section-embed
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface ArticleSectionEmbedOptions {
+interface ArticleSectionEmbedOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

@@ -12,10 +12,10 @@ const FITS = ["contain", "cover", "crop", "scale-down"] as const;
 const PNG_SIGNATURE_LENGTH = 8;
 const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 
-export type Format = (typeof FORMATS)[number];
-export type Fit = (typeof FITS)[number];
+type Format = (typeof FORMATS)[number];
+type Fit = (typeof FITS)[number];
 
-export interface TransformOptions {
+interface TransformOptions {
   width?: Pixels | undefined;
   height?: Pixels | undefined;
   format?: Format | undefined;
@@ -23,7 +23,7 @@ export interface TransformOptions {
   quality?: number | undefined;
 }
 
-export interface Size {
+interface Size {
   width: Pixels;
   height: Pixels;
 }
@@ -126,7 +126,7 @@ function unfilter(filtered: Buffer, stride: number, height: number, bpp: number)
 }
 
 // why: Bun 1.5.0 Bun.Image has no crop, so the box is cut from the PNG it encodes.
-export function cropPng(bytes: Uint8Array, box: Size): Uint8Array {
+function cropPng(bytes: Uint8Array, box: Size): Uint8Array {
   const png = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const chunks = readChunks(png);
   const header = chunks.find((chunk) => chunk.type === "IHDR")?.data;

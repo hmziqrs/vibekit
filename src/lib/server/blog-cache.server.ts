@@ -18,7 +18,7 @@ interface Entry {
 const entries = new Map<string, Entry>();
 let generation = 0;
 
-export function blogCacheKey(request: Request, locale: string): string | null {
+function blogCacheKey(request: Request, locale: string): string | null {
   if (request.method !== "GET" || (request.headers.get("cookie") ?? "").includes("session_token")) return null;
   const url = new URL(request.url);
   const path = deLocalizeUrl(url).pathname;

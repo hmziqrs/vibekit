@@ -5,7 +5,7 @@ import { dispatchWebhooksForEvent } from "#lib/server/webhooks.ts";
 
 const logger = createLogger("events");
 
-export interface EmitEventInput {
+interface EmitEventInput {
   action: string;
   entityId: string;
   entityType: string;
