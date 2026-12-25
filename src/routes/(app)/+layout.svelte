@@ -20,7 +20,6 @@
   import { getContext } from "svelte";
 
   import { dev } from "$app/env";
-  import { PUBLIC_FIREBASE_CONFIG } from "$app/env/public";
   import { page } from "$app/state";
   import AnnouncementBanner from "#lib/app/announcement-banner.svelte";
   import { workspaceNav } from "#lib/app/nav.ts";
@@ -30,7 +29,6 @@
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { initWebVitals, reportToConsole } from "#lib/performance.svelte.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
-  import { useAnalytics } from "#lib/use-analytics.svelte.ts";
 
   const { children, data } = $props();
   const auth = getContext<AuthContext>("auth");
@@ -106,10 +104,6 @@
   $effect(() => {
     initWebVitals();
     if (dev) reportToConsole();
-  });
-
-  $effect(() => {
-    useAnalytics(PUBLIC_FIREBASE_CONFIG);
   });
   const chrome = $derived(siteChrome());
 </script>

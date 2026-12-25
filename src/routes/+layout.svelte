@@ -8,22 +8,32 @@
 
   import { browser } from "$app/env";
   import { PUBLIC_FIREBASE_CONFIG } from "$app/env/public";
-  import { goto, invalidate } from "$app/navigation";
+  import { afterNavigate, goto, invalidate } from "$app/navigation";
   import { page } from "$app/state";
+  import { startAnalytics, trackPage } from "#lib/analytics.svelte.ts";
   import { signOut, useSession } from "#lib/auth-client.ts";
   import type { AuthContext } from "#lib/auth.svelte.ts";
-  import { CHOICES_KEY, acceptConsent, declineConsent, initConsent } from "#lib/consent.svelte.ts";
+  import { CHOICES_KEY, acceptConsent, declineConsent, initConsent, onConsentChange } from "#lib/consent.svelte.ts";
+  import { pageViewOf } from "#lib/page-view.ts";
   import { locales } from "#lib/paraglide/runtime.js";
   import { createQueryClient } from "#lib/query-client.ts";
   import { localeHref } from "#lib/site-chrome.ts";
   import site from "#lib/site.ts";
-  import { useAnalytics } from "#lib/use-analytics.svelte.ts";
   import "#src/app.css";
 
   const { children } = $props();
 
   setBrandSite(site);
-  if (browser) initConsent();
+  if (browser) {
+    initConsent();
+    onConsentChange(() => void startAnalytics(PUBLIC_FIREBASE_CONFIG));
+  }
+
+  afterNavigate(() => {
+    const { referrer, title } = document;
+    trackPage(pageViewOf({ referrer, routeId: page.route.id, title, url: new URL(location.href) }));
+    void startAnalytics(PUBLIC_FIREBASE_CONFIG);
+  });
 
   const queryClient = createQueryClient();
   const session = useSession();
@@ -38,12 +48,8 @@
   }
 
   function saveConsent(allowed: string[]) {
-    if (!allowed.includes("analytics")) {
-      declineConsent();
-      return;
-    }
-    acceptConsent();
-    useAnalytics(PUBLIC_FIREBASE_CONFIG);
+    if (allowed.includes("analytics")) acceptConsent();
+    else declineConsent();
   }
 
   setContext("auth", {

@@ -52,8 +52,8 @@ describe("content security policy", () => {
     expect(directive("frame-ancestors")).toEqual(["none"]);
   });
 
-  it("allows scripts from itself and the API docs CDN only, with no inline scripts", () => {
-    expect(directive("script-src")).toEqual(["self", "https://cdn.jsdelivr.net"]);
+  it("allows scripts from itself and the API docs CDN and Google tag only, with no inline scripts", () => {
+    expect(directive("script-src")).toEqual(["self", "https://cdn.jsdelivr.net", "https://www.googletagmanager.com"]);
   });
 
   it("allows inline styles, which Svelte transitions need", () => {
@@ -69,7 +69,17 @@ describe("content security policy", () => {
     expect(directive(name)).toEqual(value);
   });
 
-  it("allows connections to itself and Stripe only", () => {
-    expect(directive("connect-src")).toEqual(["self", "https://api.stripe.com", "https://*.stripe.com"]);
+  it("allows connections to itself, Stripe and Firebase Analytics only", () => {
+    expect(directive("connect-src")).toEqual([
+      "self",
+      "https://api.stripe.com",
+      "https://*.stripe.com",
+      "https://firebase.googleapis.com",
+      "https://firebaseinstallations.googleapis.com",
+      "https://www.googletagmanager.com",
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://analytics.google.com",
+    ]);
   });
 });
