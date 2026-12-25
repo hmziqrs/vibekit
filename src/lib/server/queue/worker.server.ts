@@ -7,7 +7,7 @@ import { claim, complete, enqueue, fail, onEnqueue, release, renew, type Job } f
 
 const logger = createLogger("worker");
 
-export interface RunnerOptions {
+interface RunnerOptions {
   deps: Deps;
   modules: JobModule[];
   pollMs?: number;

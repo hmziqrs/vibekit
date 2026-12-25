@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import type { StorageClient } from "#lib/server/services/types.ts";
 import { createFsBlobStore } from "#lib/server/storage/fs-blob.server.ts";
-import { generateThumbnail, getThumbnailKey, getThumbnailSizes } from "#lib/server/thumbnail.ts";
+import { generateThumbnail, getThumbnailKey } from "#lib/server/thumbnail.ts";
 import { tempDirectory } from "#root/tests/db/temp-database.ts";
 
 describe("thumbnail utilities", () => {
@@ -30,30 +30,6 @@ describe("thumbnail utilities", () => {
     it("handles nested paths", () => {
       const result = getThumbnailKey("a/b/c/image.jpeg", "200x200");
       expect(result).toBe("thumbs/a/b/c/image_200x200.jpeg");
-    });
-  });
-
-  describe("getThumbnailSizes", () => {
-    it("returns three sizes with correct defaults", () => {
-      const sizes = getThumbnailSizes();
-      expect(sizes).toHaveProperty("small");
-      expect(sizes).toHaveProperty("medium");
-      expect(sizes).toHaveProperty("large");
-    });
-
-    it("small size is 100x100", () => {
-      const sizes = getThumbnailSizes();
-      expect(sizes.small).toEqual({ height: 100, quality: 75, width: 100 });
-    });
-
-    it("medium size is 200x200", () => {
-      const sizes = getThumbnailSizes();
-      expect(sizes.medium).toEqual({ height: 200, quality: 80, width: 200 });
-    });
-
-    it("large size is 400x400", () => {
-      const sizes = getThumbnailSizes();
-      expect(sizes.large).toEqual({ height: 400, quality: 85, width: 400 });
     });
   });
 

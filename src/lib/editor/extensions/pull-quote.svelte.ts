@@ -2,7 +2,7 @@ import PullQuoteView from "#lib/editor/nodeviews/pull-quote-view.svelte";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface PullQuoteOptions {
+interface PullQuoteOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

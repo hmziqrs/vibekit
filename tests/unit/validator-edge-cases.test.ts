@@ -50,22 +50,6 @@ describe("Billing validators: bounded constraints", () => {
   });
 });
 
-describe("Newsletter validators: bounded token", () => {
-  it("unsubscribeSchema rejects token over 100 chars", async () => {
-    const { unsubscribeSchema } = await import("#lib/validators/newsletter.ts");
-    const result = unsubscribeSchema.safeParse({
-      token: "a".repeat(101),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("unsubscribeSchema accepts valid token", async () => {
-    const { unsubscribeSchema } = await import("#lib/validators/newsletter.ts");
-    const result = unsubscribeSchema.safeParse({ token: "abc123" });
-    expect(result.success).toBe(true);
-  });
-});
-
 describe("Config validators: bounded value", () => {
   it("updateConfigSchema rejects value over 10000 chars", async () => {
     const { updateConfigSchema } = await import("#lib/validators/config.ts");

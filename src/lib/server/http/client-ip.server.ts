@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 
-export const UNKNOWN_ADDRESS = "unknown";
-export const DEFAULT_TRUSTED_PROXIES: readonly string[] = ["127.0.0.1", "::1"];
+const UNKNOWN_ADDRESS = "unknown";
+const DEFAULT_TRUSTED_PROXIES: readonly string[] = ["127.0.0.1", "::1"];
 
 const IPV4_MAPPED = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
 

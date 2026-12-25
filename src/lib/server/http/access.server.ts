@@ -28,7 +28,7 @@ export function isDeclaredOversized(request: Request, limit: number): boolean {
   return Number(request.headers.get("content-length") ?? 0) > limit;
 }
 
-export function requiredScope(method: string, pathname: string): string {
+function requiredScope(method: string, pathname: string): string {
   if (method === "DELETE" && /^\/api\/items\/[^/]+\/?$/.test(pathname)) return "delete:items";
   const resource = KEY_RESOURCES.find(([pattern]) => pattern.test(pathname))?.[1];
   if (!resource) return "admin";
@@ -41,7 +41,7 @@ function forbidden(message: string): Response {
 
 const refusedOrigin = (): Response => forbidden("Origin check failed.");
 
-export interface FormPost {
+interface FormPost {
   request: Request;
   selfOrigin: string;
   api: boolean;
@@ -78,7 +78,7 @@ export function enforceAccess({ principal }: Identity, access: Access, request: 
   return access === "admin" ? enforceAdmin(principal) : null;
 }
 
-export interface RateLimitOutcome {
+interface RateLimitOutcome {
   refused: Response | null;
   headers: Record<string, string>;
 }

@@ -9,11 +9,11 @@ interface ExtendableEvent {
   waitUntil(work: Promise<unknown>): void;
 }
 
-export interface PushMessageEvent extends ExtendableEvent {
+interface PushMessageEvent extends ExtendableEvent {
   data: { json(): PushPayload; text(): string } | null;
 }
 
-export interface NotificationClickEvent extends ExtendableEvent {
+interface NotificationClickEvent extends ExtendableEvent {
   notification: { close(): void; data: { url?: string } | null };
 }
 

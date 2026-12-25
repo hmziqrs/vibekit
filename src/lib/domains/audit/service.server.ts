@@ -1,9 +1,6 @@
-import { writeAuditLog } from "#lib/server/audit.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { auditLog, securityEvent } from "#lib/server/db/tables/index.ts";
 import { desc, eq } from "drizzle-orm";
-
-export { writeAuditLog };
 
 export function listSecurityEvents(db: Db, userId: string, limit: number) {
   return db

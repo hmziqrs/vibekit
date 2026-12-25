@@ -25,7 +25,7 @@ type Mailing = Pick<Deps, "db" | "email" | "env">;
 
 export type SubscribeOutcome = "already-confirmed" | "pending" | "created" | "created-unsent";
 
-export type ConfirmState = "awaiting" | "confirmed";
+type ConfirmState = "awaiting" | "confirmed";
 
 async function sendConfirmation({ email, env }: Mailing, subscriber: Subscriber): Promise<boolean> {
   const confirmUrl = new URL("/api/newsletter/confirm", env.origin);

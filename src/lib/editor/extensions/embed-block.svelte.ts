@@ -2,7 +2,7 @@ import EmbedBlockView from "#lib/editor/nodeviews/embed-block-view.svelte";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface EmbedBlockOptions {
+interface EmbedBlockOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

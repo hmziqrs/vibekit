@@ -1,9 +1,9 @@
-export interface PaginationParams {
+interface PaginationParams {
   limit?: string | null;
   page?: string | null;
 }
 
-export interface PaginationResult {
+interface PaginationResult {
   limit: number;
   offset: number;
   page: number;

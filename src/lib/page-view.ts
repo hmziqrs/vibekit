@@ -5,7 +5,7 @@ export interface PageView {
   page_title: string;
 }
 
-export interface Visit {
+interface Visit {
   routeId: string | null;
   url: URL;
   title: string;

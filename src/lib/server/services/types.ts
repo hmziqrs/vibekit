@@ -35,7 +35,7 @@ export interface ListResult {
   truncated: boolean;
 }
 
-export type Seconds = number;
+type Seconds = number;
 
 export interface StorageClient {
   put(key: string, body: ReadableStream | Uint8Array | Blob, opts?: PutOptions): Promise<PutResult>;

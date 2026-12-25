@@ -60,31 +60,6 @@ export async function createIntegration(
   return { id, provider: input.provider };
 }
 
-export async function updateIntegrationTokens(
-  db: Db,
-  integrationId: string,
-  input: {
-    accessToken: string;
-    expiresAt?: Date;
-    refreshToken?: string;
-  },
-) {
-  const encryptedAccess = await encryptToken(input.accessToken);
-  const encryptedRefresh = input.refreshToken ? await encryptToken(input.refreshToken) : undefined;
-
-  await db
-    .update(integration)
-    .set({
-      accessToken: encryptedAccess,
-      lastSyncedAt: new Date(),
-      refreshToken: encryptedRefresh,
-      status: "active",
-      tokenExpiresAt: input.expiresAt ?? null,
-      updatedAt: new Date(),
-    })
-    .where(eq(integration.id, integrationId));
-}
-
 export async function disconnectIntegration(db: Db, integrationId: string, userId: string) {
   const rows = await db
     .select()

@@ -2,7 +2,6 @@
   import * as Dialog from "@hmziqrs/brand-svelte/ui/dialog";
   import { Kbd, KbdGroup } from "@hmziqrs/brand-svelte/ui/kbd";
 
-  import { formatShortcut, getShortcuts } from "#lib/keyboard.svelte.ts";
   import { shortcuts_close } from "#lib/paraglide/messages/shortcuts_close.js";
   import { shortcuts_help } from "#lib/paraglide/messages/shortcuts_help.js";
   import { shortcuts_navigate } from "#lib/paraglide/messages/shortcuts_navigate.js";
@@ -37,12 +36,6 @@
               {#each shortcut.keys as key (key)}<Kbd>{key}</Kbd>{/each}
             </KbdGroup>
           </dd>
-        </div>
-      {/each}
-      {#each getShortcuts() as entry (entry.description)}
-        <div class="flex items-center justify-between gap-4">
-          <dt class="text-muted-foreground">{entry.description}</dt>
-          <dd dir="ltr"><Kbd>{formatShortcut(entry)}</Kbd></dd>
         </div>
       {/each}
     </dl>

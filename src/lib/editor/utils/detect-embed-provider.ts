@@ -1,4 +1,4 @@
-export interface EmbedProvider {
+interface EmbedProvider {
   name: string;
   urlPattern: RegExp;
   toEmbedUrl: (url: string) => string;
@@ -80,8 +80,4 @@ export function detectEmbedProvider(url: string): EmbedProvider | null {
 export function getEmbedUrl(url: string): string {
   const provider = detectEmbedProvider(url);
   return provider ? provider.toEmbedUrl(url) : url;
-}
-
-export function isGistProvider(provider: EmbedProvider): boolean {
-  return provider.name === "github-gist";
 }

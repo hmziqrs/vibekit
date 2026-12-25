@@ -12,7 +12,7 @@ export const ORG_ACTIONS = [
   "org.update",
 ] as const;
 
-export type OrgAction = (typeof ORG_ACTIONS)[number];
+type OrgAction = (typeof ORG_ACTIONS)[number];
 
 export type OrgRole = "admin" | "member" | "owner" | "viewer";
 
@@ -39,21 +39,6 @@ export function hasPermission(role: OrgRole, action: OrgAction): boolean {
   return ORG_PERMISSIONS[role].has(action);
 }
 
-export function getPermissions(role: OrgRole): OrgAction[] {
-  return [...ORG_PERMISSIONS[role]];
-}
-
-const ROLE_LEVELS: Record<OrgRole, number> = {
-  admin: 3,
-  member: 2,
-  owner: 4,
-  viewer: 1,
-};
-
-export function getRoleLevel(role: OrgRole): number {
-  return ROLE_LEVELS[role];
-}
-
 export const TEAM_ACTIONS = [
   "team.create",
   "team.delete",
@@ -66,7 +51,7 @@ export const TEAM_ACTIONS = [
   "team.update",
 ] as const;
 
-export type TeamAction = (typeof TEAM_ACTIONS)[number];
+type TeamAction = (typeof TEAM_ACTIONS)[number];
 
 export type TeamRole = "lead" | "member";
 
@@ -96,14 +81,4 @@ export function hasTeamPermission(orgRole: OrgRole, teamRole: TeamRole | null, a
   if (ORG_TEAM_PERMISSIONS[orgRole].has(action)) return true;
   if (teamRole && TEAM_ROLE_PERMISSIONS[teamRole].has(action)) return true;
   return false;
-}
-
-export function getTeamPermissions(orgRole: OrgRole, teamRole: TeamRole | null): TeamAction[] {
-  const orgPerms = ORG_TEAM_PERMISSIONS[orgRole];
-  if (!teamRole) return [...orgPerms];
-  const combined = new Set<TeamAction>(orgPerms);
-  for (const action of TEAM_ROLE_PERMISSIONS[teamRole]) {
-    combined.add(action);
-  }
-  return [...combined];
 }

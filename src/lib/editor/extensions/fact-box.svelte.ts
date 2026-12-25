@@ -2,7 +2,7 @@ import FactBoxHeaderView from "#lib/editor/nodeviews/fact-box-header-view.svelte
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface FactBoxOptions {
+interface FactBoxOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

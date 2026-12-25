@@ -43,7 +43,7 @@ const EXTENSIONS: Record<SniffedType, string> = {
 
 const logger = createLogger("uploads");
 
-export interface Stores {
+interface Stores {
   db: Db;
   storage: StorageClient;
 }

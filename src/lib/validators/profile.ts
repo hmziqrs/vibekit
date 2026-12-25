@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 
 import { displayName, email, name } from "./common";
 
-export { displayName, email, name };
+export { displayName };
 
 export const bio = z.string().max(500, "Bio must be at most 500 characters").optional().nullable();
 

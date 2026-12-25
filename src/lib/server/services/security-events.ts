@@ -1,6 +1,5 @@
 import type { Db } from "#lib/server/db/client.server.ts";
 import { securityEvent } from "#lib/server/db/tables/identity.ts";
-import { eq, desc } from "drizzle-orm";
 
 export type SecurityEventType =
   | "account_locked"
@@ -34,30 +33,6 @@ export async function writeSecurityEvent(db: Db, input: SecurityEventInput): Pro
     userAgent: input.userAgent ?? null,
     userId: input.userId ?? null,
   });
-}
-
-export function getSecurityEvents(
-  db: Db,
-  userId: string,
-  limit = 20,
-): Promise<
-  {
-    createdAt: Date | null;
-    eventType: string;
-    id: string;
-    ipAddress: string | null;
-    metadata: string | null;
-    userAgent: string | null;
-    userId: string | null;
-  }[]
-> {
-  const query = db
-    .select()
-    .from(securityEvent)
-    .where(eq(securityEvent.userId, userId))
-    .orderBy(desc(securityEvent.createdAt))
-    .limit(limit);
-  return Promise.resolve(query);
 }
 
 export function isNewDevice(knownIPs: string[], currentIP: string): boolean {

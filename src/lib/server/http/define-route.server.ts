@@ -13,7 +13,7 @@ export interface RouteContext {
   readonly body: unknown;
 }
 
-export interface RouteDefinition {
+interface RouteDefinition {
   method: RouteMethod;
   path: string;
   name: string;

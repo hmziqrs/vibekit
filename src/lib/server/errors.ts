@@ -41,21 +41,3 @@ export class ConflictError extends AppError {
     this.name = "ConflictError";
   }
 }
-
-export class RateLimitError extends AppError {
-  constructor(message = "Too many requests") {
-    super(429, "rate_limited", message);
-    this.name = "RateLimitError";
-  }
-}
-
-export class ServiceUnavailableError extends AppError {
-  constructor(message = "Service unavailable") {
-    super(503, "unavailable", message);
-    this.name = "ServiceUnavailableError";
-  }
-}
-
-export function isAppError(error: unknown): error is AppError {
-  return error instanceof AppError;
-}

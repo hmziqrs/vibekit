@@ -1,6 +1,6 @@
 export { resolveConfigSchema, updateConfigSchema } from "#lib/validators/config.ts";
 
-export interface ConfigDefinition {
+interface ConfigDefinition {
   description: string;
   type: "boolean" | "json" | "string";
   value: string;

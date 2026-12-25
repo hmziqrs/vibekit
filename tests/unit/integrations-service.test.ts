@@ -11,7 +11,6 @@ import {
   getIntegration,
   listAllIntegrations,
   listIntegrations,
-  updateIntegrationTokens,
 } from "#lib/server/integrations/service.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
@@ -83,20 +82,6 @@ describe("disconnectIntegration", () => {
     const { id } = await connect();
     expect(await disconnectIntegration(db, id, "user-2")).toBeNull();
     expect(stored(id).status).toBe("active");
-  });
-});
-
-describe("updateIntegrationTokens", () => {
-  it("updates token fields and sets status to active", async () => {
-    const { id } = await connect();
-    await disconnectIntegration(db, id, "user-1");
-    const expiresAt = new Date("2027-01-01T00:00:00Z");
-    await updateIntegrationTokens(db, id, { accessToken: "new-token", expiresAt, refreshToken: "new-refresh" });
-    const row = stored(id);
-    expect(row).toMatchObject({ tokenExpiresAt: expiresAt, status: "active" });
-    expect(row.lastSyncedAt).toBeInstanceOf(Date);
-    expect(await decryptToken(row.accessToken)).toBe("new-token");
-    expect(await decryptToken(String(row.refreshToken))).toBe("new-refresh");
   });
 });
 

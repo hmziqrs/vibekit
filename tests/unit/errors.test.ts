@@ -3,10 +3,7 @@ import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
-  isAppError,
   NotFoundError,
-  RateLimitError,
-  ServiceUnavailableError,
   UnauthorizedError,
 } from "#lib/server/errors.ts";
 import { describe, expect, it } from "bun:test";
@@ -100,49 +97,5 @@ describe(ConflictError, () => {
   it("accepts custom message", () => {
     const err = new ConflictError("Slug already exists");
     expect(err.message).toBe("Slug already exists");
-  });
-});
-
-describe(RateLimitError, () => {
-  it("uses 429 status", () => {
-    const err = new RateLimitError();
-    expect(err.status).toBe(429);
-    expect(err.code).toBe("rate_limited");
-    expect(err.name).toBe("RateLimitError");
-  });
-});
-
-describe(ServiceUnavailableError, () => {
-  it("uses 503 status", () => {
-    const err = new ServiceUnavailableError();
-    expect(err.status).toBe(503);
-    expect(err.code).toBe("unavailable");
-    expect(err.name).toBe("ServiceUnavailableError");
-  });
-});
-
-describe(isAppError, () => {
-  it("returns true for AppError instances", () => {
-    expect(isAppError(new NotFoundError())).toBe(true);
-    expect(isAppError(new BadRequestError("test"))).toBe(true);
-    expect(isAppError(new ConflictError())).toBe(true);
-  });
-
-  it("returns true for subclass instances", () => {
-    class CustomError extends AppError {
-      constructor() {
-        super(500, "CUSTOM", "custom");
-        this.name = "CustomError";
-      }
-    }
-    expect(isAppError(new CustomError())).toBe(true);
-  });
-
-  it("returns false for non-AppError values", () => {
-    expect(isAppError(new Error("plain"))).toBe(false);
-    expect(isAppError(null)).toBe(false);
-    expect(isAppError(undefined)).toBe(false);
-    expect(isAppError("string")).toBe(false);
-    expect(isAppError(42)).toBe(false);
   });
 });

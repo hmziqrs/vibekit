@@ -28,7 +28,3 @@ export function clearDraft(id: string): boolean {
     return false;
   }
 }
-
-export function hasDraft(id: string): boolean {
-  return loadDraft(id) !== null;
-}

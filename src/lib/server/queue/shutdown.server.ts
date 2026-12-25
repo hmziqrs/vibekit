@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 
 import type { Runner } from "#lib/server/queue/worker.server.ts";
 
-export interface ShutdownTarget {
+interface ShutdownTarget {
   on(event: string, listener: () => void): unknown;
   exit(code: number): unknown;
 }

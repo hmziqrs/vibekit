@@ -3,8 +3,7 @@ import { admin, call, createPost } from "#root/tests/http/blog-client.ts";
 import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { auditLog, item, searchContent } from "#lib/server/db/tables/index.ts";
-import { indexItem } from "#lib/server/search/indexer.ts";
+import { auditLog, searchContent } from "#lib/server/db/tables/index.ts";
 
 interface Found {
   hits: { entityId: string | null; entityType: string; title: string | null }[];
@@ -71,16 +70,6 @@ describe("search defects", () => {
     expect(rowsFor(id)).toBe(0);
     await call(who, "POST", "/api/admin/search/reindex", { entityType: "blog_post" });
     expect(rowsFor(id)).toBe(0);
-  });
-
-  it("A-24 removes an archived item from the index", async () => {
-    const userId = admin().id;
-    deps.db.insert(item).values({ id: "item-archived", userId, name: "Bollard" }).run();
-    await indexItem(deps.db, "item-archived");
-    expect(rowsFor("item-archived")).toBe(1);
-    deps.db.update(item).set({ status: "archived" }).where(eq(item.id, "item-archived")).run();
-    await indexItem(deps.db, "item-archived");
-    expect(rowsFor("item-archived")).toBe(0);
   });
 
   it("b:B27 audits and reindexes a restored revision", async () => {

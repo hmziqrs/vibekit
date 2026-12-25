@@ -1,4 +1,4 @@
-export interface UploadResult {
+interface UploadResult {
   key: string;
   url: string;
 }

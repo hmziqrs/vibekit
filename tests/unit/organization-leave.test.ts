@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 
 import { createOrganization } from "#lib/domains/orgs/service.server.ts";
-import { getPermissions } from "#lib/permissions.ts";
+import { hasPermission } from "#lib/permissions.ts";
 import { auditLog, organizationMember, team, teamMember } from "#lib/server/db/tables/index.ts";
 
 function call(userId: string | null, method: string, path: string, body?: unknown) {
@@ -51,7 +51,7 @@ describe("Organization leave endpoint validation", () => {
 
   it("org.leave permission is granted to all roles", () => {
     for (const role of ["owner", "admin", "member", "viewer"] as const) {
-      expect(getPermissions(role)).toContain("org.leave");
+      expect(hasPermission(role, "org.leave")).toBe(true);
     }
   });
 

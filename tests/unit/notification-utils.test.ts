@@ -1,4 +1,4 @@
-import { formatTimeAgo, notificationTypeColor } from "#lib/notification-utils.ts";
+import { formatTimeAgo } from "#lib/notification-utils.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("formatTimeAgo", () => {
@@ -42,27 +42,5 @@ describe("formatTimeAgo", () => {
   it("handles exactly 24 hours (1 day) ago", () => {
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
     expect(formatTimeAgo(oneDayAgo)).toBe("1d ago");
-  });
-});
-
-describe("notificationTypeColor", () => {
-  it("returns success color for success type", () => {
-    expect(notificationTypeColor("success")).toBe("text-success");
-  });
-
-  it("returns warning color for warning type", () => {
-    expect(notificationTypeColor("warning")).toBe("text-warning");
-  });
-
-  it("returns destructive color for error type", () => {
-    expect(notificationTypeColor("error")).toBe("text-destructive");
-  });
-
-  it("returns brand color for info type", () => {
-    expect(notificationTypeColor("info")).toBe("text-brand");
-  });
-
-  it("returns brand color for unknown type", () => {
-    expect(notificationTypeColor("unknown")).toBe("text-brand");
   });
 });

@@ -65,12 +65,7 @@ function parseTarget(input: string | URL, allowHttp: boolean): URL {
   return url;
 }
 
-export async function checkedAddress(url: URL, resolve: (host: string) => Promise<string[]> = lookupAll) {
-  const [first] = await checkedAddresses(url, resolve);
-  return first;
-}
-
-async function checkedAddresses(url: URL, resolve: (host: string) => Promise<string[]> = lookupAll) {
+export async function checkedAddresses(url: URL, resolve: (host: string) => Promise<string[]> = lookupAll) {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [host] : await resolve(host);
   const [first] = addresses;

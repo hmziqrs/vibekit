@@ -28,7 +28,7 @@ const publicColumns = {
   updatedAt: user.updatedAt,
 };
 
-export interface UserListFilter {
+interface UserListFilter {
   status?: string | undefined;
   search?: string | undefined;
   limit: number;
@@ -116,7 +116,7 @@ function mail(deps: Deps) {
   return createEmailService(deps.email, deps.env.origin);
 }
 
-export interface AdminAction {
+interface AdminAction {
   actorId: string;
   targetId: string;
 }

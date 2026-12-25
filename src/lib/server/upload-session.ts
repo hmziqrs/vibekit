@@ -140,13 +140,6 @@ export async function completeUploadSession(db: Db, sessionId: string, storageKe
     .where(eq(uploadSession.id, sessionId));
 }
 
-export async function failUploadSession(db: Db, sessionId: string) {
-  await db
-    .update(uploadSession)
-    .set({ status: "failed", updatedAt: new Date() })
-    .where(eq(uploadSession.id, sessionId));
-}
-
 export async function listUploadSessions(db: Db, userId: string, options?: { status?: string }) {
   const conditions = [eq(uploadSession.userId, userId)];
   if (options?.status) {
@@ -159,14 +152,6 @@ export async function listUploadSessions(db: Db, userId: string, options?: { sta
     .from(uploadSession)
     .where(and(...conditions))
     .orderBy(desc(uploadSession.createdAt));
-}
-
-export async function cleanupExpiredSessions(db: Db) {
-  const now = new Date();
-  await db
-    .update(uploadSession)
-    .set({ status: "expired", updatedAt: new Date() })
-    .where(and(lt(uploadSession.expiresAt, now), isNull(uploadSession.storageKey)));
 }
 
 export async function deleteUploadSession(db: Db, sessionId: string) {
@@ -206,6 +191,20 @@ export async function assembleChunks(db: Db, sessionId: string): Promise<Uint8Ar
   }
 
   return assembled;
+}
+
+export async function purgeAbandonedUploads(db: Db, now: Date): Promise<number> {
+  const abandoned = await db
+    .select({ id: uploadSession.id })
+    .from(uploadSession)
+    .where(
+      and(isNull(uploadSession.storageKey), lt(uploadSession.expiresAt, new Date(now.getTime() - ASSEMBLY_LEASE_MS))),
+    );
+  for (const { id } of abandoned) {
+    await cleanupChunks(id);
+    await deleteUploadSession(db, id);
+  }
+  return abandoned.length;
 }
 
 export async function cleanupChunks(sessionId: string) {

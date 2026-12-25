@@ -13,7 +13,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { apiKey, apiKeyUsageLog, rateLimitLog } from "#lib/server/db/tables/index.ts";
-import { checkedAddress, safeFetch, SafeFetchError, sendPinned } from "#lib/server/http/safe-fetch.server.ts";
+import { checkedAddresses, safeFetch, SafeFetchError, sendPinned } from "#lib/server/http/safe-fetch.server.ts";
 import { getVisitorHash } from "#lib/server/visitor-hash.ts";
 
 const limitedKeys = () =>
@@ -46,7 +46,7 @@ describe("outbound fetch", () => {
 
   it("b:B15 refuses a name when any of its addresses is private", async () => {
     const resolve = () => Promise.resolve(["93.184.216.34", "192.168.1.5"]);
-    await expect(checkedAddress(new URL("https://rebind.example/"), resolve)).rejects.toBeInstanceOf(SafeFetchError);
+    await expect(checkedAddresses(new URL("https://rebind.example/"), resolve)).rejects.toBeInstanceOf(SafeFetchError);
   });
 
   it("b:B15 refuses plain http and embedded credentials", async () => {

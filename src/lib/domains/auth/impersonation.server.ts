@@ -8,11 +8,11 @@ import type { Env } from "#lib/server/env.server.ts";
 import { timingSafeEqual } from "#lib/server/security/timing-safe-equal.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
-export const IMPERSONATOR_COOKIE = "vk_impersonator";
+const IMPERSONATOR_COOKIE = "vk_impersonator";
 
 type Auth = ReturnType<typeof createAuth>;
 
-export interface CookieScope {
+interface CookieScope {
   auth: Auth;
   env: Pick<Env, "betterAuthSecret" | "production">;
 }
@@ -120,7 +120,7 @@ function hasExpired(db: Db, sessionToken: string, startedAt: Date): boolean {
   return Boolean(target.deletedAt) || (target.status ?? "active") !== "active";
 }
 
-export interface Restored {
+interface Restored {
   request: Request;
   cookies: string[];
   sessionCookieName: string;

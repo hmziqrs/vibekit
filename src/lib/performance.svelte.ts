@@ -140,6 +140,6 @@ export function initWebVitals(): void {
   observeINP();
 }
 
-export function reportToConsole(): () => void {
-  return () => {};
+export function markWebVitals(): () => void {
+  return onWebVital(({ name, value, rating }) => performance.mark(`${name} ${value.toFixed(2)} (${rating})`));
 }

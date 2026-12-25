@@ -34,7 +34,7 @@ function getBackoffDelay(attemptCount: number): number {
   return Math.min(BACKOFF_BASE_MS * 5 ** attemptCount, 60_000);
 }
 
-export interface WebhookPayload {
+interface WebhookPayload {
   data: Record<string, unknown>;
   eventType: string;
   occurredAt: number;
@@ -130,7 +130,7 @@ export interface DeliveryOptions {
   resolve?: SafeFetchInit["resolve"];
 }
 
-export interface DeliveryResult {
+interface DeliveryResult {
   id: string;
   status: "failed" | "retrying" | "success";
 }
@@ -213,7 +213,7 @@ export async function deliverWebhook(
   return attempt(db, endpoint, { id, payload: JSON.stringify(payload), attemptCount: 1 }, options.resolve);
 }
 
-export function enqueueWebhookDeliveries(
+function enqueueWebhookDeliveries(
   db: Db,
   event: { data: Record<string, unknown>; eventType: string },
   userId?: string,

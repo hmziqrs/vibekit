@@ -45,7 +45,7 @@ interface Context {
   audits: Parameters<typeof writeAuditLog>[1][];
 }
 
-export interface StripeEventDeps {
+interface StripeEventDeps {
   db: Db;
   emails: EmailService;
   stripe: Stripe;
@@ -545,7 +545,7 @@ async function eventObject(stripe: Stripe, event: Stripe.Event): Promise<Fields>
   return { ...object, invoice: await refundedInvoice(stripe, object) };
 }
 
-export type StripeOutcome = "duplicate" | "processed" | "unhandled";
+type StripeOutcome = "duplicate" | "processed" | "unhandled";
 
 export async function processStripeEvent(
   { db, emails, stripe }: StripeEventDeps,

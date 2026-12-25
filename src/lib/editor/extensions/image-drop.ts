@@ -3,7 +3,7 @@ import { Plugin } from "@tiptap/pm/state";
 
 import { uploadImage } from "#lib/editor/utils/upload-image.ts";
 
-export interface ImageDropOptions {
+interface ImageDropOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

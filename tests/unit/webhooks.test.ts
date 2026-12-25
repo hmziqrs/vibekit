@@ -4,7 +4,6 @@ import { generateSecret, hmacSign } from "#lib/server/webhooks.ts";
 import {
   WEBHOOK_EVENT_TYPES,
   createWebhookEndpointSchema,
-  listDeliveriesSchema,
   updateWebhookEndpointSchema,
 } from "#lib/validators/webhook.ts";
 
@@ -155,35 +154,6 @@ describe("webhook validators", () => {
 
     it("rejects invalid url", () => {
       const result = updateWebhookEndpointSchema.safeParse({ url: "bad" });
-      expect(result.success).toBeFalsy();
-    });
-  });
-
-  describe("listDeliveriesSchema", () => {
-    it("uses default values", () => {
-      const result = listDeliveriesSchema.safeParse({});
-      expect(result.success).toBeTruthy();
-      if (result.success) {
-        expect(result.data.limit).toBe(50);
-      }
-    });
-
-    it("accepts all filters", () => {
-      const result = listDeliveriesSchema.safeParse({
-        eventType: "blog.create",
-        limit: 25,
-        status: "failed",
-      });
-      expect(result.success).toBeTruthy();
-    });
-
-    it("rejects invalid status", () => {
-      const result = listDeliveriesSchema.safeParse({ status: "invalid" });
-      expect(result.success).toBeFalsy();
-    });
-
-    it("rejects limit over 100", () => {
-      const result = listDeliveriesSchema.safeParse({ limit: 101 });
       expect(result.success).toBeFalsy();
     });
   });

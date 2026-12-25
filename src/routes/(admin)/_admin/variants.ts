@@ -1,4 +1,4 @@
-export interface Variant {
+interface Variant {
   isControl: boolean;
   name: string;
   payload: string;

@@ -1,4 +1,4 @@
-import { getTeamPermissions, hasTeamPermission, TEAM_ACTIONS } from "#lib/permissions.ts";
+import { hasTeamPermission } from "#lib/permissions.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("team permission matrix", () => {
@@ -74,32 +74,8 @@ describe("team lead permissions", () => {
 });
 
 describe("team member role permissions", () => {
-  it("member role adds no extra permissions beyond org role", () => {
-    const memberOrgOnly = getTeamPermissions("member", null);
-    const memberWithTeamMember = getTeamPermissions("member", "member");
-    expect(memberWithTeamMember.length).toBeGreaterThanOrEqual(memberOrgOnly.length);
-  });
-
   it("member cannot manage team members", () => {
     expect(hasTeamPermission("member", "member", "team.members.manage")).toBe(false);
     expect(hasTeamPermission("member", "member", "team.members.add")).toBe(false);
-  });
-});
-
-describe("getTeamPermissions function", () => {
-  it("returns array of actions", () => {
-    const perms = getTeamPermissions("owner", "lead");
-    expect(perms.length).toBeGreaterThan(0);
-  });
-
-  it("combines org and team permissions", () => {
-    const orgOnly = getTeamPermissions("member", null);
-    const withTeam = getTeamPermissions("member", "lead");
-    expect(withTeam.length).toBeGreaterThan(orgOnly.length);
-  });
-
-  it("org owner gets all actions regardless of team role", () => {
-    const perms = getTeamPermissions("owner", null);
-    expect(perms).toHaveLength(TEAM_ACTIONS.length);
   });
 });

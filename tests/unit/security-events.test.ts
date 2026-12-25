@@ -60,7 +60,6 @@ describe("security-events module structure", () => {
   it("exports all required functions", async () => {
     const mod = await import("#lib/server/services/security-events.ts");
     expectTypeOf(mod.writeSecurityEvent).toBeFunction();
-    expectTypeOf(mod.getSecurityEvents).toBeFunction();
     expectTypeOf(mod.isNewDevice).toBeFunction();
   });
 });

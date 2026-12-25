@@ -3,15 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } fr
 import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
+import { findActiveApiKey } from "#lib/domains/api-keys/service.server.ts";
 import { capSessions } from "#lib/domains/auth/service.server.ts";
 import { claimAssembly, releaseAssembly } from "#lib/server/upload-session.ts";
-import {
-  createApiKey,
-  revokeApiKey,
-  rotateApiKey,
-  RotationPendingError,
-  validateApiKey,
-} from "#lib/server/api-keys.ts";
+import { createApiKey, revokeApiKey, rotateApiKey, RotationPendingError } from "#lib/server/api-keys.ts";
 import { reserveAttempt } from "#lib/server/auth-lockout.ts";
 import { getStripeClient } from "#lib/server/billing/stripe.ts";
 import { processStripeEvent } from "#lib/server/billing/stripe-events.ts";
@@ -137,8 +132,8 @@ describe("api key rotation", () => {
     const rotated = await rotateApiKey(deps.db, id, userId);
     await revokeApiKey(deps.db, id, userId);
 
-    expect(await validateApiKey(deps.db, key)).toBeNull();
-    expect(await validateApiKey(deps.db, present(rotated).key)).toBeNull();
+    expect(await findActiveApiKey(deps.db, key)).toBeNull();
+    expect(await findActiveApiKey(deps.db, present(rotated).key)).toBeNull();
   });
 });
 

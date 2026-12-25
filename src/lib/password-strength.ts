@@ -19,7 +19,7 @@ const COMMON_PATTERNS = [
   "trustno1",
 ];
 
-export interface PasswordStrengthResult {
+interface PasswordStrengthResult {
   feedback: string[];
   label: string;
   score: number;

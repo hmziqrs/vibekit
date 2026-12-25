@@ -17,7 +17,7 @@ export {
   updateApiKey,
 } from "#lib/server/api-keys.ts";
 
-export interface ActiveApiKey {
+interface ActiveApiKey {
   id: string;
   userId: string;
   role: "user" | "admin";
@@ -54,7 +54,7 @@ export async function findActiveApiKey(db: Db, token: string): Promise<ActiveApi
   };
 }
 
-export interface ApiKeyUse {
+interface ApiKeyUse {
   apiKeyId: string;
   endpoint: string;
   method: string;

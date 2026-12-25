@@ -10,10 +10,6 @@ export function track<T>(work: () => T | Promise<T>): Promise<T> {
   return pending;
 }
 
-export function inflightCount(): number {
-  return running.size;
-}
-
 export async function inflightIdle(timeoutMs: number): Promise<boolean> {
   if (running.size === 0) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;

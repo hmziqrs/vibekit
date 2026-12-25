@@ -5,7 +5,7 @@ import { variantSplitProblem } from "#lib/validators/ab-testing.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq } from "drizzle-orm";
 
-export interface ExperimentResult {
+interface ExperimentResult {
   conversions: number;
   conversionRate: number;
   exposureCount: number;

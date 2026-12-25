@@ -4,7 +4,7 @@ import { clearDraft } from "#lib/editor/utils/draft-recovery.ts";
 import { updatePostSchema } from "#lib/validators/blog.ts";
 import { attempt, send } from "#src/routes/(admin)/_admin/api.ts";
 
-export interface EditablePost {
+interface EditablePost {
   canonicalUrl: string | null;
   contentBody: string | null;
   coverImageUrl: string | null;

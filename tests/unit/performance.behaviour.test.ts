@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 
-import { initWebVitals, onWebVital } from "#lib/performance.svelte.ts";
+import { initWebVitals, markWebVitals, onWebVital } from "#lib/performance.svelte.ts";
 
 type Report = (list: { getEntries: () => object[] }) => void;
 
@@ -78,6 +78,16 @@ describe("web vital ratings", () => {
 });
 
 describe("web vital listeners", () => {
+  it("marks each metric on the performance timeline until stopped", () => {
+    performance.clearMarks();
+    const stop = markWebVitals();
+    lcp(1000);
+    stop();
+    lcp(5000);
+
+    expect(performance.getEntriesByType("mark").map((mark) => mark.name)).toEqual(["LCP 1000.00 (good)"]);
+  });
+
   it("calls a listener until it unsubscribes", () => {
     const seen: unknown[] = [];
     const stop = onWebVital((metric) => seen.push(metric));

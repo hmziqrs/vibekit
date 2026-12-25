@@ -3,8 +3,9 @@ import { alertsTo, Browser, PASSWORD, register, uniqueEmail, userByEmail } from 
 import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { checkLockout, cleanupExpiredAttempts, recordFailedAttempt } from "#lib/server/auth-lockout.ts";
+import { checkLockout } from "#lib/server/auth-lockout.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
+import { failAttempt } from "#root/tests/helpers/failed-attempt.ts";
 
 async function fail(email: string, times: number) {
   for (let attempt = 0; attempt < times; attempt++) {
@@ -80,7 +81,7 @@ describe("sign-in lockout", () => {
 
   it("doubles the lock and reports the stored end", async () => {
     const email = uniqueEmail("backoff");
-    for (let count = 0; count < 6; count++) await recordFailedAttempt(deps.db, email);
+    for (let count = 0; count < 6; count++) failAttempt(deps.db, email);
     const { lockedUntil } = await checkLockout(deps.db, email);
     const minutes = Math.ceil(((lockedUntil?.getTime() ?? 0) - Date.now()) / 60_000);
     expect(minutes).toBe(10);
@@ -88,20 +89,9 @@ describe("sign-in lockout", () => {
 
   it("never locks for longer than 24 hours", async () => {
     const email = uniqueEmail("capped");
-    for (let count = 0; count < 24; count++) await recordFailedAttempt(deps.db, email);
+    for (let count = 0; count < 24; count++) failAttempt(deps.db, email);
     const { lockedUntil } = await checkLockout(deps.db, email);
     const minutes = Math.ceil(((lockedUntil?.getTime() ?? 0) - Date.now()) / 60_000);
     expect(minutes).toBe(24 * 60);
-  });
-
-  it("removes expired locks on bun:sqlite", async () => {
-    const email = uniqueEmail("expired");
-    const past = new Date(Date.now() - 60_000);
-    deps.db
-      .insert(tables.loginAttempt)
-      .values({ id: email, attemptCount: 5, lastAttemptAt: past, lockedUntil: past })
-      .run();
-    await cleanupExpiredAttempts(deps.db);
-    expect(attemptsFor(email)).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-export interface SitemapPost {
+interface SitemapPost {
   slug: string;
   publishedAt: Date | null;
   updatedAt: Date;

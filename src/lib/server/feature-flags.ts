@@ -3,7 +3,7 @@ import type { Db } from "#lib/server/db/client.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, sql } from "drizzle-orm";
 
-export interface FlagEvaluationContext {
+interface FlagEvaluationContext {
   environment?: string;
   userId?: string;
 }

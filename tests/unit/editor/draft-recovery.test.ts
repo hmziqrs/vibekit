@@ -1,4 +1,4 @@
-import { clearDraft, hasDraft, loadDraft, saveDraft } from "#lib/editor/utils/draft-recovery.ts";
+import { clearDraft, loadDraft, saveDraft } from "#lib/editor/utils/draft-recovery.ts";
 import { afterEach, describe, expect, it } from "bun:test";
 import { stubGlobal } from "#root/tests/helpers/bun-compat.ts";
 
@@ -35,23 +35,8 @@ describe(saveDraft, () => {
 
   it("clears a draft", () => {
     saveDraft("test-id", { type: "doc" });
-    expect(hasDraft("test-id")).toBe(true);
+    expect(loadDraft("test-id")).not.toBeNull();
     clearDraft("test-id");
-    expect(hasDraft("test-id")).toBe(false);
-  });
-});
-
-describe(hasDraft, () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it("returns false when no draft", () => {
-    expect(hasDraft("no-draft")).toBe(false);
-  });
-
-  it("returns true when draft exists", () => {
-    saveDraft("exists", { type: "doc" });
-    expect(hasDraft("exists")).toBe(true);
+    expect(loadDraft("test-id")).toBeNull();
   });
 });

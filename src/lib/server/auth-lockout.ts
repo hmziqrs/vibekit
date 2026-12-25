@@ -1,4 +1,4 @@
-import { eq, lt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { Db, Transaction } from "#lib/server/db/client.server.ts";
 import { loginAttempt } from "#lib/server/db/tables/index.ts";
@@ -69,11 +69,7 @@ function countAttempt(tx: Transaction, email: string, now: Date): { attemptCount
   return { attemptCount: newCount, lockedOut: lockoutUntil !== null };
 }
 
-export function recordFailedAttempt(db: Db, email: string): Promise<{ attemptCount: number; lockedOut: boolean }> {
-  return Promise.resolve(db.transaction((tx) => countAttempt(tx, email, new Date()), IMMEDIATE));
-}
-
-export type Reservation = { lockedUntil: Date } | { lockedUntil: null; attemptCount: number; lockedOut: boolean };
+type Reservation = { lockedUntil: Date } | { lockedUntil: null; attemptCount: number; lockedOut: boolean };
 
 export function reserveAttempt(db: Db, email: string): Reservation {
   return db.transaction((tx): Reservation => {
@@ -89,12 +85,4 @@ export async function resetAttempts(db: Db, email: string): Promise<void> {
     .update(loginAttempt)
     .set({ attemptCount: 0, lastAttemptAt: new Date(), lockedUntil: null })
     .where(eq(loginAttempt.id, email));
-}
-
-export async function clearLockout(db: Db, email: string): Promise<void> {
-  await db.delete(loginAttempt).where(eq(loginAttempt.id, email));
-}
-
-export async function cleanupExpiredAttempts(db: Db): Promise<void> {
-  await db.delete(loginAttempt).where(lt(loginAttempt.lockedUntil, new Date()));
 }

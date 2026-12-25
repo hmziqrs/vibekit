@@ -8,8 +8,4 @@ export const subscribeSchema = z.object({
   source: z.enum(["blog", "footer", "post"]).default("blog"),
 });
 
-export const unsubscribeSchema = z.object({
-  token: z.string().trim().min(1).max(100).optional(),
-});
-
 export type SubscribeInput = z.infer<typeof subscribeSchema>;

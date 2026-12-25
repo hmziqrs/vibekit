@@ -37,33 +37,6 @@ describe("URL validation helpers", () => {
       expect(isSafeRedirectUrl("javascript:alert(1)")).toBe(false);
     });
   });
-
-  describe("isSameOrigin", () => {
-    it("accepts same-origin absolute URLs", async () => {
-      const { isSameOrigin } = await import("#lib/server/billing/stripe.ts");
-      expect(isSameOrigin("https://app.example.com/billing", "https://app.example.com")).toBe(true);
-    });
-
-    it("rejects different-origin URLs", async () => {
-      const { isSameOrigin } = await import("#lib/server/billing/stripe.ts");
-      expect(isSameOrigin("https://evil.com/callback", "https://app.example.com")).toBe(false);
-    });
-
-    it("handles relative URLs by resolving against origin", async () => {
-      const { isSameOrigin } = await import("#lib/server/billing/stripe.ts");
-      expect(isSameOrigin("/billing/success", "https://app.example.com")).toBe(true);
-    });
-
-    it("handles relative URLs as same-origin by resolving", async () => {
-      const { isSameOrigin } = await import("#lib/server/billing/stripe.ts");
-      expect(isSameOrigin("not-a-url", "https://app.example.com")).toBe(true);
-    });
-
-    it("rejects empty string with no origin", async () => {
-      const { isSameOrigin } = await import("#lib/server/billing/stripe.ts");
-      expect(isSameOrigin("", "")).toBe(false);
-    });
-  });
 });
 
 describe("Stripe API error handling", () => {
@@ -101,29 +74,6 @@ describe("Stripe API error handling", () => {
         userId: "user-1",
       }),
     ).rejects.toThrow("Failed to create checkout session");
-  });
-
-  it("wraps customer creation errors in StripeApiError", async () => {
-    const { createCustomer, StripeApiError } = await import("#lib/server/billing/stripe.ts");
-    const stripeMock = createMockStripe("customer", () => {
-      throw new Error("Rate limited");
-    });
-
-    await expect(
-      createCustomer(stripeMock as never, {
-        email: "test@example.com",
-        userId: "user-1",
-      }),
-    ).rejects.toThrow(StripeApiError);
-  });
-
-  it("wraps payment method listing errors in StripeApiError", async () => {
-    const { listPaymentMethods, StripeApiError } = await import("#lib/server/billing/stripe.ts");
-    const stripeMock = createMockStripe("paymentMethods", () => {
-      throw new Error("Forbidden");
-    });
-
-    await expect(listPaymentMethods(stripeMock as never, "cus_123")).rejects.toThrow(StripeApiError);
   });
 
   it("wraps billing portal errors in StripeApiError", async () => {
@@ -172,23 +122,6 @@ describe("Idempotency key support", () => {
     });
 
     expect(mockCreate).toHaveBeenCalledWith(expect.any(Object), undefined);
-  });
-
-  it("passes idempotency key to customer creation", async () => {
-    const mockCreate = mock().mockResolvedValue({ id: "cus_1" });
-    const mockStripe = { customers: { create: mockCreate } } as never;
-    const { createCustomer } = await import("#lib/server/billing/stripe.ts");
-
-    await createCustomer(mockStripe, {
-      email: "test@example.com",
-      idempotencyKey: "customer-user-1",
-      userId: "user-1",
-    });
-
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.any(Object),
-      expect.objectContaining({ idempotencyKey: "customer-user-1" }),
-    );
   });
 });
 

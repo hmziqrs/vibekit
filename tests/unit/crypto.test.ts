@@ -20,19 +20,6 @@ describe("crypto module", () => {
     expect(enc1).not.toBe(enc2);
   });
 
-  it("isEncrypted detects valid encrypted format", async () => {
-    const { encryptToken, isEncrypted } = await import("#lib/server/crypto.ts");
-    const encrypted = await encryptToken("test");
-    expect(isEncrypted(encrypted)).toBe(true);
-  });
-
-  it("isEncrypted rejects plaintext strings", async () => {
-    const { isEncrypted } = await import("#lib/server/crypto.ts");
-    expect(isEncrypted("plain-text")).toBe(false);
-    expect(isEncrypted("")).toBe(false);
-    expect(isEncrypted("no-colon")).toBe(false);
-  });
-
   it("decryptToken throws on invalid format", async () => {
     const { decryptToken } = await import("#lib/server/crypto.ts");
     await expect(decryptToken("invalid")).rejects.toThrow("Invalid encrypted token format");

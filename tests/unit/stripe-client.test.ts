@@ -34,55 +34,29 @@ beforeEach(() => {
   mockConstructEvent.mockClear();
 });
 
-describe("billing/stripe module", () => {
-  it("exports all required functions", async () => {
-    const mod = await import("#lib/server/billing/stripe.ts");
-    expect(typeof mod.getStripeClient).toBe("function");
-    expect(typeof mod.resetStripeClient).toBe("function");
-    expect(typeof mod.createCheckoutSession).toBe("function");
-    expect(typeof mod.createBillingPortalSession).toBe("function");
-    expect(typeof mod.createCustomer).toBe("function");
-    expect(typeof mod.listPaymentMethods).toBe("function");
-    expect(typeof mod.verifyWebhookSignature).toBe("function");
-  });
-});
-
 describe("getStripeClient", () => {
   it("returns null when no secret key provided", async () => {
-    const { getStripeClient, resetStripeClient } = await import("#lib/server/billing/stripe.ts");
-    resetStripeClient();
+    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
     expect(getStripeClient()).toBeNull();
   });
 
   it("returns null when secret key is empty string", async () => {
-    const { getStripeClient, resetStripeClient } = await import("#lib/server/billing/stripe.ts");
-    resetStripeClient();
+    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
     expect(getStripeClient("")).toBeNull();
   });
 
   it("creates a client when secret key is provided", async () => {
-    const { getStripeClient, resetStripeClient } = await import("#lib/server/billing/stripe.ts");
-    resetStripeClient();
+    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
     const client = getStripeClient("sk_test_123");
     expect(client).toBeDefined();
     expect(client).not.toBeNull();
   });
 
   it("returns same instance on subsequent calls", async () => {
-    const { getStripeClient, resetStripeClient } = await import("#lib/server/billing/stripe.ts");
-    resetStripeClient();
+    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
     const a = getStripeClient("sk_test_456");
     const b = getStripeClient("sk_test_456");
     expect(a).toBe(b);
-  });
-
-  it("resetStripeClient clears the singleton", async () => {
-    const { getStripeClient, resetStripeClient } = await import("#lib/server/billing/stripe.ts");
-    resetStripeClient();
-    getStripeClient("sk_test_789");
-    resetStripeClient();
-    const b = getStripeClient("sk_test_789");
-    expect(b).toBeDefined();
   });
 });
 
@@ -186,88 +160,6 @@ describe("createBillingPortalSession", () => {
       customer: "cus_123",
       return_url: "https://app.com/settings",
     });
-  });
-});
-
-describe("createCustomer", () => {
-  it("creates customer with email and userId metadata", async () => {
-    const { createCustomer } = await import("#lib/server/billing/stripe.ts");
-    mockCreateCustomer.mockResolvedValue({ id: "cus_new" });
-
-    const result = await createCustomer(createMockStripe(), {
-      email: "new@example.com",
-      userId: "user-10",
-    });
-
-    expect(result.customerId).toBe("cus_new");
-    expect(mockCreateCustomer).toHaveBeenCalledWith(
-      {
-        email: "new@example.com",
-        metadata: { userId: "user-10" },
-        name: undefined,
-      },
-      undefined,
-    );
-  });
-
-  it("includes name when provided", async () => {
-    const { createCustomer } = await import("#lib/server/billing/stripe.ts");
-    mockCreateCustomer.mockResolvedValue({ id: "cus_named" });
-
-    await createCustomer(createMockStripe(), {
-      email: "named@example.com",
-      name: "John Doe",
-      userId: "user-11",
-    });
-
-    expect(mockCreateCustomer).toHaveBeenCalledWith(expect.objectContaining({ name: "John Doe" }), undefined);
-  });
-});
-
-describe("listPaymentMethods", () => {
-  it("maps payment methods to normalized shape", async () => {
-    const { listPaymentMethods } = await import("#lib/server/billing/stripe.ts");
-    mockListPaymentMethods.mockResolvedValue({
-      data: [
-        {
-          card: { brand: "visa", exp_month: 12, exp_year: 2027, last4: "4242" },
-          id: "pm_1",
-          type: "card",
-        },
-      ],
-    });
-
-    const methods = await listPaymentMethods(createMockStripe(), "cus_123");
-
-    expect(methods).toHaveLength(1);
-    expect(methods[0]).toEqual({
-      brand: "visa",
-      expiryMonth: 12,
-      expiryYear: 2027,
-      id: "pm_1",
-      last4: "4242",
-      type: "card",
-    });
-  });
-
-  it("handles missing card details gracefully", async () => {
-    const { listPaymentMethods } = await import("#lib/server/billing/stripe.ts");
-    mockListPaymentMethods.mockResolvedValue({
-      data: [{ card: undefined, id: "pm_2", type: "card" }],
-    });
-
-    const methods = await listPaymentMethods(createMockStripe(), "cus_456");
-
-    expect(methods[0]?.brand).toBeNull();
-    expect(methods[0]?.last4).toBeNull();
-  });
-
-  it("returns empty array when no payment methods", async () => {
-    const { listPaymentMethods } = await import("#lib/server/billing/stripe.ts");
-    mockListPaymentMethods.mockResolvedValue({ data: [] });
-
-    const methods = await listPaymentMethods(createMockStripe(), "cus_empty");
-    expect(methods).toEqual([]);
   });
 });
 

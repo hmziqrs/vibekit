@@ -1,10 +1,4 @@
-import {
-  API_KEY_SCOPES,
-  type ApiKeyScope,
-  createApiKeySchema,
-  rotateApiKeySchema,
-  updateApiKeySchema,
-} from "#lib/validators/api-key.ts";
+import { API_KEY_SCOPES, type ApiKeyScope, createApiKeySchema, updateApiKeySchema } from "#lib/validators/api-key.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("API_KEY_SCOPES", () => {
@@ -390,74 +384,6 @@ describe("updateApiKeySchema", () => {
     expect(result.success).toBeTruthy();
     if (result.success) {
       expect(result.data).not.toHaveProperty("shouldBeIgnored");
-    }
-  });
-});
-
-describe("rotateApiKeySchema", () => {
-  it("accepts a valid id string", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "abc123" });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("accepts a UUID id", () => {
-    const result = rotateApiKeySchema.safeParse({
-      id: "0195a7a8-1234-7abc-def0-123456789abc",
-    });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("accepts a single character id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "a" });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("accepts a long id string", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "x".repeat(500) });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("trims whitespace from id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "  spaced-id  " });
-    expect(result.success).toBeTruthy();
-    if (result.success) expect(result.data.id).toBe("spaced-id");
-  });
-
-  it("rejects missing id", () => {
-    const result = rotateApiKeySchema.safeParse({});
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects empty string id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "" });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects whitespace-only id after trim", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "   " });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects non-string id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: 12345 });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects null id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: null });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects undefined id", () => {
-    const result = rotateApiKeySchema.safeParse({ id: undefined });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("strips unknown fields", () => {
-    const result = rotateApiKeySchema.safeParse({ id: "key-1", extra: true });
-    expect(result.success).toBeTruthy();
-    if (result.success) {
-      expect(result.data).not.toHaveProperty("extra");
     }
   });
 });

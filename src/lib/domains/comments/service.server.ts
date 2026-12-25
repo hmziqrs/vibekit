@@ -24,7 +24,7 @@ const EXCERPT_LENGTH = 150;
 
 const logger = createLogger("comments");
 
-export interface Actor {
+interface Actor {
   userId: string;
   role: "admin" | "user";
 }
@@ -34,7 +34,7 @@ export interface Author extends Actor {
   userAgent: string | null;
 }
 
-export interface Mailing {
+interface Mailing {
   email: EmailClient;
   origin: string;
 }

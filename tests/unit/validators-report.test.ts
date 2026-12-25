@@ -1,4 +1,4 @@
-import { createReportSchema, resolveReportSchema } from "#lib/validators/report.ts";
+import { createReportSchema } from "#lib/validators/report.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createReportSchema", () => {
@@ -70,60 +70,5 @@ describe("createReportSchema", () => {
   it("accepts description at max 1000 chars", () => {
     const result = createReportSchema.safeParse({ ...validInput, description: "a".repeat(1000) });
     expect(result.success).toBe(true);
-  });
-});
-
-describe("resolveReportSchema", () => {
-  it("accepts resolved status with note", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Content removed",
-      status: "resolved",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("accepts dismissed status with note", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Not a violation",
-      status: "dismissed",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("trims whitespace from resolution note", () => {
-    const data = resolveReportSchema.parse({
-      resolutionNote: "  Note  ",
-      status: "resolved",
-    });
-    expect(data.resolutionNote).toBe("Note");
-  });
-
-  it("rejects empty resolution note", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "",
-      status: "resolved",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects missing resolution note", () => {
-    const result = resolveReportSchema.safeParse({ status: "resolved" });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects resolution note exceeding 500 chars", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "a".repeat(501),
-      status: "resolved",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects invalid status", () => {
-    const result = resolveReportSchema.safeParse({
-      resolutionNote: "Note",
-      status: "pending",
-    });
-    expect(result.success).toBe(false);
   });
 });

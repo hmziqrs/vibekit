@@ -1,5 +1,4 @@
 import {
-  chunkUploadSchema,
   createUploadSessionSchema,
   listUploadSessionsSchema,
   storagePresignGetSchema,
@@ -256,62 +255,6 @@ describe("createUploadSessionSchema", () => {
       ...validInput,
       fileType: "a".repeat(101),
     });
-    expect(result.success).toBeFalsy();
-  });
-});
-
-describe("chunkUploadSchema", () => {
-  const validInput = {
-    chunkIndex: 0,
-  };
-
-  it("validates valid input with chunkIndex 0", () => {
-    const result = chunkUploadSchema.safeParse(validInput);
-    expect(result.success).toBeTruthy();
-  });
-
-  it("accepts positive chunkIndex", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: 42 });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("accepts large chunkIndex values", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: 999_999 });
-    expect(result.success).toBeTruthy();
-  });
-
-  it("rejects missing chunkIndex", () => {
-    const result = chunkUploadSchema.safeParse({});
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects chunkIndex that is a string", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: "0" });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects chunkIndex that is a boolean", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: true });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects chunkIndex that is null", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: null });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects negative chunkIndex", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: -1 });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects float chunkIndex", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: 1.5 });
-    expect(result.success).toBeFalsy();
-  });
-
-  it("rejects chunkIndex of NaN", () => {
-    const result = chunkUploadSchema.safeParse({ chunkIndex: NaN });
     expect(result.success).toBeFalsy();
   });
 });

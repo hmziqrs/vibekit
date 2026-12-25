@@ -8,17 +8,16 @@ import {
   hashKey,
   hasScope,
   listApiKeys,
-  logApiKeyUsage,
   revokeApiKey,
   rotateApiKey,
-  touchApiKey,
   updateApiKey,
-  validateApiKey,
 } from "#lib/server/api-keys.ts";
+import { findActiveApiKey, recordApiKeyUse } from "#lib/domains/api-keys/service.server.ts";
 import { apiKey, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const INPUT = { name: "My Key", scopes: ["read:items"] };
+const USE = { endpoint: "/api/items", method: "GET", statusCode: 200, ipAddress: "1.2.3.4", userAgent: null };
 
 async function setup(input: Parameters<typeof createApiKey>[2] = INPUT) {
   const db = createTestDb();
@@ -51,12 +50,12 @@ describe("createApiKey", () => {
   });
 });
 
-describe("validateApiKey", () => {
+describe("findActiveApiKey", () => {
   it("returns key data for a valid key", async () => {
     const { db, created } = await setup();
-    expect(await validateApiKey(db, created.key)).toMatchObject({
+    expect(await findActiveApiKey(db, created.key)).toMatchObject({
       id: created.id,
-      name: "My Key",
+      role: "user",
       scopes: ["read:items"],
       userId: "user-1",
     });
@@ -64,53 +63,36 @@ describe("validateApiKey", () => {
 
   it("returns null for an unknown key", async () => {
     const { db } = await setup();
-    expect(await validateApiKey(db, "vk_live_nonexistent")).toBeNull();
+    expect(await findActiveApiKey(db, "vk_live_nonexistent")).toBeNull();
   });
 
   it("returns null for an expired key", async () => {
     const { db, created } = await setup({ ...INPUT, expiresAt: Date.UTC(2020, 0, 1) });
-    expect(await validateApiKey(db, created.key)).toBeNull();
+    expect(await findActiveApiKey(db, created.key)).toBeNull();
   });
 });
 
 describe("usage", () => {
   it("counts a use and records its time", async () => {
     const { db, created, row } = await setup();
-    await touchApiKey(db, created.id);
-    await touchApiKey(db, created.id);
+    recordApiKeyUse(db, { ...USE, apiKeyId: created.id });
+    recordApiKeyUse(db, { ...USE, apiKeyId: created.id });
     expect(row()?.requestCount).toBe(2);
     expect(row()?.lastUsedAt).toBeInstanceOf(Date);
   });
 
   it("writes a usage log entry", async () => {
     const { db, created } = await setup();
-    await logApiKeyUsage(db, { apiKeyId: created.id, endpoint: "/api/items", method: "GET", statusCode: 200 });
-    expect(await getApiKeyUsage(db, created.id)).toMatchObject([{ ipAddress: null, userAgent: null }]);
-  });
-
-  it("keeps the optional address and agent", async () => {
-    const { db, created } = await setup();
-    await logApiKeyUsage(db, {
-      apiKeyId: created.id,
-      endpoint: "/api/items",
-      ipAddress: "1.2.3.4",
-      method: "POST",
-      statusCode: 201,
-      userAgent: "Mozilla/5.0",
-    });
-    expect(await getApiKeyUsage(db, created.id)).toMatchObject([{ ipAddress: "1.2.3.4", userAgent: "Mozilla/5.0" }]);
+    recordApiKeyUse(db, { ...USE, apiKeyId: created.id, method: "POST", userAgent: "Mozilla/5.0" });
+    expect(await getApiKeyUsage(db, created.id)).toMatchObject([
+      { endpoint: "/api/items", method: "POST", ipAddress: "1.2.3.4", userAgent: "Mozilla/5.0" },
+    ]);
   });
 
   it("returns the logs of one key", async () => {
     const { db, created } = await setup();
     const other = await createApiKey(db, "user-1", INPUT);
-    for (const [apiKeyId, method] of [
-      [created.id, "GET"],
-      [created.id, "POST"],
-      [other.id, "GET"],
-    ] as const) {
-      await logApiKeyUsage(db, { apiKeyId, endpoint: "/api/items", method, statusCode: 200 });
-    }
+    for (const apiKeyId of [created.id, created.id, other.id]) recordApiKeyUse(db, { ...USE, apiKeyId });
     expect(await getApiKeyUsage(db, created.id)).toHaveLength(2);
   });
 });
@@ -128,9 +110,9 @@ describe("management", () => {
     const { db, created } = await setup();
     const rotated = await rotateApiKey(db, created.id, "user-1");
     expect(rotated?.id).toBe(created.id);
-    expect(await validateApiKey(db, created.key)).toMatchObject({ id: created.id });
-    expect(await validateApiKey(db, rotated?.key ?? "")).toMatchObject({ id: created.id });
-    expect(await validateApiKey(db, created.key)).toBeNull();
+    expect(await findActiveApiKey(db, created.key)).toMatchObject({ id: created.id });
+    expect(await findActiveApiKey(db, rotated?.key ?? "")).toMatchObject({ id: created.id });
+    expect(await findActiveApiKey(db, created.key)).toBeNull();
   });
 
   it("rotates nothing for an unknown key", async () => {

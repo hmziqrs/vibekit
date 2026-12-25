@@ -18,18 +18,16 @@ const {
   calculateProration,
   cancelSubscription,
   changeSubscriptionPlan,
-  checkUsageLimit,
   createPlan,
-  createSubscription,
   getActivePlans,
   getAllPlans,
   getPlanById,
   getPlanBySlug,
   getSubscriptionById,
+  insertUsage,
   reactivateSubscription,
-  recordUsage,
   updatePlan,
-  updateSubscriptionStatus,
+  usageLimitOf,
 } = service;
 
 let db = createTestDb();
@@ -158,30 +156,6 @@ describe("plan queries", () => {
 
   it("finds no plan for an unknown id", async () => {
     expect(await getPlanById(db, "nope")).toBeUndefined();
-  });
-});
-
-describe("createSubscription", () => {
-  const create = (trialEnd?: Date) => {
-    addPlan("plan-1");
-    return createSubscription(db, { ...period, planId: "plan-1", userId: "user-1", ...(trialEnd && { trialEnd }) });
-  };
-
-  it("is active when there is no trial", async () => {
-    expect(await create()).toMatchObject({ status: "active", trialEnd: null });
-  });
-
-  it("is trialing when a trial end is set", async () => {
-    const trialEnd = new Date("2026-05-15");
-
-    expect(await create(trialEnd)).toMatchObject({ status: "trialing", trialEnd });
-  });
-
-  it("logs a created event", async () => {
-    await create();
-
-    expect(events()).toHaveLength(1);
-    expect(events()[0]).toMatchObject({ type: "created", toPlanId: "plan-1" });
   });
 });
 
@@ -334,30 +308,20 @@ describe("calculateProration", () => {
   });
 });
 
-describe("updateSubscriptionStatus", () => {
-  it("updates the status", async () => {
-    addSubscription("sub-1");
-
-    await updateSubscriptionStatus(db, "sub-1", "past_due");
-
-    expect(storedSubscription("sub-1")?.status).toBe("past_due");
-  });
-});
-
 describe("usage", () => {
   const record = (quantity: number) =>
-    recordUsage(db, { ...usagePeriod, metricType: "api_calls", quantity, subscriptionId: "sub-1" });
-  const limit = () => checkUsageLimit(db, { ...usagePeriod, metricType: "api_calls", userId: "user-1" });
+    insertUsage(db, { ...usagePeriod, metricType: "api_calls", quantity, subscriptionId: "sub-1" });
+  const limit = () => usageLimitOf(db, { id: "sub-1", planId: "plan-1" }, { ...usagePeriod, metricType: "api_calls" });
 
-  function subscribeTo(slug: string, status: "active" | "canceled" = "active"): void {
+  function subscribeTo(slug: string): void {
     addPlan("plan-1", { slug });
-    addSubscription("sub-1", { status });
+    addSubscription("sub-1");
   }
 
-  it("inserts a usage record", async () => {
+  it("inserts a usage record", () => {
     addSubscription("sub-1");
 
-    await record(1500);
+    record(1500);
 
     expect(db.select().from(usageRecord).all()[0]).toMatchObject({
       metricType: "api_calls",
@@ -366,50 +330,24 @@ describe("usage", () => {
     });
   });
 
-  it("returns the records inside the date range", async () => {
-    addSubscription("sub-1");
-    await record(10);
-    await recordUsage(db, {
-      metricType: "api_calls",
-      periodStart: june,
-      periodEnd: new Date("2026-07-01"),
-      quantity: 20,
-      subscriptionId: "sub-1",
-    });
-
-    const rows = await service.getUsageForPeriod(db, "sub-1", may, june);
-
-    expect(rows.map((row) => row.quantity)).toEqual([10]);
-  });
-
-  it("has no limit without a subscription", async () => {
-    expect(await limit()).toMatchObject({ exceeded: false, limit: null, current: 0 });
-  });
-
-  it("has no limit for a canceled subscription", async () => {
-    subscribeTo("pro", "canceled");
-
-    expect(await limit()).toMatchObject({ exceeded: false, limit: null });
-  });
-
-  it("has no limit when the plan defines none", async () => {
+  it("has no limit when the plan defines none", () => {
     subscribeTo("enterprise");
 
-    expect(await limit()).toMatchObject({ exceeded: false, limit: null });
+    expect(limit()).toMatchObject({ exceeded: false, limit: null });
   });
 
-  it("is exceeded when usage passes the plan limit", async () => {
+  it("is exceeded when usage passes the plan limit", () => {
     subscribeTo("pro");
-    await record(55_000);
+    record(55_000);
 
-    expect(await limit()).toMatchObject({ exceeded: true, limit: 50_000, current: 55_000 });
+    expect(limit()).toMatchObject({ exceeded: true, limit: 50_000, current: 55_000 });
   });
 
-  it("is not exceeded under the plan limit", async () => {
+  it("is not exceeded under the plan limit", () => {
     subscribeTo("pro");
-    await record(100);
+    record(100);
 
-    expect(await limit()).toMatchObject({ exceeded: false, limit: 50_000, current: 100 });
+    expect(limit()).toMatchObject({ exceeded: false, limit: 50_000, current: 100 });
   });
 });
 

@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-
 import { sniffImageType } from "#lib/server/storage/sniff.ts";
 
 const DANGEROUS_PATTERNS: { name: string; pattern: number[] }[] = [
@@ -20,7 +18,7 @@ const DANGEROUS_CONTENT_PATTERNS: { name: string; pattern: string }[] = [
   { name: "WScript-Shell", pattern: "WScript.Shell" },
 ];
 
-export interface ScanResult {
+interface ScanResult {
   clean: boolean;
   threats: string[];
   scannedAt: Date;
@@ -50,11 +48,6 @@ function inspect(data: Uint8Array): ScanResult {
 
 export function scanBuffer(data: Uint8Array): Promise<ScanResult> {
   return Promise.resolve(inspect(data));
-}
-
-export async function scanFile(filePath: string): Promise<ScanResult> {
-  const data = await readFile(filePath);
-  return scanBuffer(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
 }
 
 export async function scanUploadedFile(file: File): Promise<ScanResult> {
