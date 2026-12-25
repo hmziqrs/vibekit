@@ -4,16 +4,13 @@
   import NavBar from "@hmziqrs/brand-svelte/components/nav-bar.svelte";
   import SiteFooter from "@hmziqrs/brand-svelte/components/site-footer.svelte";
 
-  import { PUBLIC_FIREBASE_CONFIG } from "$app/env/public";
   import { page } from "$app/state";
   import AccountMenu from "#lib/app/account-menu.svelte";
   import { adminNav } from "#lib/app/nav.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
-  import { useAnalytics } from "#lib/use-analytics.svelte.ts";
 
   const { children } = $props();
 
-  useAnalytics(PUBLIC_FIREBASE_CONFIG);
   const chrome = $derived(siteChrome());
 </script>
 

@@ -17,26 +17,31 @@ function declineInAnotherTab() {
 }
 
 const collection: boolean[] = [];
+const logged: string[] = [];
 
 await mock.module("firebase/app", () => ({ getApp: () => ({}), getApps: () => [], initializeApp: () => ({}) }));
 await mock.module("firebase/analytics", () => ({
-  getAnalytics: () => ({}),
+  initializeAnalytics: () => ({}),
   isSupported: () => {
     declineInAnotherTab();
     return Promise.resolve(true);
   },
+  logEvent: (_analytics: unknown, name: string) => logged.push(name),
   setAnalyticsCollectionEnabled: (_analytics: unknown, enabled: boolean) => collection.push(enabled),
+  setDefaultEventParameters: () => {},
 }));
 
 const { initConsent } = await import("#lib/consent.svelte.ts");
-const { initAnalyticsIfConsented } = await import("#lib/analytics.svelte.ts");
+const { startAnalytics, trackPage } = await import("#lib/analytics.svelte.ts");
 
 describe("consent withdrawn while Firebase is still starting", () => {
   it("leaves collection off", async () => {
     initConsent();
 
-    await initAnalyticsIfConsented("{}");
+    trackPage({ page_location: "https://vibekit.test/", page_path: "/", page_referrer: "", page_title: "Home" });
+    await startAnalytics("{}");
 
     expect(collection.at(-1)).toBe(false);
+    expect(logged).toEqual([]);
   });
 });

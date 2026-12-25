@@ -15,9 +15,11 @@ const collection: boolean[] = [];
 
 await mock.module("firebase/app", () => ({ getApp: () => ({}), getApps: () => [], initializeApp: () => ({}) }));
 await mock.module("firebase/analytics", () => ({
-  getAnalytics: () => ({}),
+  initializeAnalytics: () => ({}),
   isSupported: () => Promise.resolve(true),
+  logEvent: () => {},
   setAnalyticsCollectionEnabled: (_analytics: unknown, enabled: boolean) => collection.push(enabled),
+  setDefaultEventParameters: () => {},
 }));
 
 const consent = await import("#lib/consent.svelte.ts");
@@ -43,8 +45,9 @@ describe("consent in several tabs", () => {
   });
 
   it("stops and restarts Firebase collection with the choice", async () => {
-    const { initAnalyticsIfConsented } = await import("#lib/analytics.svelte.ts");
-    await initAnalyticsIfConsented("{}");
+    const { startAnalytics, trackPage } = await import("#lib/analytics.svelte.ts");
+    trackPage({ page_location: "https://vibekit.test/", page_path: "/", page_referrer: "", page_title: "Home" });
+    await startAnalytics("{}");
 
     chooseInAnotherTab("declined");
     expect(collection.at(-1)).toBe(false);

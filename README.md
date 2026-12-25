@@ -20,6 +20,16 @@ bun run dev
 
 The database is `data/vibekit.db`. With `SMTP_URL` empty, emails print to the terminal. `bun run db:seed` adds sample blog posts.
 
+## Analytics
+
+Firebase Analytics runs only when `PUBLIC_FIREBASE_CONFIG` is set and the visitor accepts it. In the Firebase console, add a web app with Google Analytics enabled, then put its config on one line of JSON:
+
+```sh
+PUBLIC_FIREBASE_CONFIG='{"apiKey":"…","authDomain":"…","projectId":"…","storageBucket":"…","messagingSenderId":"…","appId":"…","measurementId":"G-…"}'
+```
+
+In Google Analytics, turn off "Page changes based on browser history events" under Enhanced measurement. The app reports page changes itself, without tokens or record ids.
+
 ## Commands
 
 | Command               | Does                                   |
