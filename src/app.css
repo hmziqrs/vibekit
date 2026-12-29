@@ -1,3 +1,4 @@
+@import "tailwindcss";
 @import "@hmziqrs/brand-svelte/styles/kit.css";
 @import "@hmziqrs/brand-svelte/styles/sources.css";
 @import "@fontsource-variable/onest";
