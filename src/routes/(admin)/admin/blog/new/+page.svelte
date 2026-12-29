@@ -9,6 +9,7 @@
   import { admin_post_excerpt } from "#lib/paraglide/messages/admin_post_excerpt.js";
   import { admin_post_new_title } from "#lib/paraglide/messages/admin_post_new_title.js";
   import { admin_post_save_draft } from "#lib/paraglide/messages/admin_post_save_draft.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
   import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
@@ -66,7 +67,7 @@
         title,
       });
       clearDraft(NEW_DRAFT);
-      await goto(`/admin/blog/${data.id}/edit`);
+      await goto(localizeHref(`/admin/blog/${data.id}/edit`));
     });
     saving = false;
   }
@@ -75,7 +76,7 @@
 <AppPage>
   <div class="flex flex-col gap-6">
     <AppPageHeader title={admin_post_new_title()} />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_post_new_title() }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: admin_post_new_title() }]} />
     <form onsubmit={handleSubmit} class="flex flex-col gap-6" novalidate>
       {#if serverError}
         <Notice tone="destructive" title={serverError} />

@@ -42,6 +42,13 @@ import { nav_app_organizations } from "#lib/paraglide/messages/nav_app_organizat
 import { nav_app_profile } from "#lib/paraglide/messages/nav_app_profile.js";
 import { nav_app_settings } from "#lib/paraglide/messages/nav_app_settings.js";
 import { nav_app_webhooks } from "#lib/paraglide/messages/nav_app_webhooks.js";
+import { localizeHref } from "#lib/paraglide/runtime.js";
+
+export const localizedNav = (groups: NavGroup[]): NavGroup[] =>
+  groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({ ...item, href: localizeHref(item.href) })),
+  }));
 
 export function workspaceNav(user: { role?: string | null } | null | undefined): NavGroup[] {
   const workspace: NavGroup = {

@@ -15,6 +15,7 @@
   import { admin_analytics_views } from "#lib/paraglide/messages/admin_analytics_views.js";
   import { admin_comments_post } from "#lib/paraglide/messages/admin_comments_post.js";
   import { admin_newsletter_source } from "#lib/paraglide/messages/admin_newsletter_source.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
   import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
@@ -73,7 +74,7 @@
 
 {#snippet postCell(row: TopPost, key: string)}
   {#if key === "post"}
-    <a href="/blog/{row.slug}" class="hover:text-brand-ink font-medium">{row.title}</a>
+    <a href={localizeHref(`/blog/${row.slug}`)} class="hover:text-brand-ink font-medium">{row.title}</a>
   {:else}
     {compact(row.views)}
   {/if}
@@ -90,7 +91,7 @@
 <AppPage width="wide">
   <div class="flex flex-col gap-6">
     <AppPageHeader title={admin_analytics_title()} />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_analytics_title() }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: admin_analytics_title() }]} />
     <TabStrip
       driver="pressed"
       label={admin_analytics_range()}

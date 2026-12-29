@@ -14,6 +14,7 @@
   import { nav_admin } from "#lib/paraglide/messages/nav_admin.js";
   import { nav_app_dashboard } from "#lib/paraglide/messages/nav_app_dashboard.js";
   import { nav_app_settings } from "#lib/paraglide/messages/nav_app_settings.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const auth = getContext<AuthContext>("auth");
   const signOut = createSignOut(auth);
@@ -33,14 +34,14 @@
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-48">
       <DropdownMenu.Item>
-        {#snippet child({ props })}<a {...props} href="/app">{nav_app_dashboard()}</a>{/snippet}
+        {#snippet child({ props })}<a {...props} href={localizeHref("/app")}>{nav_app_dashboard()}</a>{/snippet}
       </DropdownMenu.Item>
       <DropdownMenu.Item>
-        {#snippet child({ props })}<a {...props} href="/app/settings">{nav_app_settings()}</a>{/snippet}
+        {#snippet child({ props })}<a {...props} href={localizeHref("/app/settings")}>{nav_app_settings()}</a>{/snippet}
       </DropdownMenu.Item>
       {#if auth.isAdmin}
         <DropdownMenu.Item>
-          {#snippet child({ props })}<a {...props} href="/admin/dashboard">{nav_admin()}</a>{/snippet}
+          {#snippet child({ props })}<a {...props} href={localizeHref("/admin/dashboard")}>{nav_admin()}</a>{/snippet}
         </DropdownMenu.Item>
       {/if}
       <DropdownMenu.Separator />
@@ -50,6 +51,6 @@
     </DropdownMenu.Content>
   </DropdownMenu.Root>
 {:else}
-  <Button href="/login" variant="ghost" size="sm" class="hidden @5xl:inline-flex">{account_log_in()}</Button>
-  <Button href="/register" variant="outline" size="sm">{account_get_started()}</Button>
+  <Button href={localizeHref("/login")} variant="ghost" size="sm" class="hidden @5xl:inline-flex">{account_log_in()}</Button>
+  <Button href={localizeHref("/register")} variant="outline" size="sm">{account_get_started()}</Button>
 {/if}

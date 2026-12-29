@@ -8,6 +8,7 @@
   import { items_create_failed } from "#lib/paraglide/messages/items_create_failed.js";
   import { items_description_placeholder } from "#lib/paraglide/messages/items_description_placeholder.js";
   import { items_name_placeholder } from "#lib/paraglide/messages/items_name_placeholder.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
@@ -28,7 +29,7 @@
           description: value.description.trim() || undefined,
           name: value.name,
         });
-        await goto("/app/items");
+        await goto(localizeHref("/app/items"));
         return null;
       } catch (error) {
         return { form: errorText(error, items_create_failed()) };
@@ -69,7 +70,7 @@
         {#snippet children(isSubmitting)}
           <div class="flex gap-3">
             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? common_creating() : items_create()}</Button>
-            <Button href="/app/items" variant="outline">{common_cancel()}</Button>
+            <Button href={localizeHref("/app/items")} variant="outline">{common_cancel()}</Button>
           </div>
         {/snippet}
       </form.Subscribe>

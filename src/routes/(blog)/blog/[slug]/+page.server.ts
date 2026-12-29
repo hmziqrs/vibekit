@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { renderAndSanitize } from "#lib/markdown.ts";
 import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
+import { localizeHref } from "#lib/paraglide/runtime.js";
 import {
   blogPost,
   blogPostSeries,
@@ -87,7 +88,7 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 
   if (!row) {
     const current = renamedSlug(db, params.slug);
-    if (current) redirect(301, `/blog/${current}`);
+    if (current) redirect(301, localizeHref(`/blog/${current}`));
     error(404);
   }
 

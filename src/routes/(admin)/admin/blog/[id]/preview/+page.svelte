@@ -3,6 +3,7 @@
   import { admin_post_preview_failed } from "#lib/paraglide/messages/admin_post_preview_failed.js";
   import { admin_post_preview_mode } from "#lib/paraglide/messages/admin_post_preview_mode.js";
   import { admin_post_preview_unpublished } from "#lib/paraglide/messages/admin_post_preview_unpublished.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
   import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
   import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
@@ -83,7 +84,7 @@
     <Notice tone="warning" title={admin_post_preview_mode()}>
       <p>{admin_post_preview_unpublished()}</p>
       {#snippet actions()}
-        <Button variant="outline" size="sm" href="/admin/blog/{data.post.id}/edit">{admin_post_back_to_edit()}</Button>
+        <Button variant="outline" size="sm" href={localizeHref(`/admin/blog/${data.post.id}/edit`)}>{admin_post_back_to_edit()}</Button>
       {/snippet}
     </Notice>
     {#if loading}

@@ -38,6 +38,7 @@
   import { admin_posts_sort_title_desc } from "#lib/paraglide/messages/admin_posts_sort_title_desc.js";
   import { admin_posts_title } from "#lib/paraglide/messages/admin_posts_title.js";
   import { admin_posts_trash } from "#lib/paraglide/messages/admin_posts_trash.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import BulkActionBar from "@hmziqrs/brand-svelte/blocks/app/collection/bulk-action-bar.svelte";
   import CollectionToolbar from "@hmziqrs/brand-svelte/blocks/app/collection/collection-toolbar.svelte";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
@@ -191,7 +192,7 @@
       {#if statusFilter === "trash"}
         <Button variant="outline" size="xs" onclick={() => restorePost(row.id)}>{admin_posts_restore()}</Button>
       {:else}
-        <Button variant="outline" size="xs" href="/admin/blog/{row.id}/edit">{admin_common_edit()}</Button>
+        <Button variant="outline" size="xs" href={localizeHref(`/admin/blog/${row.id}/edit`)}>{admin_common_edit()}</Button>
         <Button
           variant="destructive"
           size="xs"
@@ -208,9 +209,9 @@
 {/snippet}
 
 {#snippet headerActions()}
-  <Button variant="outline" href="/admin/blog/sections">{admin_posts_sections()}</Button>
-  <Button variant="outline" href="/admin/blog/series">{admin_posts_series()}</Button>
-  <Button href="/admin/blog/new">{admin_posts_new()}</Button>
+  <Button variant="outline" href={localizeHref("/admin/blog/sections")}>{admin_posts_sections()}</Button>
+  <Button variant="outline" href={localizeHref("/admin/blog/series")}>{admin_posts_series()}</Button>
+  <Button href={localizeHref("/admin/blog/new")}>{admin_posts_new()}</Button>
 {/snippet}
 
 <AppPage width="wide">

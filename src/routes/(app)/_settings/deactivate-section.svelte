@@ -10,6 +10,7 @@
 
   import { goto } from "$app/navigation";
   import { authClient } from "#lib/auth-client.ts";
+  import { homeHref } from "#lib/site-chrome.ts";
   import { readApiError } from "#src/routes/(app)/errors.ts";
 
   let loading = $state(false);
@@ -25,7 +26,7 @@
         return;
       }
       await authClient.signOut();
-      void goto("/");
+      void goto(homeHref());
     } catch {
       error = common_generic_error();
     } finally {

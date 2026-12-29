@@ -15,6 +15,7 @@
   import { admin_post_terms_failed } from "#lib/paraglide/messages/admin_post_terms_failed.js";
   import { admin_posts_series } from "#lib/paraglide/messages/admin_posts_series.js";
   import { admin_series_search } from "#lib/paraglide/messages/admin_series_search.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import Chip from "@hmziqrs/brand-svelte/components/chip.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import { Checkbox } from "@hmziqrs/brand-svelte/ui/checkbox";
@@ -109,7 +110,7 @@
   />
   {#if sectionsQuery.data?.length === 0}
     <p class="text-muted-foreground text-xs">{admin_post_no_sections()}</p>
-    <Button variant="link" size="sm" class="self-start" href="/admin/blog/sections">{admin_post_create_one()}</Button>
+    <Button variant="link" size="sm" class="self-start" href={localizeHref("/admin/blog/sections")}>{admin_post_create_one()}</Button>
   {/if}
 </section>
 
@@ -139,6 +140,6 @@
     {@render choices(filteredSeries, (id) => form.series.has(id), (id) => form.toggleSeries(id))}
   {:else}
     <p class="text-muted-foreground text-xs">{admin_post_no_series()}</p>
-    <Button variant="link" size="sm" class="self-start" href="/admin/blog/series">{admin_post_create_one()}</Button>
+    <Button variant="link" size="sm" class="self-start" href={localizeHref("/admin/blog/series")}>{admin_post_create_one()}</Button>
   {/if}
 </section>

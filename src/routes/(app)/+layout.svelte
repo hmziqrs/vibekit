@@ -9,6 +9,7 @@
   import { shell_stopping } from "#lib/paraglide/messages/shell_stopping.js";
   import { shell_terms_updated } from "#lib/paraglide/messages/shell_terms_updated.js";
   import { site_footer_terms } from "#lib/paraglide/messages/site_footer_terms.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import { Kbd } from "@hmziqrs/brand-svelte/ui/kbd";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
@@ -23,7 +24,7 @@
   import { dev } from "$app/env";
   import { page } from "$app/state";
   import AnnouncementBanner from "#lib/app/announcement-banner.svelte";
-  import { workspaceNav } from "#lib/app/nav.ts";
+  import { localizedNav, workspaceNav } from "#lib/app/nav.ts";
   import { pageTitle } from "#lib/app/page-title.ts";
   import NotificationBell from "#lib/app/notification-bell.svelte";
   import SearchDialog from "#lib/app/search-dialog.svelte";
@@ -84,7 +85,7 @@
       method: "POST",
     }).catch(() => {});
     sessionStorage.removeItem("impersonation");
-    window.location.assign("/admin/users");
+    window.location.assign(localizeHref("/admin/users"));
   }
 
   function handleShortcuts(event: KeyboardEvent) {
@@ -144,7 +145,7 @@
     <LocaleSwitcher path={page.url.pathname} />
   {/snippet}
 
-  <AppShell {nav} currentPath={page.url.pathname} {topbar} {account}>
+  <AppShell nav={localizedNav(nav)} currentPath={page.url.pathname} {topbar} {account}>
     {#if impersonationInfo}
       <div class="px-4 pt-4 md:px-8">
         <Notice
@@ -163,7 +164,7 @@
       <div class="px-4 pt-4 md:px-8">
         <Notice tone="info" title={shell_terms_updated()}>
           {#snippet actions()}
-            <Button size="sm" variant="link" href="/terms" target="_blank">{site_footer_terms()}</Button>
+            <Button size="sm" variant="link" href={localizeHref("/terms")} target="_blank">{site_footer_terms()}</Button>
             <Button size="sm" onclick={acceptTerms} disabled={acceptingTerms}>
               {acceptingTerms ? shell_accepting() : shell_accept_terms()}
             </Button>

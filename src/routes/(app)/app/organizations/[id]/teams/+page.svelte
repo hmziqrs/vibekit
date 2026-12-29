@@ -17,6 +17,7 @@
   import { teams_name_placeholder } from "#lib/paraglide/messages/teams_name_placeholder.js";
   import { teams_new } from "#lib/paraglide/messages/teams_new.js";
   import { teams_title } from "#lib/paraglide/messages/teams_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -114,8 +115,8 @@
         {actions}
       />
       <PageTrail crumbs={[
-          { label: nav_app_organizations(), href: "/app/organizations" },
-          { label: orgQuery.data?.organization.name ?? "…", href: `/app/organizations/${orgId}` },
+          { label: nav_app_organizations(), href: localizeHref("/app/organizations") },
+          { label: orgQuery.data?.organization.name ?? "…", href: localizeHref(`/app/organizations/${orgId}`) },
           { label: teams_title() },
         ]} />
     {/if}
@@ -165,7 +166,7 @@
           <Table.Body>
             {#each teamsQuery.data ?? [] as team (team.id)}
               <Table.Row>
-                <Table.Cell><a href="/app/organizations/{orgId}/teams/{team.id}" class="font-medium">{team.name}</a></Table.Cell>
+                <Table.Cell><a href={localizeHref(`/app/organizations/${orgId}/teams/${team.id}`)} class="font-medium">{team.name}</a></Table.Cell>
                 <Table.Cell>{team.description ?? ""}</Table.Cell>
               </Table.Row>
             {/each}

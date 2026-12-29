@@ -7,7 +7,7 @@
 
   import { page } from "$app/state";
   import AccountMenu from "#lib/app/account-menu.svelte";
-  import { adminNav } from "#lib/app/nav.ts";
+  import { adminNav, localizedNav } from "#lib/app/nav.ts";
   import { pageTitle } from "#lib/app/page-title.ts";
   import { nav_admin } from "#lib/paraglide/messages/nav_admin.js";
   import { siteChrome } from "#lib/site-chrome.ts";
@@ -24,7 +24,7 @@
 
 <div class="admin-frame bg-background text-foreground flex flex-col">
   <NavBar {...chrome.nav} />
-  <AppShell {nav} currentPath={page.url.pathname}>
+  <AppShell nav={localizedNav(nav)} currentPath={page.url.pathname}>
     {#snippet account()}
       <AccountMenu />
       <LocaleSwitcher path={page.url.pathname} />

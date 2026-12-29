@@ -18,6 +18,7 @@
   import { teams_settings_title } from "#lib/paraglide/messages/teams_settings_title.js";
   import { teams_title } from "#lib/paraglide/messages/teams_title.js";
   import { teams_update_failed } from "#lib/paraglide/messages/teams_update_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -107,7 +108,7 @@
   function deleteTeam() {
     return attempt(async () => {
       await request(teamUrl, teams_delete_failed(), "DELETE");
-      await goto(`/app/organizations/${orgId}/teams`);
+      await goto(localizeHref(`/app/organizations/${orgId}/teams`));
     }, teams_delete_failed());
   }
 </script>
@@ -126,10 +127,10 @@
       title={teams_settings_title()} 
     />
     <PageTrail crumbs={[
-        { label: nav_app_organizations(), href: "/app/organizations" },
-        { label: orgQuery.data?.organization.name ?? "…", href: `/app/organizations/${orgId}` },
-        { label: teams_title(), href: `/app/organizations/${orgId}/teams` },
-        { label: teamQuery.data?.team.name ?? "…", href: `/app/organizations/${orgId}/teams/${teamId}` },
+        { label: nav_app_organizations(), href: localizeHref("/app/organizations") },
+        { label: orgQuery.data?.organization.name ?? "…", href: localizeHref(`/app/organizations/${orgId}`) },
+        { label: teams_title(), href: localizeHref(`/app/organizations/${orgId}/teams`) },
+        { label: teamQuery.data?.team.name ?? "…", href: localizeHref(`/app/organizations/${orgId}/teams/${teamId}`) },
         { label: nav_app_settings() },
       ]} />
     {#if teamQuery.isPending}

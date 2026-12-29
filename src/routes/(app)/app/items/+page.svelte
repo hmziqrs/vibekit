@@ -29,6 +29,7 @@
   import { nav_app_items } from "#lib/paraglide/messages/nav_app_items.js";
   import { status_active } from "#lib/paraglide/messages/status_active.js";
   import { status_archived } from "#lib/paraglide/messages/status_archived.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -131,7 +132,7 @@
 <AppPage>
   <div class="flex flex-col gap-6">
     {#snippet actions()}
-      <Button href="/app/items/new"><Plus class="lucide" aria-hidden="true" />{items_create()}</Button>
+      <Button href={localizeHref("/app/items/new")}><Plus class="lucide" aria-hidden="true" />{items_create()}</Button>
     {/snippet}
     <AppPageHeader title={nav_app_items()} {actions} />
 
@@ -167,7 +168,7 @@
       <EmptyState title={search ? items_no_match() : items_empty()}>
         {#snippet actions()}
           {#if !search}
-            <Button href="/app/items/new">{items_create_first()}</Button>
+            <Button href={localizeHref("/app/items/new")}>{items_create_first()}</Button>
           {/if}
         {/snippet}
       </EmptyState>
@@ -186,7 +187,7 @@
             {#each itemsQuery.data.items as item (item.id)}
               {const toggleLabel = $derived(item.status === "active" ? items_archive() : items_restore())}
               <Table.Row>
-                <Table.Cell><a href="/app/items/{item.id}/edit" class="font-medium">{item.name}</a></Table.Cell>
+                <Table.Cell><a href={localizeHref(`/app/items/${item.id}/edit`)} class="font-medium">{item.name}</a></Table.Cell>
                 <Table.Cell>{formatDate(item.createdAt, { day: "numeric", month: "short", year: "numeric" })}</Table.Cell>
                 <Table.Cell><Tag tone={statusTone(item.status)}>{statusLabel(item.status)}</Tag></Table.Cell>
                 <Table.Cell class="text-end">
@@ -197,7 +198,7 @@
                       <ArchiveRestore class="lucide" aria-hidden="true" />
                     {/if}
                   </Button>
-                  <Button variant="ghost" size="sm" href="/app/items/{item.id}/edit" aria-label={common_edit()} title={common_edit()}>
+                  <Button variant="ghost" size="sm" href={localizeHref(`/app/items/${item.id}/edit`)} aria-label={common_edit()} title={common_edit()}>
                     <Pencil class="lucide" aria-hidden="true" />
                   </Button>
                   <Button

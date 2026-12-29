@@ -30,6 +30,7 @@
   import { orgs_transfer_title } from "#lib/paraglide/messages/orgs_transfer_title.js";
   import { orgs_transferring } from "#lib/paraglide/messages/orgs_transferring.js";
   import { orgs_update_failed } from "#lib/paraglide/messages/orgs_update_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -127,7 +128,7 @@
     return attempt(async () => {
       await request(`/api/orgs/${orgId}`, orgs_delete_failed(), "DELETE");
       await queryClient.invalidateQueries({ queryKey: ["organizations"] });
-      await goto("/app/organizations");
+      await goto(localizeHref("/app/organizations"));
     }, orgs_delete_failed());
   }
 
@@ -147,7 +148,7 @@
       });
       await queryClient.invalidateQueries({ queryKey: ["organization", orgId] });
       cancelTransfer();
-      await goto(`/app/organizations/${orgId}`);
+      await goto(localizeHref(`/app/organizations/${orgId}`));
     } catch (error) {
       transferError = errorText(error, orgs_transfer_failed());
     } finally {
@@ -175,8 +176,8 @@
         title={orgs_settings_title()} 
       />
       <PageTrail crumbs={[
-          { label: nav_app_organizations(), href: "/app/organizations" },
-          { label: org.name, href: `/app/organizations/${org.id}` },
+          { label: nav_app_organizations(), href: localizeHref("/app/organizations") },
+          { label: org.name, href: localizeHref(`/app/organizations/${org.id}`) },
           { label: nav_app_settings() },
         ]} />
 

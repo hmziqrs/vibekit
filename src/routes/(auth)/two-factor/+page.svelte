@@ -25,6 +25,7 @@
   import { auth_twofactor_use_backup } from "#lib/paraglide/messages/auth_twofactor_use_backup.js";
   import { auth_twofactor_use_totp } from "#lib/paraglide/messages/auth_twofactor_use_totp.js";
   import { brandkit_auth_verifying } from "#lib/paraglide/messages/brandkit_auth_verifying.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const BACKUP_FORMAT = "XXXX-XXXX";
   const CODE_LENGTH = 6;
@@ -40,7 +41,7 @@
   $effect(() => {
     const user = $session.data?.user ?? page.data.user;
     if (user) {
-      goto("/app", { replaceState: true });
+      goto(localizeHref("/app"), { replaceState: true });
     }
   });
 
@@ -66,7 +67,7 @@
         code = "";
         return;
       }
-      goto("/app", { replaceState: true });
+      goto(localizeHref("/app"), { replaceState: true });
     } catch (error) {
       errorMessage = error instanceof Error ? error.message : auth_twofactor_failed();
     } finally {

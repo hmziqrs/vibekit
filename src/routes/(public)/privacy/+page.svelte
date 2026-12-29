@@ -28,6 +28,7 @@
   import { privacy_title_start } from "#lib/paraglide/messages/privacy_title_start.js";
   import { privacy_use_body } from "#lib/paraglide/messages/privacy_use_body.js";
   import { privacy_use_title } from "#lib/paraglide/messages/privacy_use_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const docs = $derived([
     {
@@ -47,7 +48,7 @@
       ],
       other: "",
       history: "",
-      close: { label: legal_close_contact(), href: "/contact" },
+      close: { label: legal_close_contact(), href: localizeHref("/contact") },
     },
   ]);
 </script>

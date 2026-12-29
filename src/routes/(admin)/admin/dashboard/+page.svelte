@@ -28,6 +28,7 @@
   import { time_hours_ago } from "#lib/paraglide/messages/time_hours_ago.js";
   import { time_just_now } from "#lib/paraglide/messages/time_just_now.js";
   import { time_minutes_ago } from "#lib/paraglide/messages/time_minutes_ago.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
   import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
@@ -118,7 +119,7 @@
         <Card.Header>
           <Card.Title>{admin_common_recent_activity()}</Card.Title>
           <Card.Action>
-            <Button variant="link" href="/admin/audit">{admin_dashboard_view_all()}</Button>
+            <Button variant="link" href={localizeHref("/admin/audit")}>{admin_dashboard_view_all()}</Button>
           </Card.Action>
         </Card.Header>
         <Card.Content>

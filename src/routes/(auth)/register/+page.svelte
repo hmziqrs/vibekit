@@ -37,7 +37,7 @@
   $effect(() => {
     const user = $session.data?.user ?? page.data.user;
     if (user) {
-      goto("/app", { replaceState: true });
+      goto(localizeHref("/app"), { replaceState: true });
     }
   });
 
@@ -62,7 +62,7 @@
         result = { message: response.error.message ?? auth_register_failed() };
         return;
       }
-      goto(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`, { replaceState: true });
+      goto(localizeHref(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`), { replaceState: true });
     } catch (error) {
       result = { message: error instanceof Error ? error.message : auth_register_failed() };
     } finally {
@@ -85,7 +85,7 @@
       ]}
     >
       {#snippet fields(defaultFields)}
-        <SocialProviders providers={data.providers} callbackURL="/app" onerror={(message) => (result = { message })} />
+        <SocialProviders providers={data.providers} callbackURL={localizeHref("/app")} onerror={(message) => (result = { message })} />
         {@render defaultFields()}
         <PasswordStrength password={typedPassword} tips={false} />
         <FieldRow label={auth_register_confirm_label()} for={confirmId} {...confirmError ? { error: confirmError } : {}}>

@@ -1,3 +1,4 @@
+import { homeHref } from "#lib/site-chrome.ts";
 export interface AuthContext {
   user: {
     banExpiresAt?: string | null;
@@ -18,7 +19,7 @@ export interface AuthContext {
   } | null;
   isPending: boolean;
   isAdmin: boolean;
-  logout: (redirectTo?: string) => Promise<void>;
+  logout: (redirectTo: string) => Promise<void>;
 }
 
 export function createSignOut(auth: AuthContext) {
@@ -30,7 +31,7 @@ export function createSignOut(auth: AuthContext) {
     async run() {
       pending = true;
       try {
-        await auth.logout("/");
+        await auth.logout(homeHref());
       } finally {
         pending = false;
       }

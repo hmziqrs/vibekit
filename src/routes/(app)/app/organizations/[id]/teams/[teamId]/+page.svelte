@@ -33,6 +33,7 @@
   import { role_user } from "#lib/paraglide/messages/role_user.js";
   import { teams_load_one_failed } from "#lib/paraglide/messages/teams_load_one_failed.js";
   import { teams_title } from "#lib/paraglide/messages/teams_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -223,7 +224,7 @@
           </Button>
         {/if}
         {#if canUpdateTeam}
-          <Button href="/app/organizations/{orgId}/teams/{teamId}/settings" variant="outline">{nav_app_settings()}</Button>
+          <Button href={localizeHref(`/app/organizations/${orgId}/teams/${teamId}/settings`)} variant="outline">{nav_app_settings()}</Button>
         {/if}
       {/snippet}
       <AppPageHeader
@@ -232,9 +233,9 @@
         {actions}
       />
       <PageTrail crumbs={[
-          { label: nav_app_organizations(), href: "/app/organizations" },
-          { label: orgQuery.data?.organization.name ?? "…", href: `/app/organizations/${orgId}` },
-          { label: teams_title(), href: `/app/organizations/${orgId}/teams` },
+          { label: nav_app_organizations(), href: localizeHref("/app/organizations") },
+          { label: orgQuery.data?.organization.name ?? "…", href: localizeHref(`/app/organizations/${orgId}`) },
+          { label: teams_title(), href: localizeHref(`/app/organizations/${orgId}/teams`) },
           { label: detail.team.name },
         ]} />
 

@@ -17,6 +17,7 @@
   import { pricing_title } from "#lib/paraglide/messages/pricing_title.js";
   import { pricing_trial_note } from "#lib/paraglide/messages/pricing_trial_note.js";
   import { pricing_year } from "#lib/paraglide/messages/pricing_year.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const { data } = $props();
 
@@ -42,7 +43,7 @@
           note: [plan.trialDays > 0 ? pricing_trial_note({ days: plan.trialDays }) : billed],
           cta: plan.priceInCents === 0 ? home_cta_start() : billing_pricing_get_started(),
           act: billing_pricing_get_started(),
-          href: "/register",
+          href: localizeHref("/register"),
           items: plan.features,
         },
       };
@@ -61,7 +62,7 @@
   {:else}
     <StatusPanel as="h2" title={pricing_empty_title()} lede={pricing_empty_body()}>
       {#snippet actions()}
-        <Button href="/contact">{pricing_empty_contact()}</Button>
+        <Button href={localizeHref("/contact")}>{pricing_empty_contact()}</Button>
       {/snippet}
     </StatusPanel>
   {/if}

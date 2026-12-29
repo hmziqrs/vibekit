@@ -21,6 +21,7 @@
   import { admin_common_delete } from "#lib/paraglide/messages/admin_common_delete.js";
   import { admin_common_pending } from "#lib/paraglide/messages/admin_common_pending.js";
   import { admin_common_status } from "#lib/paraglide/messages/admin_common_status.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import BulkActionBar from "@hmziqrs/brand-svelte/blocks/app/collection/bulk-action-bar.svelte";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
@@ -148,7 +149,7 @@
     <span class="text-muted-foreground line-clamp-2 max-w-96 whitespace-normal">{truncate(row.content)}</span>
   {:else if key === "postTitle"}
     {#if row.postTitle}
-      <a href="/admin/blog/{row.postId}/edit" class="text-muted-foreground hover:text-brand-ink hover:underline">
+      <a href={localizeHref(`/admin/blog/${row.postId}/edit`)} class="text-muted-foreground hover:text-brand-ink hover:underline">
         {truncate(row.postTitle, 30)}
       </a>
     {:else}
@@ -183,7 +184,7 @@
 <AppPage width="wide">
   <div class="flex flex-col gap-6">
     <AppPageHeader title={admin_comments_title()} />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_comments_title() }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: admin_comments_title() }]} />
     {#if mutationError}
       <Notice tone="destructive" title={mutationError} />
     {/if}

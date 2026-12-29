@@ -4,6 +4,7 @@
 
   import { blog_list_range } from "#lib/paraglide/messages/blog_list_range.js";
   import { blog_pager_label } from "#lib/paraglide/messages/blog_pager_label.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   interface FeedPost {
     coverImageUrl: string | null;
@@ -34,7 +35,7 @@
       summary: post.excerpt ?? undefined,
       date: new Date(post.publishedAt ?? post.createdAt ?? 0),
       minutes: post.readingTime,
-      href: `/blog/${post.slug}`,
+      href: localizeHref(`/blog/${post.slug}`),
       number: numbered ? index + 1 : undefined,
       cover: post.coverImageUrl ? { src: post.coverImageUrl, alt: post.title } : undefined,
     })),

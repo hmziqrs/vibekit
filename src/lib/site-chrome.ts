@@ -40,6 +40,8 @@ const hrefIn = (locale: Locale) =>
 
 export const localeHref = (path: string, locale: Locale): string => hrefIn(locale)(path);
 
+export const homeHref = (): string => localeHref("/", getLocale());
+
 export function siteChrome() {
   const go = hrefIn(getLocale());
   const { nav, footer } = localizedChrome(site, go);

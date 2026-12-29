@@ -27,6 +27,7 @@
   import { admin_users_role_failed } from "#lib/paraglide/messages/admin_users_role_failed.js";
   import { admin_users_status_failed } from "#lib/paraglide/messages/admin_users_status_failed.js";
   import { admin_users_suspend } from "#lib/paraglide/messages/admin_users_suspend.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import DetailList from "@hmziqrs/brand-svelte/blocks/app/details/detail-list.svelte";
   import DetailSection from "@hmziqrs/brand-svelte/blocks/app/details/detail-section.svelte";
@@ -88,7 +89,7 @@
   function deleteUser() {
     return confirmed(async () => {
       await send(`/api/admin/users/${userId}`, "DELETE", admin_users_delete_failed());
-      await goto("/admin/users");
+      await goto(localizeHref("/admin/users"));
     });
   }
 </script>
@@ -136,7 +137,7 @@
         description={u.email} 
         actions={headerActions}
       />
-      <PageTrail crumbs={[{ label: nav_admin_users(), href: "/admin/users" }, { label: u.name || u.displayName || admin_user_unnamed() }]} />
+      <PageTrail crumbs={[{ label: nav_admin_users(), href: localizeHref("/admin/users") }, { label: u.name || u.displayName || admin_user_unnamed() }]} />
       <div class="flex gap-2">
         <StatusTag status={u.role} />
         <StatusTag status={u.status} />

@@ -18,6 +18,7 @@
   import { admin_newsletter_subscribed } from "#lib/paraglide/messages/admin_newsletter_subscribed.js";
   import { admin_newsletter_title } from "#lib/paraglide/messages/admin_newsletter_title.js";
   import { admin_newsletter_unsubscribed } from "#lib/paraglide/messages/admin_newsletter_unsubscribed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import StatCard from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-card.svelte";
   import StatGrid from "@hmziqrs/brand-svelte/blocks/app/metrics/stat-grid.svelte";
@@ -138,7 +139,7 @@
 <AppPage width="wide">
   <div class="flex flex-col gap-6">
     <AppPageHeader title={admin_newsletter_title()} />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_newsletter_title() }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: admin_newsletter_title() }]} />
     <StatGrid columns={4}>
       {#each stats as stat (stat.status)}
         <StatCard

@@ -24,6 +24,9 @@ Notable changes to this project. Format: Keep a Changelog.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
 - Link previews show `&` and quotes as written, and load images with a query string.
+- Admin and app pages under `/ur`, and addresses with encoded letters, are checked for sign-in and role like the plain ones. Before, their data could be read without signing in.
+- Links, redirects and the app menus keep the visitor in Urdu.
+- Buttons in billing and welcome emails link to the full address.
 - Settings pages say when accounts, passkeys, sessions or activity fail to load.
 - The API reference lists the query parameters the server reads.
 

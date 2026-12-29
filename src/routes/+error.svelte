@@ -30,8 +30,8 @@
   import { error_badge } from "#lib/paraglide/messages/error_badge.js";
   import { error_other_description } from "#lib/paraglide/messages/error_other_description.js";
   import { error_other_title } from "#lib/paraglide/messages/error_other_title.js";
-  import { deLocalizeUrl } from "#lib/paraglide/runtime.js";
-  import { siteChrome } from "#lib/site-chrome.ts";
+  import { deLocalizeUrl, localizeHref } from "#lib/paraglide/runtime.js";
+  import { homeHref, siteChrome } from "#lib/site-chrome.ts";
 
   const reload = () => location.reload();
   const back = () => history.back();
@@ -72,9 +72,9 @@
         {#snippet actions()}
           {#if retryable}
             <Button onclick={reload}>{error_action_retry()}</Button>
-            <Button href="/" variant="outline">{error_action_home()}</Button>
+            <Button href={homeHref()} variant="outline">{error_action_home()}</Button>
           {:else}
-            <Button href={status === 401 ? "/login" : "/"}>
+            <Button href={status === 401 ? localizeHref("/login") : homeHref()}>
               {status === 401 ? error_action_sign_in() : error_action_home()}
             </Button>
             <Button variant="outline" onclick={back}>{error_action_back()}</Button>

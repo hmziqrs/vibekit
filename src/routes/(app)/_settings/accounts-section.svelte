@@ -12,6 +12,7 @@
   import { settings_unlink } from "#lib/paraglide/messages/settings_unlink.js";
   import { settings_unlink_blocked } from "#lib/paraglide/messages/settings_unlink_blocked.js";
   import { settings_unlink_failed } from "#lib/paraglide/messages/settings_unlink_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
@@ -48,7 +49,7 @@
     error = "";
     try {
       await authClient.linkSocial({
-        callbackURL: "/app/settings",
+        callbackURL: localizeHref("/app/settings"),
         provider,
       });
     } catch (caught) {

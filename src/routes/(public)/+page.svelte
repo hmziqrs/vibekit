@@ -56,6 +56,7 @@
   import { home_steps_title } from "#lib/paraglide/messages/home_steps_title.js";
   import { home_types_body } from "#lib/paraglide/messages/home_types_body.js";
   import { home_types_title } from "#lib/paraglide/messages/home_types_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import site from "#lib/site.ts";
 
   const REPOSITORY = "https://github.com/hmziqrs/vibekit";
@@ -138,7 +139,7 @@
 <Section band="orange" title={home_cta_title()}>
   <p class={type.lede}>{home_cta_lede()}</p>
   <div class="flex flex-wrap gap-3">
-    <Button href="/register" size="lg">{home_cta_start()}</Button>
+    <Button href={localizeHref("/register")} size="lg">{home_cta_start()}</Button>
     <Button href={REPOSITORY} target="_blank" rel="noopener noreferrer" variant="outline" size="lg">{home_cta_github()}</Button>
   </div>
   <p class={type.small}>{home_cta_license()}</p>

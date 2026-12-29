@@ -16,6 +16,7 @@
   import { terms_user_body } from "#lib/paraglide/messages/terms_user_body.js";
   import { terms_user_title } from "#lib/paraglide/messages/terms_user_title.js";
   import { terms_version_note } from "#lib/paraglide/messages/terms_version_note.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const { data } = $props();
 
@@ -35,7 +36,7 @@
       ],
       other: "",
       history: "",
-      close: { label: legal_close_contact(), href: "/contact" },
+      close: { label: legal_close_contact(), href: localizeHref("/contact") },
     }),
   );
 </script>
