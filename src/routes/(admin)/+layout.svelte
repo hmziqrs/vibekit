@@ -9,15 +9,18 @@
   import AccountMenu from "#lib/app/account-menu.svelte";
   import { adminNav } from "#lib/app/nav.ts";
   import { pageTitle } from "#lib/app/page-title.ts";
+  import { nav_admin } from "#lib/paraglide/messages/nav_admin.js";
   import { siteChrome } from "#lib/site-chrome.ts";
+  import site from "#lib/site.ts";
 
   const { children } = $props();
 
   const chrome = $derived(siteChrome());
   const nav = $derived(adminNav());
+  const title = $derived([pageTitle(nav, page.url.pathname), nav_admin(), site.name].filter(Boolean).join(" — "));
 </script>
 
-<SiteHead theme={false} noindex pathname={page.url.pathname} title={pageTitle(nav, page.url.pathname)} />
+<SiteHead theme={false} noindex pathname={page.url.pathname} {title} />
 
 <div class="admin-frame bg-background text-foreground flex flex-col">
   <NavBar {...chrome.nav} />

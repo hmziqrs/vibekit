@@ -40,22 +40,25 @@ function relatedTo(db: Db, postId: string, tagIds: string[]) {
 }
 
 function seriesOf(db: Db, postId: string) {
-  return db
+  const series = db
     .select({ description: blogSeries.description, id: blogSeries.id, name: blogSeries.name, slug: blogSeries.slug })
     .from(blogPostSeries)
     .innerJoin(blogSeries, eq(blogPostSeries.seriesId, blogSeries.id))
     .where(eq(blogPostSeries.postId, postId))
-    .all()
-    .map(({ id, ...series }) => ({
-      ...series,
-      posts: db
-        .select({ slug: blogPost.slug, title: blogPost.title })
-        .from(blogPostSeries)
-        .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
-        .where(and(eq(blogPostSeries.seriesId, id), published))
-        .orderBy(asc(blogPostSeries.sortOrder))
-        .all(),
-    }));
+    .all();
+  if (series.length === 0) return [];
+  const ids = series.map(({ id }) => id);
+  const members = db
+    .select({ seriesId: blogPostSeries.seriesId, slug: blogPost.slug, title: blogPost.title })
+    .from(blogPostSeries)
+    .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
+    .where(and(inArray(blogPostSeries.seriesId, ids), published))
+    .orderBy(asc(blogPostSeries.sortOrder))
+    .all();
+  return series.map(({ id, ...rest }) => ({
+    ...rest,
+    posts: members.filter(({ seriesId }) => seriesId === id).map(({ slug, title }) => ({ slug, title })),
+  }));
 }
 
 function renamedSlug(db: Db, slug: string): string | undefined {

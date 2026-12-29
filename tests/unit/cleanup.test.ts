@@ -9,6 +9,7 @@ import {
   item,
   oauthState,
   organization,
+  rateLimitLog,
   subscription,
   subscriptionPlan,
   user,
@@ -68,6 +69,12 @@ function seed(): void {
       { id: "ends", message: "b", isActive: true, endsAt: old },
     ])
     .run();
+  db.insert(rateLimitLog)
+    .values([
+      { key: "ended", resetAt: old.getTime() },
+      { key: "live", resetAt: later.getTime() },
+    ])
+    .run();
   db.insert(oauthState)
     .values({ data: { provider: "slack", userId: "gone" }, createdAt: new Date(0) })
     .run();
@@ -82,7 +89,16 @@ describe("runCleanup", () => {
       cutoff: "2030-05-02T00:00:00.000Z",
       announcements: { activated: 1, deactivated: 1 },
       expiredBans: 1,
-      purged: { apiKeys: 1, items: 1, loginAttempts: 0, oAuthStates: 1, organizations: 1, posts: 1, uploads: 0 },
+      purged: {
+        apiKeys: 1,
+        items: 1,
+        loginAttempts: 0,
+        oAuthStates: 1,
+        organizations: 1,
+        posts: 1,
+        rateLimits: 1,
+        uploads: 0,
+      },
     });
     expect(ids(db.select().from(blogPost).all())).toEqual(["recent"]);
     expect(ids(db.select().from(item).all())).toEqual(["recent"]);

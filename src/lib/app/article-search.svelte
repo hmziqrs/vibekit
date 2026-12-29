@@ -24,7 +24,6 @@
   let searchTimer: ReturnType<typeof setTimeout> | null = null
 
   $effect(() => {
-    if (searchTimer) clearTimeout(searchTimer)
     if (query.length < 2) {
       results = []
       return
@@ -42,6 +41,9 @@
         loading = false
       }
     }, 300)
+    return () => {
+      if (searchTimer) clearTimeout(searchTimer)
+    }
   })
 
   function insertAsRelated(result: (typeof results)[number]) {

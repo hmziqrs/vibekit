@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 
 import type { Db } from "#lib/server/db/client.server.ts";
 import { rateLimitLog } from "#lib/server/db/tables/gateway.ts";
@@ -35,6 +35,14 @@ export function checkRateLimit(
     remaining: Math.max(0, limit - row.count),
     retryAfterSeconds: Math.max(1, Math.ceil((row.resetAt - now) / 1000)),
   };
+}
+
+export function purgeRateLimits(db: Db, now: Date): number {
+  return db
+    .delete(rateLimitLog)
+    .where(lt(rateLimitLog.resetAt, now.getTime()))
+    .returning({ key: rateLimitLog.key })
+    .all().length;
 }
 
 export function rateLimitHeaders(result: RateLimitResult): Record<string, string> {

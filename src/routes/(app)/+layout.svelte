@@ -31,6 +31,7 @@
   import { createSignOut, type AuthContext } from "#lib/auth.svelte.ts";
   import { initWebVitals, markWebVitals } from "#lib/performance.svelte.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
+  import site from "#lib/site.ts";
 
   const { children, data } = $props();
   const auth = getContext<AuthContext>("auth");
@@ -105,7 +106,7 @@
   const nav = $derived(workspaceNav(auth.user));
 </script>
 
-<SiteHead theme={false} noindex pathname={page.url.pathname} title={pageTitle(nav, page.url.pathname)} />
+<SiteHead theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" — ")} />
 
 <svelte:head>
   {#if data.vapidPublicKey}

@@ -103,7 +103,12 @@
   {/snippet}
   {#snippet aside()}
     <ProductWindow title={site.name}>
-      <ThemedImage image={{ src: appLight, alt: home_hero_image_alt() }} dark={appDark} />
+      <ThemedImage
+        image={{ src: appLight, alt: home_hero_image_alt(), width: 1280, height: 800 }}
+        dark={appDark}
+        loading="eager"
+        fetchpriority="high"
+      />
     </ProductWindow>
   {/snippet}
 </HeroShell>

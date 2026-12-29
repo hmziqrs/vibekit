@@ -1,4 +1,4 @@
-import type { Db } from "#lib/server/db/client.server.ts";
+import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { searchContent } from "#lib/server/db/tables/search.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { and, eq, sql, type SQL } from "drizzle-orm";
@@ -45,7 +45,7 @@ function matchExpression(query: string): string | null {
   return terms.length > 0 ? terms.map((term) => `"${term.replaceAll('"', '""')}"*`).join(" ") : null;
 }
 
-function upsert(db: Db, document: SearchDocument): void {
+function upsert(db: Db | Transaction, document: SearchDocument): void {
   const values = {
     title: document.title,
     content: document.content,
@@ -84,7 +84,9 @@ export function createSqliteSearchAdapter(db: Db, weights?: Partial<SearchWeight
     },
 
     indexBatch(documents) {
-      for (const document of documents) upsert(db, document);
+      transact(db, (tx) => {
+        for (const document of documents) upsert(tx, document);
+      });
       return Promise.resolve();
     },
 

@@ -307,7 +307,7 @@
   "blog_author_empty": "This author hasn't published any articles yet.",
   "blog_series_meta_title": "{name} — Series",
   "blog_series_meta_description": "All posts in the {name} series",
-  "home_meta_description": "A SvelteKit stack on Bun with auth, a SQLite database, an admin panel and a blog engine already wired together.",
+  "home_meta_description": "Open-source SvelteKit SaaS starter on Bun: auth, SQLite, billing, webhooks, an admin panel and a blog.",
   "home_auth_lead": "Email and password login with secure sessions, password resets, and role-based access control. No third-party auth provider required.",
   "auth_login_description": "Sign in to your account",
   "auth_login_meta_title": "Sign In — Vibekit",

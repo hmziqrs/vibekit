@@ -5,7 +5,7 @@
   import Prose from "@hmziqrs/brand-svelte/blocks/site/prose.svelte";
   import Link from "@lucide/svelte/icons/link";
 
-  import { sanitizeHtml } from "#lib/markdown.ts";
+  import { sanitizeHtml } from "#lib/sanitize-html.ts";
 
   interface Props {
     articleId: string;

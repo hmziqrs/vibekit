@@ -1,4 +1,4 @@
-import { sanitizeHtml } from "#lib/markdown.ts";
+import { sanitizeHtml } from "#lib/sanitize-html.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { indexBlogPost } from "#lib/server/search/indexer.ts";
 import { updateTagSchema } from "#lib/validators/blog.ts";

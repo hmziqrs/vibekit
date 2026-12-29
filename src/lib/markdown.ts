@@ -1,6 +1,6 @@
+import { sanitizeHtml } from "#lib/sanitize-html.ts";
 import { escapeHtml } from "#lib/utils/escape-html.ts";
 import hljs from "highlight.js";
-import { sanitize } from "isomorphic-dompurify";
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 
@@ -38,19 +38,10 @@ function renderMarkdown(raw: string): string {
   });
 }
 
-function sanitizeHtml(html: string): string {
-  return sanitize(html, {
-    ADD_ATTR: ["target"],
-    ALLOW_DATA_ATTR: false,
-    FORBID_ATTR: ["style", "formaction", "xlink:href", "data", "dynsrc", "lowsrc"],
-    FORBID_TAGS: ["style", "form", "input", "textarea", "select", "button"],
-  });
-}
-
 export function renderAndSanitize(raw: string): string {
   const html = renderMarkdown(raw);
   const highlighted = highlightCodeBlocks(html);
   return sanitizeHtml(highlighted);
 }
 
-export { escapeHtml, highlightCodeBlocks, sanitizeHtml };
+export { escapeHtml, highlightCodeBlocks };

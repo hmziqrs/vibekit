@@ -63,21 +63,17 @@ export async function reindexAllBlogPosts(db: Db): Promise<number> {
     .where(isNull(blogPost.deletedAt));
   clearIndex(db, "blog_post");
 
-  let indexedCount = 0;
-  for (const post of posts) {
-    if (post.status === "published") {
-      const document: SearchDocument = {
-        content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
-        entityId: post.id,
-        entityType: "blog_post",
-        metadata: { slug: post.slug, status: post.status },
-        title: post.title ?? post.slug,
-      };
-      await getAdapter(db).index(document);
-      indexedCount++;
-    }
-  }
-  return indexedCount;
+  const documents = posts
+    .filter(({ status }) => status === "published")
+    .map((post): SearchDocument => ({
+      content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
+      entityId: post.id,
+      entityType: "blog_post",
+      metadata: { slug: post.slug, status: post.status },
+      title: post.title ?? post.slug,
+    }));
+  await getAdapter(db).indexBatch(documents);
+  return documents.length;
 }
 
 export async function reindexAllItems(db: Db): Promise<number> {
@@ -92,21 +88,17 @@ export async function reindexAllItems(db: Db): Promise<number> {
     .where(isNull(item.deletedAt));
   clearIndex(db, "item");
 
-  let count = 0;
-  for (const row of items) {
-    if (row.status !== "archived") {
-      const document: SearchDocument = {
-        content: row.description ?? "",
-        entityId: row.id,
-        entityType: "item",
-        metadata: { status: row.status },
-        title: row.name,
-      };
-      await getAdapter(db).index(document);
-      count++;
-    }
-  }
-  return count;
+  const documents = items
+    .filter(({ status }) => status !== "archived")
+    .map((row): SearchDocument => ({
+      content: row.description ?? "",
+      entityId: row.id,
+      entityType: "item",
+      metadata: { status: row.status },
+      title: row.name,
+    }));
+  await getAdapter(db).indexBatch(documents);
+  return documents.length;
 }
 
 export async function indexUser(db: Db, userId: string): Promise<void> {
@@ -148,19 +140,15 @@ export async function reindexAllUsers(db: Db): Promise<number> {
     .from(user);
   clearIndex(db, "user");
 
-  let count = 0;
-  for (const row of users) {
-    const document: SearchDocument = {
-      content: [row.displayName ?? "", row.name ?? "", row.email, row.bio ?? ""].join("\n"),
-      entityId: row.id,
-      entityType: "user",
-      metadata: { email: row.email },
-      title: row.displayName ?? row.name ?? row.email,
-    };
-    await getAdapter(db).index(document);
-    count++;
-  }
-  return count;
+  const documents = users.map((row): SearchDocument => ({
+    content: [row.displayName ?? "", row.name ?? "", row.email, row.bio ?? ""].join("\n"),
+    entityId: row.id,
+    entityType: "user",
+    metadata: { email: row.email },
+    title: row.displayName ?? row.name ?? row.email,
+  }));
+  await getAdapter(db).indexBatch(documents);
+  return documents.length;
 }
 
 export async function indexComment(db: Db, commentId: string): Promise<void> {
@@ -206,17 +194,13 @@ export async function reindexAllComments(db: Db): Promise<number> {
     .where(eq(comment.status, "approved"));
   clearIndex(db, "comment");
 
-  let count = 0;
-  for (const row of comments) {
-    const document: SearchDocument = {
-      content: row.content.slice(0, 3000),
-      entityId: row.id,
-      entityType: "comment",
-      metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
-      title: row.content.slice(0, 100),
-    };
-    await getAdapter(db).index(document);
-    count++;
-  }
-  return count;
+  const documents = comments.map((row): SearchDocument => ({
+    content: row.content.slice(0, 3000),
+    entityId: row.id,
+    entityType: "comment",
+    metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
+    title: row.content.slice(0, 100),
+  }));
+  await getAdapter(db).indexBatch(documents);
+  return documents.length;
 }

@@ -307,7 +307,7 @@
   "blog_author_empty": "اس مصنف نے ابھی کوئی مضمون شائع نہیں کیا۔",
   "blog_series_meta_title": "{name} — سلسلہ",
   "blog_series_meta_description": "{name} سلسلے کی تمام پوسٹس",
-  "home_meta_description": "Bun پر SvelteKit اسٹیک، جس میں تصدیق، SQLite ڈیٹا بیس، ایڈمن پینل اور بلاگ انجن پہلے سے جڑے ہوئے ہیں۔",
+  "home_meta_description": "Bun پر اوپن سورس SvelteKit SaaS اسٹارٹر: تصدیق، SQLite، بلنگ، ویب ہکس، ایڈمن پینل اور بلاگ۔",
   "home_auth_lead": "محفوظ سیشن، پاس ورڈ کی بحالی اور کردار پر مبنی رسائی کے ساتھ ای میل اور پاس ورڈ سے لاگ ان۔ کسی تیسرے فریق کے تصدیقی فراہم کنندہ کی ضرورت نہیں۔",
   "auth_login_description": "اپنے اکاؤنٹ میں سائن ان کریں",
   "auth_login_meta_title": "سائن ان — Vibekit",

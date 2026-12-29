@@ -10,11 +10,10 @@
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
-  import { sanitize } from "isomorphic-dompurify";
   import { onMount } from "svelte";
 
   import { formatDate } from "#lib/i18n.svelte.ts";
-  import { highlightCodeBlocks, renderAndSanitize } from "#lib/markdown.ts";
+  import { sanitizeHtml } from "#lib/sanitize-html.ts";
 
   interface PreviewPost {
     contentBody: string | null;
@@ -32,15 +31,9 @@
   let loading = $state(true);
   let errorMsg = $state("");
 
-  const PURIFY_OPTS = {
-    ADD_ATTR: ["target"],
-    ALLOW_DATA_ATTR: false,
-    FORBID_ATTR: ["formaction", "xlink:href", "data", "dynsrc", "lowsrc", "style"],
-    FORBID_TAGS: ["button", "form", "input", "select", "style", "textarea"],
-  };
-
-  function sanitizeWithHighlight(html: string): string {
-    return sanitize(highlightCodeBlocks(html), PURIFY_OPTS);
+  async function sanitizeWithHighlight(html: string): Promise<string> {
+    const { highlightCodeBlocks } = await import("#lib/markdown.ts");
+    return sanitizeHtml(highlightCodeBlocks(html));
   }
 
   async function fromDocument(source: string): Promise<string> {
@@ -55,6 +48,7 @@
   }
 
   async function render(post: PreviewPost): Promise<string> {
+    const { renderAndSanitize } = await import("#lib/markdown.ts");
     const source = post.contentBody?.trim();
     if (!source) return post.contentHtml ? sanitizeWithHighlight(post.contentHtml) : "";
     if (!source.startsWith("{")) return renderAndSanitize(source);
