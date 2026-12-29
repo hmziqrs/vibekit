@@ -53,6 +53,8 @@ tags:
     description: Newsletter subscription management
   - name: Search
     description: Blog search functionality
+  - name: System
+    description: Health check
 
 components:
   securitySchemes:
@@ -343,7 +345,7 @@ components:
 paths:
   /api/health:
     get:
-      tags: [Authentication]
+      tags: [System]
       summary: Health check
       description: Returns API health status
       security: []
