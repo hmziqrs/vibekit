@@ -40,6 +40,7 @@
   import { docs_quickstart_title } from "#lib/paraglide/messages/docs_quickstart_title.js";
   import { docs_reference } from "#lib/paraglide/messages/docs_reference.js";
   import { docs_reference_body } from "#lib/paraglide/messages/docs_reference_body.js";
+  import { docs_reference_failed } from "#lib/paraglide/messages/docs_reference_failed.js";
   import { docs_reference_noscript } from "#lib/paraglide/messages/docs_reference_noscript.js";
   import { docs_reference_spec } from "#lib/paraglide/messages/docs_reference_spec.js";
   import { docs_reference_title } from "#lib/paraglide/messages/docs_reference_title.js";
@@ -176,18 +177,23 @@ X-Webhook-ID: <delivery_id>`;
     crossOrigin: "anonymous",
   };
 
-  function loadScalar(): Promise<void> {
-    if (window.Scalar) return Promise.resolve();
-    return new Promise((resolve, reject) => {
+  let scalarLoad: Promise<boolean> | undefined;
+  let referenceFailed = $state(false);
+
+  function loadScalar(): Promise<boolean> {
+    if (window.Scalar) return Promise.resolve(true);
+    return new Promise((resolve) => {
       const script = Object.assign(document.createElement("script"), SCALAR);
-      script.addEventListener("load", () => resolve());
-      script.addEventListener("error", () => reject(new Error(`Could not load ${SCALAR.src}`)));
+      script.addEventListener("load", () => resolve(true));
+      script.addEventListener("error", () => resolve(false));
       document.head.append(script);
     });
   }
 
   async function showReference(container: HTMLElement) {
-    await loadScalar();
+    scalarLoad ??= loadScalar();
+    referenceFailed = !(await scalarLoad);
+    if (referenceFailed) scalarLoad = undefined;
     if (!container.isConnected) return;
     window.Scalar?.createApiReference(container, {
       hideDownloadButton: false,
@@ -338,6 +344,9 @@ X-Webhook-ID: <delivery_id>`;
             </div>
             {#if activeTab === "reference"}
               <div id="scalar-container" {@attach (container) => void showReference(container)}></div>
+              <div role="status">
+                {#if referenceFailed}<RichBlocks blocks={[["p", docs_reference_failed()]]} />{/if}
+              </div>
             {/if}
             <noscript><RichBlocks blocks={[["p", docs_reference_noscript()]]} /></noscript>
           </div>

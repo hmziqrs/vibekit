@@ -6,6 +6,7 @@
   import { security_two_factor_invalid_code } from "#lib/paraglide/messages/security_two_factor_invalid_code.js";
   import { security_two_factor_manual } from "#lib/paraglide/messages/security_two_factor_manual.js";
   import { security_two_factor_qr_alt } from "#lib/paraglide/messages/security_two_factor_qr_alt.js";
+  import { security_two_factor_qr_failed } from "#lib/paraglide/messages/security_two_factor_qr_failed.js";
   import { security_two_factor_qr_loading } from "#lib/paraglide/messages/security_two_factor_qr_loading.js";
   import { security_two_factor_scan_hint } from "#lib/paraglide/messages/security_two_factor_scan_hint.js";
   import { security_two_factor_step_codes } from "#lib/paraglide/messages/security_two_factor_step_codes.js";
@@ -32,16 +33,19 @@
   let { totpUri, backupCodes, onerror, onverified, oncancel }: Props = $props();
 
   let qrDataUrl = $state("");
+  let qrFailed = $state(false);
   let verifyCode = $state("");
   let loading = $state(false);
 
   $effect(() => {
     const uri = totpUri;
     qrDataUrl = "";
+    qrFailed = false;
     if (!uri) return;
     void import("qrcode")
       .then(({ default: QRCode }) => QRCode.toDataURL(uri, { margin: 2, width: 200 }))
-      .then((url) => (qrDataUrl = url));
+      .then((url) => (qrDataUrl = url))
+      .catch(() => (qrFailed = true));
   });
 
   async function verifyAndEnable() {
@@ -82,7 +86,9 @@
 {#if qrDataUrl}
   <img src={qrDataUrl} alt={security_two_factor_qr_alt()} width="200" height="200" class="rounded-card" />
 {:else}
-  <p class="text-sm text-muted-foreground">{security_two_factor_qr_loading()}</p>
+  <p class="text-sm text-muted-foreground" role="status">
+    {qrFailed ? security_two_factor_qr_failed() : security_two_factor_qr_loading()}
+  </p>
 {/if}
 <details>
   <summary class="text-sm">{security_two_factor_manual()}</summary>
