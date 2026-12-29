@@ -3,11 +3,11 @@ info:
   title: Vibekit API
   description: |
     The Vibekit API provides programmatic access to manage your SaaS application.
-    All endpoints require authentication via session cookies or API keys.
+    Most endpoints require a session cookie or an API key. Those marked with an empty `security` list are public.
   version: 1.0.0
   contact:
     name: Vibekit Support
-    url: https://vibekit.link/support
+    url: https://vibekit.link/contact
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT

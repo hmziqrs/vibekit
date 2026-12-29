@@ -14,7 +14,7 @@ vibekit is a SvelteKit SaaS starter. One Bun process on one VPS serves the pages
 
 | Task                                                                | Go to                                                                                         |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| A feature: its API, data, rules, emails, own components             | `src/lib/domains/<domain>/`                                                                   |
+| A feature: its API, data, rules, own components                     | `src/lib/domains/<domain>/`                                                                   |
 | A page                                                              | `src/routes/`; the folder path is the URL                                                     |
 | Mount an API module, or schedule a job                              | `src/api.server.ts`, `src/jobs.server.ts`                                                     |
 | Request pipeline: locale, session, headers, page guards             | `src/hooks.server.ts`                                                                         |
@@ -27,7 +27,7 @@ vibekit is a SvelteKit SaaS starter. One Bun process on one VPS serves the pages
 | Browser tests                                                       | `tests/e2e/`                                                                                  |
 | Server setup: proxy, service, backup                                | `deploy/`; steps in `README.md`                                                               |
 
-A folder in `src/lib/domains/` is named after its feature and holds: `auth` (sign-in, passwords, sessions, lockout, passkeys, two-factor, trusted devices, security events); `users` (profile, onboarding, terms, export, deletion, bans, impersonation); `orgs` (teams, members, invitations, permissions); `blog` (posts, tags, series, sections, editor); `media` (uploads, images, virus scan); `notifications` (preferences, push, broadcasts); `webhooks` (outgoing webhooks, event bus); `config` (runtime settings, maintenance mode); `moderation` (reports, appeals); `site-index` (sitemap entries, robots file).
+A folder in `src/lib/domains/` is named after its feature. The ones that hold more than their name says: `auth` (sign-in, passwords, sessions, lockout, passkeys, two-factor, trusted devices, security events); `users` (profile, onboarding, terms, export, deletion, bans, impersonation); `orgs` (teams, members, invitations, permissions); `blog` (posts, tags, series, sections, editor); `media` (uploads, images, virus scan); `notifications` (preferences, push, broadcasts); `webhooks` (outgoing webhooks, event bus); `config` (runtime settings, maintenance mode); `moderation` (reports, appeals); `site-index` (sitemap entries, robots file).
 
 ## Domain files
 
@@ -35,7 +35,8 @@ A folder in `src/lib/domains/` is named after its feature and holds: `auth` (sig
 - `service.server.ts`: every read and write, no HTTP.
 - `routes.server.ts`: Hyper routes, no SQL. `admin-routes.server.ts`: the same behind `requireAdmin`. `org-routes.server.ts`: org and invitation routes.
 - `page-guard.server.ts` (auth only): access checks for page loads.
-- `emails.server.ts`: message text. Tests sit beside the file: `service.server.test.ts`.
+
+Email text is in `src/lib/server/email/templates/`. Tests are in `tests/unit/`, `tests/http/`, `tests/db/`, `tests/ops/` and `tests/auth/`.
 
 ## Directions
 
@@ -43,4 +44,4 @@ Routes and components, then domains, then `src/lib/server/`, then `src/lib/serve
 
 ## Frozen
 
-Public URLs, `/api/**`, `/cdn/blog/**` and `static/sw.js`; applied files in `drizzle/`; env names in `.env.example`; browser storage keys; the `vk_live_` key prefix and `X-Webhook-*` headers. Ask before changing one. `src/lib/server/vendor/hyper/` is never edited by hand.
+Public URLs, `/api/**`, `/cdn/blog/**` and `/sw.js`; applied files in `drizzle/`; env names in `.env.example`; browser storage keys; the `vk_live_` key prefix and `X-Webhook-*` headers. Ask before changing one. `src/lib/server/vendor/hyper/` is never edited by hand.
