@@ -131,6 +131,7 @@ as_app bun run build
 if [[ -f "$database" ]]; then
 	snapshot="$(as_app env DATABASE_PATH="$database" BACKUP_DIR="$backups/$(date -u +%Y%m%dT%H%M%SZ)-$$" bun --no-env-file scripts/backup.ts)"
 	say "database backed up to $snapshot"
+	prune_deploy_backups || say "old backups were not pruned"
 fi
 
 migrating=1
@@ -139,8 +140,7 @@ as_app env DATABASE_PATH="$database" bun run db:migrate
 systemctl start "$SERVICE"
 healthy
 
-trap 'say "the new release is running, but its copy was not saved or old backups were not pruned"' EXIT
+trap 'say "the new release is running, but its copy was not saved"' EXIT
 save_release
-prune_deploy_backups
 trap - EXIT
 say "done"
