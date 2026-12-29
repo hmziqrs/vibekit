@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseSize } from "#lib/server/env.server.ts";
+
+const SEVERAL_SHELL_DEPLOYS_MS = 30_000;
+setDefaultTimeout(SEVERAL_SHELL_DEPLOYS_MS);
 
 const STUBS: Record<string, string> = {
   runuser: 'shift 3\nexec "$@"',
@@ -124,8 +127,14 @@ describe("deploy configuration", () => {
   it("c:B55 carries the cache rules over, with the feed at /blog/feed.xml", () => {
     expect(caddyfile).toContain('header /blog/feed.xml ?Cache-Control "public, max-age=300');
     expect(caddyfile).not.toMatch(/\s\/feed\.xml/);
-    expect(caddyfile).toContain("@immutable path /_app/immutable/* *.woff2");
+    expect(caddyfile).toContain('header /_brand/textures/* ?Cache-Control "public, max-age=31536000, immutable"');
     expect(caddyfile).toContain('header /sw.js >Cache-Control "no-cache"');
+  });
+
+  it("leaves hashed files to the server, so a missing one is never cached as immutable", () => {
+    const immutable = caddyfile.split("\n").filter((line) => line.includes("/_app/immutable/"));
+    expect(immutable).toHaveLength(1);
+    expect(immutable[0]).toMatch(/^\s*@pages not path .*\/_app\/immutable\/\*/);
   });
 
   it("sets Origin only for the one-click unsubscribe POST", () => {
