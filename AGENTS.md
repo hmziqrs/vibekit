@@ -16,7 +16,7 @@ vibekit is a SvelteKit SaaS starter. One Bun process on one VPS serves the pages
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | A feature: its API, data, rules, own components                     | `src/lib/domains/<domain>/`                                                                   |
 | A page                                                              | `src/routes/`; the folder path is the URL                                                     |
-| Mount an API module, or schedule a job                              | `src/api.server.ts`, `src/jobs.server.ts`                                                     |
+| Add an API module, or schedule a job                                | `*routes.server.ts` or `jobs.server.ts` in the domain; both are found by name                 |
 | Request pipeline: locale, session, headers, page guards             | `src/hooks.server.ts`                                                                         |
 | Database client, storage, email transport, queue, env, HTTP helpers | `src/lib/server/`                                                                             |
 | Site name, nav, footer, socials, icons                              | `src/lib/site.ts`                                                                             |

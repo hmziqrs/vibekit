@@ -67,7 +67,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "API key with prefix: vk_*. Items and billing take their own scopes, other routes need the admin scope"
+      description: "API key with prefix: vk_*. Items and billing take their own scopes, invitations take the organizations scopes, other key routes need the admin scope. The blog and teams scopes open no route yet"
   schemas:
     Error:
       type: object

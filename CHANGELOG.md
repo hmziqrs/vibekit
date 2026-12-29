@@ -26,6 +26,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - Link previews show `&` and quotes as written, and load images with a query string.
 - Admin and app pages under `/ur`, and addresses with encoded letters, are checked for sign-in and role like the plain ones. Before, their data could be read without signing in.
 - Links, redirects and the app menus keep the visitor in Urdu.
+- The API key form and the docs list only the scopes that open a route. The API still accepts the blog and teams scopes.
 - Buttons in billing and welcome emails link to the full address.
 - Settings pages say when accounts, passkeys, sessions or activity fail to load.
 - The API reference lists the query parameters the server reads.

@@ -51,15 +51,11 @@
   import { docs_scope_admin } from "#lib/paraglide/messages/docs_scope_admin.js";
   import { docs_scope_delete_items } from "#lib/paraglide/messages/docs_scope_delete_items.js";
   import { docs_scope_read_billing } from "#lib/paraglide/messages/docs_scope_read_billing.js";
-  import { docs_scope_read_blog } from "#lib/paraglide/messages/docs_scope_read_blog.js";
   import { docs_scope_read_items } from "#lib/paraglide/messages/docs_scope_read_items.js";
   import { docs_scope_read_orgs } from "#lib/paraglide/messages/docs_scope_read_orgs.js";
-  import { docs_scope_read_teams } from "#lib/paraglide/messages/docs_scope_read_teams.js";
   import { docs_scope_write_billing } from "#lib/paraglide/messages/docs_scope_write_billing.js";
-  import { docs_scope_write_blog } from "#lib/paraglide/messages/docs_scope_write_blog.js";
   import { docs_scope_write_items } from "#lib/paraglide/messages/docs_scope_write_items.js";
   import { docs_scope_write_orgs } from "#lib/paraglide/messages/docs_scope_write_orgs.js";
-  import { docs_scope_write_teams } from "#lib/paraglide/messages/docs_scope_write_teams.js";
   import { docs_scopes_title } from "#lib/paraglide/messages/docs_scopes_title.js";
   import { docs_session_body } from "#lib/paraglide/messages/docs_session_body.js";
   import { docs_session_note } from "#lib/paraglide/messages/docs_session_note.js";
@@ -75,7 +71,7 @@
   import { docs_webhook_verify } from "#lib/paraglide/messages/docs_webhook_verify.js";
   import { docs_webhook_verify_body } from "#lib/paraglide/messages/docs_webhook_verify_body.js";
   import site from "#lib/site.ts";
-  import { API_KEY_SCOPES, type ApiKeyScope } from "#lib/validators/api-key.ts";
+  import type { ApiKeyScope } from "#lib/validators/api-key.ts";
 
   const SIGNED_CONTENT = 'HMAC-SHA256(secret, timestamp + "." + body)';
   const api = `${site.url}/api`;
@@ -156,19 +152,15 @@ resp, _ := client.Do(req)`,
 X-Webhook-Timestamp: <unix_timestamp_ms>
 X-Webhook-ID: <delivery_id>`;
 
-  const scopeText: Record<ApiKeyScope, () => string> = {
+  const scopeText: Partial<Record<ApiKeyScope, () => string>> = {
     admin: docs_scope_admin,
     "delete:items": docs_scope_delete_items,
     "read:billing": docs_scope_read_billing,
-    "read:blog": docs_scope_read_blog,
     "read:items": docs_scope_read_items,
     "read:organizations": docs_scope_read_orgs,
-    "read:teams": docs_scope_read_teams,
     "write:billing": docs_scope_write_billing,
-    "write:blog": docs_scope_write_blog,
     "write:items": docs_scope_write_items,
     "write:organizations": docs_scope_write_orgs,
-    "write:teams": docs_scope_write_teams,
   };
 
   const SCALAR = {
@@ -304,10 +296,10 @@ X-Webhook-ID: <delivery_id>`;
                 <CodeBlock code="Authorization: Bearer vk_live_abc123..." />
                 <h4 class="text-sm font-semibold">{docs_scopes_title()}</h4>
                 <ul class="grid gap-2 text-sm sm:grid-cols-2">
-                  {#each API_KEY_SCOPES as scope (scope)}
+                  {#each Object.entries(scopeText) as [scope, text] (scope)}
                     <li class="flex flex-wrap items-baseline gap-2">
                       <code class="font-mono text-xs text-brand-ink" dir="ltr">{scope}</code>
-                      <span class="text-muted-foreground">{scopeText[scope]()}</span>
+                      <span class="text-muted-foreground">{text()}</span>
                     </li>
                   {/each}
                 </ul>
