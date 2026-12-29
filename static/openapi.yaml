@@ -3,7 +3,8 @@ info:
   title: Vibekit API
   description: |
     The Vibekit API provides programmatic access to manage your SaaS application.
-    Most endpoints require a session cookie or an API key. Those marked with an empty `security` list are public.
+    Endpoints require a session cookie. Those whose `security` list includes `bearerAuth` also take an API key.
+    Those marked with an empty `security` list are public.
   version: 1.0.0
   contact:
     name: Vibekit Support
@@ -52,7 +53,7 @@ tags:
   - name: Newsletter
     description: Newsletter subscription management
   - name: Search
-    description: Blog search functionality
+    description: Public site search and admin blog search
   - name: System
     description: Health check
 
@@ -66,90 +67,102 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "API key with prefix: vk_*"
+      description: "API key with prefix: vk_*. Items and billing take their own scopes, other routes need the admin scope"
   schemas:
     Error:
       type: object
       properties:
         error:
-          type: string
-          description: Error message
-        status:
-          type: integer
-          description: HTTP status code
+          type: object
+          properties:
+            code:
+              type: string
+              description: Error code
+            details:
+              description: Extra information, for example the fields that failed validation
+            message:
+              type: string
+              description: Error message
+            status:
+              type: integer
+              description: HTTP status code
+          required:
+            - code
+            - message
+            - status
       required:
         - error
-    PaginationMeta:
+    Success:
       type: object
       properties:
-        hasMore:
+        success:
           type: boolean
-        limit:
-          type: integer
-        offset:
-          type: integer
-        total:
-          type: integer
+    HealthReport:
+      type: object
+      properties:
+        checks:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [healthy, unhealthy]
+            storage:
+              type: string
+              enum: [healthy, unhealthy]
+        status:
+          type: string
+          enum: [degraded, healthy]
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
     Item:
       type: object
       properties:
-        content:
-          type: string
         createdAt:
           type: string
           format: date-time
+        description:
+          type: [string, "null"]
         id:
           type: string
           format: uuid
-        title:
+        name:
           type: string
+        status:
+          type: string
+          enum: [active, archived]
         updatedAt:
           type: string
           format: date-time
-        userId:
-          type: string
-          format: uuid
     BlogPost:
       type: object
       properties:
-        archivedAt:
-          type: string
-          format: date-time
-          nullable: true
-        authorId:
-          type: string
-          format: uuid
-        content:
-          type: string
-        coverImage:
-          type: string
-          nullable: true
+        coverImageUrl:
+          type: [string, "null"]
         createdAt:
           type: string
           format: date-time
         deletedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         excerpt:
-          type: string
-          nullable: true
+          type: [string, "null"]
         id:
           type: string
           format: uuid
         publishedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
+        scheduledAt:
+          type: [string, "null"]
+          format: date-time
         slug:
           type: string
         status:
           type: string
-          enum: [archived, draft, published]
-        tags:
-          type: array
-          items:
-            type: string
+          enum: [archived, draft, published, scheduled]
         title:
           type: string
         updatedAt:
@@ -158,26 +171,35 @@ components:
     User:
       type: object
       properties:
-        banned:
-          type: boolean
         createdAt:
           type: string
           format: date-time
+        displayName:
+          type: [string, "null"]
         email:
           type: string
           format: email
+        emailVerified:
+          type: boolean
         id:
           type: string
           format: uuid
         image:
-          type: string
-          nullable: true
+          type: [string, "null"]
+        lastLoginAt:
+          type: [string, "null"]
+          format: date-time
         name:
           type: string
-          nullable: true
         role:
           type: string
           enum: [admin, user]
+        status:
+          type: string
+          enum: [active, deactivated, suspended]
+        updatedAt:
+          type: string
+          format: date-time
     Organization:
       type: object
       properties:
@@ -185,18 +207,61 @@ components:
           type: string
           format: date-time
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
         id:
           type: string
           format: uuid
         name:
           type: string
+        ownerId:
+          type: string
+          format: uuid
         slug:
           type: string
         updatedAt:
           type: string
           format: date-time
+    OrganizationSummary:
+      type: object
+      properties:
+        description:
+          type: [string, "null"]
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/OrgRole"
+        slug:
+          type: string
+    OrgRole:
+      type: string
+      enum: [admin, member, owner, viewer]
+    OrganizationMember:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        id:
+          type: string
+          format: uuid
+        image:
+          type: [string, "null"]
+        joinedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/OrgRole"
+        userId:
+          type: string
+          format: uuid
     Team:
       type: object
       properties:
@@ -204,21 +269,106 @@ components:
           type: string
           format: date-time
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
         id:
           type: string
           format: uuid
         name:
           type: string
-        orgId:
+        organizationId:
           type: string
           format: uuid
-        slug:
+        updatedAt:
+          type: string
+          format: date-time
+    TeamSummary:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        description:
+          type: [string, "null"]
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
         updatedAt:
           type: string
           format: date-time
+    WebhookEventType:
+      type: string
+      enum:
+        - "*"
+        - account.export
+        - announcement.create
+        - announcement.delete
+        - announcement.update
+        - api_key.created
+        - api_key.deleted
+        - api_key.revoked
+        - api_key.rotated
+        - api_key.updated
+        - blog.archive
+        - blog.create
+        - blog.delete
+        - blog.publish
+        - blog.restore
+        - blog.unpublish
+        - blog.update
+        - blog_section.create
+        - blog_section.delete
+        - blog_section.update
+        - blog_series.create
+        - blog_series.delete
+        - blog_series.update
+        - blog_tag.create
+        - blog_tag.delete
+        - blog_tag.update
+        - comment.admin_delete
+        - comment.create
+        - comment.delete
+        - comment.moderate
+        - comment.update
+        - content.report
+        - integration.connected
+        - integration.disconnected
+        - integration.error
+        - integration.health_check
+        - item.create
+        - item.delete
+        - item.update
+        - newsletter.subscriber_delete
+        - notification.broadcast
+        - organization.accept_invitation
+        - organization.create
+        - organization.decline_invitation
+        - organization.delete
+        - organization.invitation.revoke
+        - organization.invite
+        - organization.member.leave
+        - organization.member.remove
+        - organization.member.update_role
+        - organization.transfer_ownership
+        - organization.update
+        - team.create
+        - team.delete
+        - team.member.add
+        - team.member.remove
+        - team.member.update_role
+        - team.update
+        - user.ban
+        - user.delete
+        - user.impersonate_start
+        - user.impersonate_stop
+        - user.unban
+        - user.update
+        - webhook.create
+        - webhook.delete
+        - webhook.secret_regenerated
+        - webhook.test
+        - webhook.update
     WebhookEndpoint:
       type: object
       properties:
@@ -228,21 +378,23 @@ components:
           type: string
           format: date-time
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
         events:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/WebhookEventType"
         id:
           type: string
           format: uuid
-        secret:
+        updatedAt:
           type: string
-          description: Only returned on creation
+          format: date-time
         url:
           type: string
           format: uri
+        userId:
+          type: string
+          format: uuid
     WebhookDelivery:
       type: object
       properties:
@@ -260,18 +412,44 @@ components:
           type: string
           format: uuid
         nextRetryAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
+        payload:
+          type: object
         responseBody:
-          type: string
-          nullable: true
+          type: [string, "null"]
         statusCode:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
         status:
           type: string
           enum: [failed, pending, retrying, success]
+        updatedAt:
+          type: string
+          format: date-time
+    WebhookAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [failed, retrying, success]
+    ApiKeyScope:
+      type: string
+      enum:
+        - admin
+        - delete:items
+        - read:billing
+        - read:blog
+        - read:items
+        - read:organizations
+        - read:teams
+        - write:billing
+        - write:blog
+        - write:items
+        - write:organizations
+        - write:teams
     ApiKey:
       type: object
       properties:
@@ -279,39 +457,79 @@ components:
           type: string
           format: date-time
         expiresAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         id:
           type: string
           format: uuid
         keyPrefix:
           type: string
         lastUsedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         name:
           type: string
+        rateLimit:
+          type: [integer, "null"]
+        requestCount:
+          type: integer
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
         scopes:
           type: array
           items:
-            type: string
-    Notification:
+            $ref: "#/components/schemas/ApiKeyScope"
+    ApiKeyUse:
       type: object
       properties:
+        apiKeyId:
+          type: [string, "null"]
+          format: uuid
         createdAt:
           type: string
           format: date-time
+        endpoint:
+          type: string
         id:
           type: string
           format: uuid
-        read:
-          type: boolean
+        ipAddress:
+          type: [string, "null"]
+        method:
+          type: string
+        statusCode:
+          type: integer
+        userAgent:
+          type: [string, "null"]
+    Notification:
+      type: object
+      properties:
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+        body:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        entityId:
+          type: [string, "null"]
+        entityType:
+          type: [string, "null"]
+        id:
+          type: string
+          format: uuid
+        link:
+          type: [string, "null"]
+        readAt:
+          type: [string, "null"]
+          format: date-time
         title:
           type: string
         type:
           type: string
+          enum: [error, info, success, warning]
     BillingPlan:
       type: object
       properties:
@@ -321,15 +539,12 @@ components:
         currency:
           type: string
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
         features:
-          type: array
-          items:
-            type: string
+          type: [string, "null"]
+          description: JSON encoded feature list
         id:
           type: string
-          format: uuid
         interval:
           type: string
           enum: [month, year]
@@ -341,6 +556,82 @@ components:
           type: integer
         slug:
           type: string
+        sortOrder:
+          type: integer
+        stripePriceId:
+          type: [string, "null"]
+        taxInclusive:
+          type: boolean
+        taxRate:
+          type: [integer, "null"]
+        trialDays:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+    Subscription:
+      type: [object, "null"]
+      properties:
+        canceledAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        currentPeriodEnd:
+          type: string
+          format: date-time
+        currentPeriodStart:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        metadata:
+          type: [string, "null"]
+        organizationId:
+          type: [string, "null"]
+          format: uuid
+        planId:
+          type: string
+        status:
+          type: string
+          enum: [active, canceled, incomplete, past_due, paused, trialing]
+        stripeCustomerId:
+          type: [string, "null"]
+        stripePriceId:
+          type: [string, "null"]
+        stripeSubscriptionId:
+          type: [string, "null"]
+        trialEnd:
+          type: [string, "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        userId:
+          type: [string, "null"]
+          format: uuid
+    SearchHit:
+      type: object
+      properties:
+        entityId:
+          type: string
+        entityType:
+          type: string
+          enum: [blog_post, blog_series, page]
+        href:
+          type: string
+          description: Left out when the document has no safe link
+        score:
+          type: number
+        title:
+          type: string
+      required:
+        - entityId
+        - entityType
+        - score
+        - title
 
 paths:
   /api/health:
@@ -355,27 +646,72 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                  timestamp:
-                    type: string
+                $ref: "#/components/schemas/HealthReport"
+        "503":
+          description: API is degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
 
   /api/items:
     get:
       tags: [Items]
       summary: List items
-      description: Retrieve all items owned by the authenticated user
+      description: Retrieve a page of the items owned by the authenticated user
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived]
+        - name: search
+          in: query
+          description: Part of the item name
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: A leading "-" sorts descending
+          schema:
+            type: string
+            enum: [createdAt, -createdAt, name, -name, status, -status, updatedAt, -updatedAt]
+            default: createdAt
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
       responses:
         "200":
-          description: List of items
+          description: Page of items
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Item"
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Item"
+                  page:
+                    type: integer
+                  total:
+                    type: integer
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       tags: [Items]
       summary: Create item
@@ -387,19 +723,25 @@ paths:
             schema:
               type: object
               properties:
-                content:
+                description:
                   type: string
-                title:
+                  maxLength: 2000
+                name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
               required:
-                - title
+                - name
       responses:
         "201":
           description: Item created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Item"
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/Item"
         "400":
           description: Validation error
           content:
@@ -425,7 +767,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Item"
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/Item"
         "404":
           description: Item not found
     patch:
@@ -444,17 +789,34 @@ paths:
             schema:
               type: object
               properties:
-                content:
+                description:
                   type: string
-                title:
+                  maxLength: 2000
+                name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
+                status:
+                  type: string
+                  enum: [active, archived]
       responses:
         "200":
           description: Updated item
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Item"
+                type: object
+                properties:
+                  item:
+                    $ref: "#/components/schemas/Item"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Item not found
     delete:
       tags: [Items]
       summary: Delete item
@@ -466,8 +828,10 @@ paths:
             type: string
             format: uuid
       responses:
-        "200":
+        "204":
           description: Item deleted
+        "404":
+          description: Item not found
 
   /api/api-keys:
     get:
@@ -498,29 +862,24 @@ paths:
               type: object
               properties:
                 expiresAt:
-                  type: string
-                  format: date-time
-                  nullable: true
+                  type: integer
+                  minimum: 1
+                  description: Unix time in milliseconds
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
+                rateLimit:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+                  description: Requests per minute
                 scopes:
                   type: array
                   items:
-                    type: string
-                    enum:
-                      - items.read
-                      - items.write
-                      - blog.read
-                      - blog.write
-                      - users.read
-                      - orgs.read
-                      - orgs.write
-                      - teams.read
-                      - teams.write
-                      - webhooks.read
-                      - webhooks.write
-                      - billing.read
-                      - analytics.read
+                    $ref: "#/components/schemas/ApiKeyScope"
+                  minItems: 1
+                  maxItems: 20
               required:
                 - name
                 - scopes
@@ -534,11 +893,18 @@ paths:
                 properties:
                   id:
                     type: string
+                    format: uuid
                   key:
                     type: string
                     description: Full API key (only shown once)
                   keyPrefix:
                     type: string
+                  name:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ApiKeyScope"
 
   /api/api-keys/{id}:
     patch:
@@ -558,13 +924,25 @@ paths:
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
+                rateLimit:
+                  type: [integer, "null"]
+                  minimum: 1
+                  maximum: 10000
                 scopes:
                   type: array
                   items:
-                    type: string
+                    $ref: "#/components/schemas/ApiKeyScope"
+                  minItems: 1
+                  maxItems: 20
       responses:
         "200":
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
 
   /api/api-keys/{id}/rotate:
     post:
@@ -585,10 +963,17 @@ paths:
               schema:
                 type: object
                 properties:
+                  id:
+                    type: string
+                    format: uuid
                   key:
                     type: string
                   keyPrefix:
                     type: string
+        "404":
+          description: API key not found
+        "409":
+          description: The key from the last rotation is still unused
 
   /api/api-keys/{id}/revoke:
     post:
@@ -603,6 +988,12 @@ paths:
       responses:
         "200":
           description: Key revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "404":
+          description: API key not found
 
   /api/api-keys/{id}/usage:
     get:
@@ -614,9 +1005,27 @@ paths:
           required: true
           schema:
             type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 200
       responses:
         "200":
           description: Usage logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  usage:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ApiKeyUse"
+        "404":
+          description: API key not found
 
   /api/webhooks:
     get:
@@ -650,12 +1059,13 @@ paths:
                 events:
                   type: array
                   items:
-                    type: string
+                    $ref: "#/components/schemas/WebhookEventType"
                   minItems: 1
                   maxItems: 50
                 url:
                   type: string
                   format: uri
+                  description: HTTPS address outside private networks
               required:
                 - events
                 - url
@@ -669,10 +1079,13 @@ paths:
                 properties:
                   id:
                     type: string
+                    format: uuid
                   secret:
                     type: string
+                    description: Signing secret, returned here and on regeneration
                   url:
                     type: string
+                    format: uri
 
   /api/webhooks/{id}:
     patch:
@@ -694,15 +1107,26 @@ paths:
                   type: boolean
                 description:
                   type: string
+                  maxLength: 200
                 events:
                   type: array
                   items:
-                    type: string
+                    $ref: "#/components/schemas/WebhookEventType"
+                  minItems: 1
+                  maxItems: 50
                 url:
                   type: string
+                  format: uri
+                  description: HTTPS address outside private networks
       responses:
         "200":
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "404":
+          description: Endpoint not found
     delete:
       tags: [Webhooks]
       summary: Delete webhook endpoint
@@ -715,6 +1139,12 @@ paths:
       responses:
         "200":
           description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "404":
+          description: Endpoint not found
 
   /api/webhooks/{id}/test:
     post:
@@ -730,6 +1160,12 @@ paths:
       responses:
         "200":
           description: Test sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAttempt"
+        "404":
+          description: Endpoint not found
 
   /api/webhooks/{id}/deliveries:
     get:
@@ -746,6 +1182,7 @@ paths:
           schema:
             type: integer
             default: 50
+            minimum: 1
             maximum: 100
       responses:
         "200":
@@ -759,24 +1196,33 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/WebhookDelivery"
+        "404":
+          description: Endpoint not found
 
   /api/orgs:
     get:
       tags: [Organizations]
       summary: List organizations
       description: List all organizations the authenticated user belongs to
+      security:
+        - cookieAuth: []
       responses:
         "200":
           description: List of organizations
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Organization"
+                type: object
+                properties:
+                  organizations:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrganizationSummary"
     post:
       tags: [Organizations]
       summary: Create organization
+      security:
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -786,20 +1232,35 @@ paths:
               properties:
                 description:
                   type: string
+                  maxLength: 500
                 name:
                   type: string
-                slug:
-                  type: string
+                  minLength: 1
+                  maxLength: 100
               required:
                 - name
       responses:
         "201":
           description: Organization created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  slug:
+                    type: string
 
   /api/orgs/{orgId}:
     get:
       tags: [Organizations]
       summary: Get organization
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -809,9 +1270,30 @@ paths:
       responses:
         "200":
           description: Organization details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  membership:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      joinedAt:
+                        type: string
+                        format: date-time
+                      role:
+                        $ref: "#/components/schemas/OrgRole"
+                  organization:
+                    $ref: "#/components/schemas/Organization"
     patch:
       tags: [Organizations]
       summary: Update organization
+      description: Leaving out the description clears it
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -819,21 +1301,35 @@ paths:
           schema:
             type: string
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
               properties:
                 description:
-                  type: string
+                  type: [string, "null"]
+                  maxLength: 500
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
+              required:
+                - name
       responses:
         "200":
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "409":
+          description: Organization slug already exists
     delete:
       tags: [Organizations]
       summary: Delete organization
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -841,13 +1337,17 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        "204":
           description: Deleted
+        "400":
+          description: The organization still has a subscription
 
   /api/orgs/{orgId}/members:
     get:
       tags: [Organizations]
       summary: List organization members
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -857,11 +1357,22 @@ paths:
       responses:
         "200":
           description: Member list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrganizationMember"
 
   /api/orgs/{orgId}/members/invite:
     post:
       tags: [Organizations]
       summary: Invite member
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -880,18 +1391,32 @@ paths:
                   format: email
                 role:
                   type: string
-                  enum: [admin, member, owner, viewer]
+                  enum: [admin, member, viewer]
+                  default: member
               required:
                 - email
-                - role
       responses:
-        "200":
+        "201":
           description: Invitation sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  invitationUrl:
+                    type: string
+        "409":
+          description: Already a member or already invited
 
   /api/orgs/{orgId}/teams:
     get:
       tags: [Teams]
       summary: List teams
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -901,9 +1426,20 @@ paths:
       responses:
         "200":
           description: List of teams
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  teams:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TeamSummary"
     post:
       tags: [Teams]
       summary: Create team
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -919,18 +1455,33 @@ paths:
               properties:
                 description:
                   type: string
+                  maxLength: 500
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
               required:
                 - name
       responses:
         "201":
           description: Team created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
 
   /api/orgs/{orgId}/teams/{teamId}:
     get:
       tags: [Teams]
       summary: Get team
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -945,9 +1496,31 @@ paths:
       responses:
         "200":
           description: Team details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  team:
+                    $ref: "#/components/schemas/Team"
+                  teamMembership:
+                    type: [object, "null"]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      joinedAt:
+                        type: string
+                        format: date-time
+                      role:
+                        type: string
+                        enum: [lead, member]
     patch:
       tags: [Teams]
       summary: Update team
+      description: Leaving out the description clears it
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -960,21 +1533,33 @@ paths:
           schema:
             type: string
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
               properties:
                 description:
-                  type: string
+                  type: [string, "null"]
+                  maxLength: 500
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 100
+              required:
+                - name
       responses:
         "200":
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
     delete:
       tags: [Teams]
       summary: Delete team
+      security:
+        - cookieAuth: []
       parameters:
         - name: orgId
           in: path
@@ -987,7 +1572,7 @@ paths:
           schema:
             type: string
       responses:
-        "200":
+        "204":
           description: Deleted
 
   /api/blog:
@@ -995,14 +1580,18 @@ paths:
       tags: [Blog]
       summary: List blog posts
       description: Retrieve blog posts with pagination, filtering, and sorting (admin only)
+      security:
+        - cookieAuth: []
       parameters:
         - name: page
           in: query
           schema:
             type: integer
             default: 1
+            minimum: 1
         - name: q
           in: query
+          description: Searches title, slug, excerpt and content. Ignored under 2 characters
           schema:
             type: string
         - name: status
@@ -1024,6 +1613,10 @@ paths:
               schema:
                 type: object
                 properties:
+                  limit:
+                    type: integer
+                  page:
+                    type: integer
                   posts:
                     type: array
                     items:
@@ -1033,6 +1626,8 @@ paths:
     post:
       tags: [Blog]
       summary: Create blog post
+      security:
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -1040,42 +1635,182 @@ paths:
             schema:
               type: object
               properties:
-                content:
-                  type: string
-                coverImage:
-                  type: string
+                canonicalUrl:
+                  type: [string, "null"]
+                  format: uri
+                contentBody:
+                  type: [string, "null"]
+                  maxLength: 100000
+                coverImageUrl:
+                  type: [string, "null"]
+                  description: URL or path
                 excerpt:
-                  type: string
+                  type: [string, "null"]
+                  maxLength: 500
+                ogImageUrl:
+                  type: [string, "null"]
+                  description: URL or path
+                scheduledAt:
+                  type: [string, "null"]
+                  format: date-time
+                  description: Needed when status is scheduled
+                sectionId:
+                  type: [string, "null"]
+                  minLength: 1
+                  maxLength: 200
+                seoDescription:
+                  type: [string, "null"]
+                  maxLength: 500
+                seoTitle:
+                  type: [string, "null"]
+                  maxLength: 200
+                seriesIds:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                      sortOrder:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - id
+                      - sortOrder
                 slug:
                   type: string
+                  minLength: 1
+                  maxLength: 200
+                  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
                 status:
                   type: string
-                  enum: [draft, published]
-                tags:
+                  enum: [archived, draft, published, scheduled]
+                  default: draft
+                tagIds:
                   type: array
                   items:
                     type: string
+                    minLength: 1
+                    maxLength: 200
                 title:
                   type: string
+                  minLength: 1
+                  maxLength: 200
               required:
+                - slug
                 - title
       responses:
         "201":
           description: Post created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Slug already exists
 
   /api/blog/search:
     get:
       tags: [Search]
       summary: Search blog posts
+      description: Search published posts (admin only)
+      security:
+        - cookieAuth: []
       parameters:
         - name: q
           in: query
-          required: true
+          description: Under 2 characters returns no results
           schema:
             type: string
       responses:
         "200":
           description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        matchSnippet:
+                          type: [string, "null"]
+                        slug:
+                          type: string
+                        title:
+                          type: string
+
+  /api/search:
+    get:
+      tags: [Search]
+      summary: Search the public site
+      description: Search published posts, series and pages
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: Under 2 characters returns no hits
+          schema:
+            type: string
+        - name: types
+          in: query
+          description: Comma separated. Other types are ignored
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [blog_post, blog_series, page]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 10000
+      responses:
+        "200":
+          description: Matching documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hits:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchHit"
+                  query:
+                    type: string
+                  total:
+                    type: integer
+        "429":
+          description: Rate limited
 
   /api/notifications:
     get:
@@ -1087,25 +1822,30 @@ paths:
           schema:
             type: integer
             default: 20
+            minimum: 1
+            maximum: 50
         - name: page
           in: query
           schema:
             type: integer
             default: 1
+            minimum: 1
         - name: type
           in: query
           schema:
             type: string
+            enum: [error, info, success, warning]
         - name: read
           in: query
           schema:
             type: string
-            enum: ["true", "false"]
+            enum: [read, unread]
         - name: archived
           in: query
           schema:
             type: string
             enum: ["true", "false"]
+            default: "false"
       responses:
         "200":
           description: Paginated notifications
@@ -1114,10 +1854,16 @@ paths:
               schema:
                 type: object
                 properties:
+                  limit:
+                    type: integer
                   notifications:
                     type: array
                     items:
                       $ref: "#/components/schemas/Notification"
+                  page:
+                    type: integer
+                  total:
+                    type: integer
 
   /api/notifications/unread-count:
     get:
@@ -1138,9 +1884,28 @@ paths:
     patch:
       tags: [Notifications]
       summary: Mark all as read
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before:
+                  type: string
+                  format: date-time
+                  description: Only mark notifications created up to this time
+                ids:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 1000
       responses:
         "200":
           description: All notifications marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
 
   /api/notifications/{id}/read:
     patch:
@@ -1155,6 +1920,12 @@ paths:
       responses:
         "200":
           description: Marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "404":
+          description: Notification not found
 
   /api/billing/plans:
     get:
@@ -1180,7 +1951,14 @@ paths:
       summary: Get current subscription
       responses:
         "200":
-          description: Current subscription details
+          description: Current subscription, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscription:
+                    $ref: "#/components/schemas/Subscription"
 
   /api/billing/checkout:
     post:
@@ -1195,22 +1973,44 @@ paths:
               properties:
                 cancelUrl:
                   type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Path on this site
+                organizationId:
+                  type: string
+                  minLength: 1
                 planId:
                   type: string
+                  minLength: 1
                 successUrl:
                   type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Path on this site
               required:
+                - cancelUrl
                 - planId
+                - successUrl
       responses:
         "200":
-          description: Checkout session URL
+          description: Checkout session URL for a paid plan, or the new subscription for a free plan
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  url:
-                    type: string
+                oneOf:
+                  - type: object
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+                    required:
+                      - url
+                  - type: object
+                    properties:
+                      subscription:
+                        $ref: "#/components/schemas/Subscription"
+                    required:
+                      - subscription
 
   /api/newsletter/subscribe:
     post:
@@ -1227,11 +2027,45 @@ paths:
                 email:
                   type: string
                   format: email
+                  maxLength: 254
+                name:
+                  type: string
+                  maxLength: 200
+                source:
+                  type: string
+                  enum: [blog, footer, post]
+                  default: blog
               required:
                 - email
       responses:
         "200":
+          description: Already subscribed or waiting for confirmation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  success:
+                    type: boolean
+        "201":
           description: Subscribed (confirmation email sent)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  success:
+                    type: boolean
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           description: Rate limited
 
@@ -1239,6 +2073,7 @@ paths:
     post:
       tags: [Analytics]
       summary: Record page view
+      description: Record a view of a published blog post
       security: []
       requestBody:
         required: true
@@ -1247,17 +2082,42 @@ paths:
             schema:
               type: object
               properties:
-                path:
+                postId:
                   type: string
+                  minLength: 1
+                  maxLength: 200
                 referrer:
                   type: string
-                title:
-                  type: string
+                  maxLength: 500
               required:
-                - path
+                - postId
       responses:
         "200":
+          description: Already counted in the last hour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reason:
+                    type: string
+                    enum: [dedup]
+                  recorded:
+                    type: boolean
+        "201":
           description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recorded:
+                    type: boolean
+                  viewId:
+                    type: string
+                    format: uuid
+        "404":
+          description: Post not found
 
   /api/reports:
     post:
@@ -1270,48 +2130,65 @@ paths:
             schema:
               type: object
               properties:
-                category:
+                description:
                   type: string
-                  enum: [harassment, illegal_content, other, spam]
+                  maxLength: 1000
                 entityId:
                   type: string
+                  minLength: 1
+                  maxLength: 200
                 entityType:
                   type: string
+                  enum: [blogPost, comment, contactSubmission, item, organization, team, user]
                 reason:
                   type: string
+                  enum: [harassment, inappropriate, misinformation, other, spam]
               required:
                 - entityId
                 - entityType
-                - category
                 - reason
       responses:
         "201":
           description: Report created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
 
   /api/admin/users:
     get:
       tags: [Users]
       summary: List users (admin)
+      security:
+        - cookieAuth: []
       parameters:
         - name: limit
           in: query
           schema:
             type: integer
             default: 20
+            minimum: 1
             maximum: 100
         - name: page
           in: query
           schema:
             type: integer
             default: 1
+            minimum: 1
         - name: search
           in: query
+          description: Part of the email, name or display name
           schema:
             type: string
         - name: status
           in: query
           schema:
             type: string
+            enum: [active, suspended]
       responses:
         "200":
           description: Paginated user list
@@ -1320,6 +2197,8 @@ paths:
               schema:
                 type: object
                 properties:
+                  total:
+                    type: integer
                   users:
                     type: array
                     items:
@@ -1329,6 +2208,8 @@ paths:
     post:
       tags: [Users]
       summary: Ban user (admin)
+      security:
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -1336,24 +2217,41 @@ paths:
           schema:
             type: string
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
               properties:
-                duration:
+                durationDays:
                   type: integer
-                  description: Duration in hours (optional, permanent if omitted)
+                  minimum: 1
+                  maximum: 3650
+                  description: Permanent if omitted
                 reason:
                   type: string
+                  minLength: 1
+                  maxLength: 1000
+              required:
+                - reason
       responses:
         "200":
           description: User banned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+        "400":
+          description: Already suspended, or your own account
+        "404":
+          description: User not found
 
   /api/admin/webhooks/deliveries:
     get:
       tags: [Webhooks]
       summary: List all deliveries (admin)
+      security:
+        - cookieAuth: []
       parameters:
         - name: eventType
           in: query
@@ -1364,6 +2262,8 @@ paths:
           schema:
             type: integer
             default: 50
+            minimum: 1
+            maximum: 100
         - name: status
           in: query
           schema:
@@ -1372,11 +2272,22 @@ paths:
       responses:
         "200":
           description: All deliveries across all endpoints
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deliveries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WebhookDelivery"
 
   /api/admin/webhooks/{deliveryId}/retry:
     post:
       tags: [Webhooks]
       summary: Retry delivery (admin)
+      security:
+        - cookieAuth: []
       parameters:
         - name: deliveryId
           in: path
@@ -1386,5 +2297,9 @@ paths:
       responses:
         "200":
           description: Delivery retried
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAttempt"
         "404":
           description: Delivery not found

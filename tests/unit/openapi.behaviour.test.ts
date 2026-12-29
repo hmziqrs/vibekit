@@ -145,8 +145,10 @@ describe("openAPI spec", () => {
   });
 
   it("public endpoints have security disabled", async () => {
-    expect(spec.paths["/api/health"]?.["get"]?.security).toEqual([]);
-    expect((await send("/api/health")).status).toBe(200);
+    for (const path of ["/api/health", "/api/search"]) {
+      expect(spec.paths[path]?.["get"]?.security).toEqual([]);
+      expect((await send(path)).status).toBe(200);
+    }
   });
 
   it("has request body definitions for POST operations", () => {
