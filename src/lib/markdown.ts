@@ -1,18 +1,10 @@
 import { sanitizeHtml } from "#lib/sanitize-html.ts";
-import { escapeHtml } from "#lib/utils/escape-html.ts";
+import { escapeHtml, unescapeHtml } from "#lib/utils/escape-html.ts";
 import hljs from "highlight.js";
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 
 const CODE_BLOCK_RE = /<pre><code(?:\s+class="language-(\w+)")?>([\s\S]*?)<\/code><\/pre>/g;
-
-function unescapeHtml(str: string): string {
-  return str
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&");
-}
 
 function highlightCodeBlocks(html: string): string {
   return html.replace(CODE_BLOCK_RE, (_match, lang: string | undefined, code: string) => {

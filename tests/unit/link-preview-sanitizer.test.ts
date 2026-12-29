@@ -1,4 +1,4 @@
-import { escapeHtmlNullable as escapeHtmlEntities } from "#lib/utils/escape-html.ts";
+import { pagePreview } from "#lib/domains/blog/link-preview.server.ts";
 import { describe, expect, it } from "bun:test";
 
 function sanitizeEmbedHtml(html: string): string {
@@ -69,44 +69,46 @@ describe("link-preview sanitization", () => {
     });
   });
 
-  describe("escapeHtmlEntities", () => {
-    it("returns null for null input", () => {
-      expect(escapeHtmlEntities(null)).toBeNull();
+  describe("page fields", () => {
+    const titled = (title: string) => pagePreview(`<title>${title}</title>`, null).title;
+    const meta = (property: string, content: string) => `<meta property="${property}" content="${content}">`;
+
+    it("returns null for missing fields", () => {
+      expect(pagePreview("", null)).toEqual({ description: null, image: null, siteName: null, title: null });
     });
 
-    it("returns null for undefined input", () => {
-      expect(escapeHtmlEntities(undefined)).toBeNull();
+    it("returns null for an empty title", () => {
+      expect(titled("")).toBeNull();
     });
 
-    it("escapes ampersands", () => {
-      expect(escapeHtmlEntities("foo & bar")).toBe("foo &amp; bar");
+    it("reads an ampersand as the character", () => {
+      expect(titled("foo &amp; bar")).toBe("foo & bar");
+      expect(titled("foo & bar")).toBe("foo & bar");
     });
 
-    it("escapes angle brackets", () => {
-      expect(escapeHtmlEntities("<script>alert(1)</script>")).toBe("&lt;script&gt;alert(1)&lt;/script&gt;");
+    it("reads escaped markup as text", () => {
+      expect(titled("&lt;b&gt;alert(1)&lt;/b&gt;")).toBe("<b>alert(1)</b>");
     });
 
-    it("escapes double quotes", () => {
-      expect(escapeHtmlEntities('He said "hello"')).toBe("He said &quot;hello&quot;");
+    it("reads quotes in named, decimal and hex form", () => {
+      expect(titled("&quot;hello&quot; it&#39;s &#x27;ok&#x27;")).toBe("\"hello\" it's 'ok'");
+    });
+
+    it("decodes once", () => {
+      expect(titled("&amp;lt;")).toBe("&lt;");
+    });
+
+    it("keeps unknown and out of range entities harmless", () => {
+      expect(titled("&bogus; &#9999999;")).toBe("&bogus; \ufffd");
     });
 
     it("preserves safe strings", () => {
-      expect(escapeHtmlEntities("Hello World 123")).toBe("Hello World 123");
+      expect(titled("Hello World 123")).toBe("Hello World 123");
     });
 
-    it("handles URL strings safely", () => {
-      const url = "https://example.com/image.jpg?width=100&height=200";
-      const result = escapeHtmlEntities(url);
-      expect(result).toBe("https://example.com/image.jpg?width=100&amp;height=200");
-      expect(result).not.toContain("&amp;amp;");
-    });
-
-    it("handles empty string", () => {
-      expect(escapeHtmlEntities("")).toBeNull();
-    });
-
-    it("handles multiple special characters", () => {
-      expect(escapeHtmlEntities('<a href="x&y">')).toBe("&lt;a href=&quot;x&amp;y&quot;&gt;");
+    it("keeps the query string of an image address", () => {
+      const html = meta("og:image", "https://example.com/image.jpg?width=100&amp;height=200");
+      expect(pagePreview(html, null).image).toBe("https://example.com/image.jpg?width=100&height=200");
     });
   });
 });
