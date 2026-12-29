@@ -139,7 +139,8 @@ as_app env DATABASE_PATH="$database" bun run db:migrate
 systemctl start "$SERVICE"
 healthy
 
-trap - EXIT
+trap 'say "the new release is running, but its copy was not saved or old backups were not pruned"' EXIT
 save_release
 prune_deploy_backups
+trap - EXIT
 say "done"
