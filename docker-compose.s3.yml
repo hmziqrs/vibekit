@@ -14,7 +14,7 @@ services:
     volumes:
       - rustfs-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:9000/ > /dev/null 2>&1; exit 0"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/health/ready"]
       interval: 2s
       timeout: 5s
       retries: 10

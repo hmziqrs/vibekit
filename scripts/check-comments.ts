@@ -3,12 +3,15 @@ import { basename, extname } from "node:path";
 
 type Hit = { offset: number; text: string };
 
-const generated = /^(drizzle\/meta\/|src\/lib\/paraglide\/)/;
+const generated = /^(drizzle\/meta\/|src\/lib\/paraglide\/|src\/lib\/server\/vendor\/hyper\/)/;
 const hashNamed = new Set(["Caddyfile", ".gitignore", ".env.example"]);
 const hashExtensions = new Set([".yml", ".yaml", ".toml", ".sh", ".service", ".timer"]);
 
 const sqlTokens = /'(?:''|[^'])*'|"(?:""|[^"])*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g;
 const tlaTokens = /"(?:\\.|[^"\\\n])*"|\\\*[^\n]*|\(\*[\s\S]*?\*\)/g;
+const typeTokens = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const svgTokens = /<!--[\s\S]*?-->/g;
+
 function matches(source: string, pattern: RegExp): Hit[] {
   return [...source.matchAll(pattern)]
     .filter(([text]) => !/^["'`]/.test(text))
@@ -23,6 +26,8 @@ function lineComments(source: string, marker: string): Hit[] {
 function commentsIn(path: string, source: string): Hit[] {
   const name = basename(path);
   const extension = extname(path);
+  if (name.endsWith(".d.ts")) return matches(source, typeTokens);
+  if (extension === ".svg") return matches(source, svgTokens);
   if (extension === ".sql") return matches(source, sqlTokens);
   if (extension === ".tla" || extension === ".cfg") return matches(source, tlaTokens);
   if (name === ".editorconfig") return lineComments(source, ";");
@@ -33,7 +38,8 @@ function commentsIn(path: string, source: string): Hit[] {
 function allowed({ offset, text }: Hit): boolean {
   if (offset === 0 && text.startsWith("#!")) return true;
   if (text.startsWith("--> statement-breakpoint")) return true;
-  const body = text.replace(/^(\/\*|--|#|;|\\\*|\(\*)\s*/, "");
+  if (/^\/\/\/\s*<reference\s/.test(text)) return true;
+  const body = text.replace(/^(\/\/|\/\*|<!--|--|#|;|\\\*|\(\*)\s*/, "");
   return body.startsWith("why:") && !text.includes("\n");
 }
 
