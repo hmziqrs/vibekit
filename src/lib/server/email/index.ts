@@ -29,8 +29,13 @@ export class EmailService {
     this.origin = origin;
   }
 
-  private dispatch(message: Omit<MailMessage, "locale">): Promise<EmailResult> {
-    return this.client.send({ locale: "en", ...message });
+  private dispatch({ html, text, ...message }: Omit<MailMessage, "locale">): Promise<EmailResult> {
+    return this.client.send({
+      locale: "en",
+      ...message,
+      html: html.replaceAll('href="/', `href="${this.origin}/`),
+      text: text.replaceAll(" at /app/", ` at ${this.origin}/app/`),
+    });
   }
 
   async sendNewsletterConfirmation(

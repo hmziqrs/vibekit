@@ -157,6 +157,13 @@ describe("every mail is queued", () => {
     expect(new Set(SENDS.map(([method]) => method))).toEqual(new Set(methods));
   });
 
+  it.each(SENDS)("%s links to the site by its full address: %s", async (_method, send) => {
+    await send("reader@example.test");
+    const { html, text } = queued();
+    expect(html).not.toContain('href="/');
+    expect(text).not.toMatch(/\s\/app\//);
+  });
+
   it.each(SENDS)("%s inserts one email.send job: %s", async (_method, send, subject, contains) => {
     await send("user@example.test");
     const mail = queued();
