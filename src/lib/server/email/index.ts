@@ -102,7 +102,7 @@ export class EmailService {
     const { html, text } = renderPaymentFailed(data.userName, data.planName, data.retryDate);
     return this.dispatch({
       html,
-      subject: "Payment failed — action required",
+      subject: "Payment failed: action required",
       text,
       to: email,
     });
@@ -112,7 +112,7 @@ export class EmailService {
     const { html, text } = renderPaymentSucceeded(data);
     return this.dispatch({
       html,
-      subject: `Payment receipt — ${data.amount}`,
+      subject: `Payment receipt: ${data.amount}`,
       text,
       to: email,
     });
@@ -148,7 +148,7 @@ export class EmailService {
     const { html, text } = renderPlanChanged(data);
     return this.dispatch({
       html,
-      subject: `Subscription updated — ${data.newPlanName}`,
+      subject: `Subscription updated: ${data.newPlanName}`,
       text,
       to: email,
     });

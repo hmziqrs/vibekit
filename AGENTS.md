@@ -27,7 +27,7 @@ vibekit is a SvelteKit SaaS starter. One Bun process on one VPS serves the pages
 | Browser tests                                                       | `tests/e2e/`                                                                                  |
 | Server setup: proxy, service, backup                                | `deploy/`; steps in `README.md`                                                               |
 
-A folder in `src/lib/domains/` is named after its feature. The ones that hold more than their name says: `auth` (sign-in, passwords, sessions, lockout, passkeys, two-factor, trusted devices, security events); `users` (profile, onboarding, terms, export, deletion, bans, impersonation); `orgs` (teams, members, invitations, permissions); `blog` (posts, tags, series, sections, editor); `media` (uploads, images, virus scan); `notifications` (preferences, push, broadcasts); `webhooks` (outgoing webhooks, event bus); `config` (runtime settings, maintenance mode); `moderation` (reports, appeals); `site-index` (sitemap entries, robots file).
+A folder in `src/lib/domains/` is named after its feature. The ones that hold more than their name says: `auth` (sign-in, passwords, sessions, lockout, passkeys, two-factor, trusted devices, impersonation, security events); `users` (profile, onboarding, terms, export, deletion, bans); `orgs` (teams, members, invitations, permissions); `blog` (posts, tags, series, sections, editor); `media` (uploads, images, virus scan); `notifications` (preferences, push, broadcasts); `webhooks` (outgoing webhooks, event bus); `config` (runtime settings, maintenance mode); `moderation` (reports, appeals); `site-index` (sitemap entries, robots file).
 
 ## Domain files
 

@@ -117,7 +117,7 @@
 </script>
 
 <svelte:head>
-  <title>{query ? search_page_title_query({ query }) : search_page_title()} — {site.name}</title>
+  <title>{query ? search_page_title_query({ query }) : search_page_title()} · {site.name}</title>
 </svelte:head>
 
 <AppPage>

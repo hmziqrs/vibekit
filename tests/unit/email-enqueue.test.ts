@@ -69,11 +69,11 @@ const SENDS: Send[] = [
     "/confirm?token=abc",
   ],
   ["sendWelcome", (to) => service.sendWelcome(to, "Alice"), "Welcome to Vibekit!", "Alice"],
-  ["sendPaymentFailed", (to) => service.sendPaymentFailed(to, person), "Payment failed — action required", "Alice"],
+  ["sendPaymentFailed", (to) => service.sendPaymentFailed(to, person), "Payment failed: action required", "Alice"],
   [
     "sendPaymentSucceeded",
     (to) => service.sendPaymentSucceeded(to, { ...person, amount: "$9.99", periodEnd: "2025-07-01" }),
-    "Payment receipt — $9.99",
+    "Payment receipt: $9.99",
     "$9.99",
   ],
   [
@@ -97,7 +97,7 @@ const SENDS: Send[] = [
         oldPlanName: "Free",
         userName: "Alice",
       }),
-    "Subscription updated — Pro",
+    "Subscription updated: Pro",
     "Free",
   ],
   [

@@ -110,9 +110,9 @@ function refundable(deps: BillingDeps, input: z.infer<typeof refundSchema>) {
   const row = deps.db.select().from(invoice).where(eq(invoice.id, input.invoiceId)).get();
   if (!row) throw new NotFoundError();
   const { stripeInvoiceId } = row;
-  if (!stripeInvoiceId) throw new BadRequestError("Invoice has no Stripe ID — cannot refund");
+  if (!stripeInvoiceId) throw new BadRequestError("Invoice has no Stripe ID, so it cannot be refunded");
   if (row.status === "void") throw new BadRequestError("Invoice already refunded");
-  if (row.status === "draft") throw new BadRequestError("Invoice is a draft — cannot refund");
+  if (row.status === "draft") throw new BadRequestError("Invoice is a draft, so it cannot be refunded");
   if (input.amountInCents && input.amountInCents > row.amountInCents) {
     throw new BadRequestError("Refund amount exceeds invoice total");
   }

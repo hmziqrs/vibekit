@@ -57,7 +57,7 @@
 {#snippet navMenu()}<SiteNavMenu />{/snippet}
 
 <SiteLayout
-  head={{ theme: false, pathname: page.url.pathname, title: `${status} — ${config.title()}`, description: config.description(), noindex: true }}
+  head={{ theme: false, pathname: page.url.pathname, title: `${status} · ${config.title()}`, description: config.description(), noindex: true }}
   path={page.url.pathname}
   nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer}

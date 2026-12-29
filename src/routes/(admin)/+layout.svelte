@@ -17,7 +17,7 @@
 
   const chrome = $derived(siteChrome());
   const nav = $derived(adminNav());
-  const title = $derived([pageTitle(nav, page.url.pathname), nav_admin(), site.name].filter(Boolean).join(" — "));
+  const title = $derived([pageTitle(nav, page.url.pathname), nav_admin(), site.name].filter(Boolean).join(" · "));
 </script>
 
 <SiteHead theme={false} noindex pathname={page.url.pathname} {title} />

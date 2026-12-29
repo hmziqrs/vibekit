@@ -21,6 +21,11 @@ Notable changes to this project. Format: Keep a Changelog.
 ### Fixed
 
 - A missing script file is no longer cached for a year.
+- The page header fits on phones. The phone menu has the log-in link.
+- Search finds the sample post after `bun run db:seed`.
+- Link previews show `&` and quotes as written, and load images with a query string.
+- Settings pages say when accounts, passkeys, sessions or activity fail to load.
+- The API reference lists the query parameters the server reads.
 
 ### Removed
 

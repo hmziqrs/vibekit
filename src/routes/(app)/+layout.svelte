@@ -106,7 +106,7 @@
   const nav = $derived(workspaceNav(auth.user));
 </script>
 
-<SiteHead theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" — ")} />
+<SiteHead theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" · ")} />
 
 <svelte:head>
   {#if data.vapidPublicKey}
