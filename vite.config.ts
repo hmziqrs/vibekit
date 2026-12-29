@@ -22,7 +22,7 @@ export default defineConfig({
   },
   ssr: {
     external: ["@resvg/resvg-js", "bun:sqlite", "drizzle-orm/bun-sqlite", "better-auth", "@better-auth/core"],
-    noExternal: ["@hmziqrs/brand-core"],
+    noExternal: ["bits-ui", "svelte-sonner", "@hmziqrs/brand-core"],
   },
   plugins: [
     tailwindcss({ optimize: false }),

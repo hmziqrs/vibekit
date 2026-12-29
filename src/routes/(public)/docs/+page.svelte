@@ -7,7 +7,6 @@
   import { Button, buttonVariants } from "@hmziqrs/brand-svelte/ui/button";
   import { Card, CardContent, CardHeader, CardTitle } from "@hmziqrs/brand-svelte/ui/card";
   import { type } from "@hmziqrs/brand-core/recipes";
-  import { onMount } from "svelte";
 
   import SmartLink from "#lib/app/smart-link.svelte";
   import { docs_apikeys_body } from "#lib/paraglide/messages/docs_apikeys_body.js";
@@ -171,41 +170,34 @@ X-Webhook-ID: <delivery_id>`;
     "write:teams": docs_scope_write_teams,
   };
 
-  let scalarLoaded = $state(false);
+  const SCALAR = {
+    src: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js",
+    integrity: "sha384-xe2T/vWpnA8/GyHv6E94/qAF/Ajwj9UzVI2Q5fRon0voFzu5RRIIc+3+XDsFp5zB",
+    crossOrigin: "anonymous",
+  };
 
-  onMount(() => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@latest/dist/browser/standalone.min.js";
-    script.async = true;
-    script.addEventListener("load", () => {
-      scalarLoaded = true;
+  function loadScalar(): Promise<void> {
+    if (window.Scalar) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = Object.assign(document.createElement("script"), SCALAR);
+      script.addEventListener("load", () => resolve());
+      script.addEventListener("error", () => reject(new Error(`Could not load ${SCALAR.src}`)));
+      document.head.append(script);
     });
-    document.head.appendChild(script);
-  });
-
-  function tryInit() {
-    const container = document.getElementById("scalar-container");
-    const { Scalar } = window;
-    if (container && Scalar) {
-      container.innerHTML = "";
-      Scalar.createApiReference(container, {
-        hideDownloadButton: false,
-        hideModels: false,
-        layout: "modern",
-        searchHotKey: "k",
-        spec: { url: "/openapi.yaml" },
-        theme: "dark",
-      });
-    } else {
-      setTimeout(tryInit, 200);
-    }
   }
 
-  $effect(() => {
-    if (activeTab === "reference" && scalarLoaded) {
-      setTimeout(tryInit, 100);
-    }
-  });
+  async function showReference(container: HTMLElement) {
+    await loadScalar();
+    if (!container.isConnected) return;
+    window.Scalar?.createApiReference(container, {
+      hideDownloadButton: false,
+      hideModels: false,
+      layout: "modern",
+      searchHotKey: "k",
+      spec: { url: "/openapi.yaml" },
+      theme: "dark",
+    });
+  }
 </script>
 
 <SitePage title={docs_title()}>
@@ -344,7 +336,9 @@ X-Webhook-ID: <delivery_id>`;
               </div>
               <Button href="/openapi.yaml" target="_blank" rel="noopener" variant="outline">{docs_reference_spec()}</Button>
             </div>
-            <div id="scalar-container"></div>
+            {#if activeTab === "reference"}
+              <div id="scalar-container" {@attach (container) => void showReference(container)}></div>
+            {/if}
             <noscript><RichBlocks blocks={[["p", docs_reference_noscript()]]} /></noscript>
           </div>
         {/if}
