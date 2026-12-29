@@ -63,6 +63,8 @@ const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
 const ROUTES_FILE = /routes\.server\.ts$/;
 const SERVICE_FILE = /service\.server\.ts$/;
 const SQL_SPECIFIER = /^drizzle-orm(\/|$)|\/db\/tables\//;
+const SERVER_IMPORT =
+  /^\s*import (?!type\b)[^;]*?"(?:#lib\/server\/[^"]*|[^"]*\.server(?:\.ts)?|drizzle-orm(?:\/[^"]*)?|bun:[^"]*)"/m;
 const HTTP_RESPONSE = /\b(?:errorResponse|new Response|Response\.json)\b/;
 const TABLE_WRITE = /\.(?:insert|update|delete)\(([a-zA-Z]+)\)/g;
 const TABLES_IMPORT = /import \{([^}]*)\} from "#lib\/server\/db\/tables\/[^"]+"/g;
@@ -124,6 +126,9 @@ function layerFailures(): string[] {
     ...paths
       .filter((path) => SERVICE_FILE.test(path) && HTTP_RESPONSE.test(text(path)))
       .map((path) => `${path} has HTTP`),
+    ...paths
+      .filter((path) => !/\.server\.ts$/.test(path) && SERVER_IMPORT.test(text(path)))
+      .map((path) => `${path} imports server code, so its name needs .server`),
   ];
 }
 

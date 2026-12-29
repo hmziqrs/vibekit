@@ -2,7 +2,7 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { eq } from "drizzle-orm";
 
 import { recordApiKeyUse } from "#lib/domains/api-keys/service.server.ts";
-import { resolvePrincipal } from "#lib/domains/auth/principal.ts";
+import { resolvePrincipal } from "#lib/domains/auth/principal.server.ts";
 import { systemConfig } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import {
