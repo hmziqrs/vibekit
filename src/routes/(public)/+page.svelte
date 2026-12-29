@@ -137,7 +137,7 @@
 </Section>
 
 <Section band="orange" title={home_cta_title()}>
-  <p class={type.lede}>{home_cta_lede()}</p>
+  <p class="max-w-prose text-muted-foreground">{home_cta_lede()}</p>
   <div class="flex flex-wrap gap-3">
     <Button href={localizeHref("/register")} size="lg">{home_cta_start()}</Button>
     <Button href={REPOSITORY} target="_blank" rel="noopener noreferrer" variant="outline" size="lg">{home_cta_github()}</Button>

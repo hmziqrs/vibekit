@@ -65,7 +65,7 @@
 </SitePage>
 
 <Section band="orange" title={features_cta_title()}>
-  <p class={type.lede}>{features_cta_body()}</p>
+  <p class="max-w-prose text-muted-foreground">{features_cta_body()}</p>
   <div class="flex flex-wrap gap-3">
     <SmartLink href="/register" fallback="/app" class={buttonVariants({ size: "lg" })}>{home_cta_start()}</SmartLink>
   </div>

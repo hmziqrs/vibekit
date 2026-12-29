@@ -74,7 +74,7 @@
 
   {#if currentUrl}
     <div class="flex flex-col items-start gap-2">
-      <img src={currentUrl} alt={upload_cover_alt()} class="h-48 w-full rounded-card border object-cover" />
+      <img loading="lazy" src={currentUrl} alt={upload_cover_alt()} class="h-48 w-full rounded-card border object-cover" />
       <Button variant="outline" size="sm" onclick={onRemove}>{upload_remove()}</Button>
     </div>
   {:else}
