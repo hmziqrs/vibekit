@@ -1107,6 +1107,7 @@
   "shell_impersonating": "Impersonating {name}",
   "shell_search_open": "Search...",
   "shell_stop_impersonating": "Stop Impersonating",
+  "shell_stop_failed": "Impersonation is still on. Try again.",
   "shell_stopping": "Stopping...",
   "shell_terms_updated": "Our Terms of Service have been updated. Please review and accept to continue.",
   "status_active": "Active",

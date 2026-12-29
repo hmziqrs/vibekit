@@ -1107,6 +1107,7 @@
   "shell_impersonating": "{name} کے طور پر کام کر رہے ہیں",
   "shell_search_open": "تلاش کریں...",
   "shell_stop_impersonating": "نمائندگی ختم کریں",
+  "shell_stop_failed": "نمائندگی ابھی جاری ہے۔ دوبارہ کوشش کریں۔",
   "shell_stopping": "ختم کیا جا رہا ہے...",
   "shell_terms_updated": "ہماری سروس کی شرائط اپ ڈیٹ ہو گئی ہیں۔ جاری رکھنے کے لیے انہیں پڑھ کر قبول کریں۔",
   "status_active": "فعال",

@@ -68,6 +68,7 @@
   let saving = $state(false);
   let saveError = $state("");
   let saveSuccess = $state(false);
+  let loaded = $state(false);
   let deleteOpen = $state(false);
   let showTransferDialog = $state(false);
   let transferTargetId = $state("");
@@ -83,9 +84,10 @@
   }));
 
   $effect(() => {
-    if (orgQuery.data && !editName) {
+    if (orgQuery.data && !loaded) {
       editName = orgQuery.data.organization.name;
       editDescription = orgQuery.data.organization.description ?? "";
+      loaded = true;
     }
   });
 

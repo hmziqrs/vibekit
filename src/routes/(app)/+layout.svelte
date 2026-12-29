@@ -6,6 +6,7 @@
   import { shell_impersonating } from "#lib/paraglide/messages/shell_impersonating.js";
   import { shell_search_open } from "#lib/paraglide/messages/shell_search_open.js";
   import { shell_stop_impersonating } from "#lib/paraglide/messages/shell_stop_impersonating.js";
+  import { shell_stop_failed } from "#lib/paraglide/messages/shell_stop_failed.js";
   import { shell_stopping } from "#lib/paraglide/messages/shell_stopping.js";
   import { shell_terms_updated } from "#lib/paraglide/messages/shell_terms_updated.js";
   import { site_footer_terms } from "#lib/paraglide/messages/site_footer_terms.js";
@@ -76,14 +77,22 @@
     }
   });
 
+  let stopFailed = $state(false);
+
   async function stopImpersonation() {
     if (!impersonationInfo) return;
     stoppingImpersonation = true;
-    await fetch(`/api/admin/users/${impersonationInfo.sessionToken}/stop-impersonate`, {
+    stopFailed = false;
+    const response = await fetch(`/api/admin/users/${impersonationInfo.sessionToken}/stop-impersonate`, {
       body: JSON.stringify({ sessionToken: impersonationInfo.sessionToken }),
       headers: { "Content-Type": "application/json" },
       method: "POST",
-    }).catch(() => {});
+    }).catch(() => undefined);
+    if (!response || response.status >= 500) {
+      stoppingImpersonation = false;
+      stopFailed = true;
+      return;
+    }
     sessionStorage.removeItem("impersonation");
     window.location.assign(localizeHref("/admin/users"));
   }
@@ -158,6 +167,7 @@
             </Button>
           {/snippet}
         </Notice>
+        <p role="alert" class="mt-2 text-sm text-destructive empty:hidden">{stopFailed ? shell_stop_failed() : ""}</p>
       </div>
     {/if}
     {#if needsTermsAcceptance}
