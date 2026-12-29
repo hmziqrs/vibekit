@@ -47,7 +47,7 @@ restore_release() {
 		as_app git reset --keep "$previous_commit"
 		as_app bun install --frozen-lockfile
 	else
-		say "no git checkout: restoring the previous build only"
+		say "no earlier commit on record: restoring the previous build only, source files stay as they are"
 	fi
 	as_app rm -rf build
 	as_app cp -a "$release/build" build
