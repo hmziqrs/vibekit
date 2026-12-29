@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { blog_description } from "#lib/paraglide/messages/blog_description.js";
 import { blog_site_title } from "#lib/paraglide/messages/blog_site_title.js";
@@ -18,19 +18,24 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function feedItem(
-  db: Db,
-  origin: string,
-  post: { id: string; slug: string; title: string; excerpt: string | null; publishedAt: Date | null },
-): string {
-  const categories = db
-    .select({ name: blogTag.name })
+function tagNames(db: Db, postIds: string[]): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  const rows = db
+    .select({ name: blogTag.name, postId: blogPostTag.postId })
     .from(blogPostTag)
     .innerJoin(blogTag, eq(blogPostTag.tagId, blogTag.id))
-    .where(eq(blogPostTag.postId, post.id))
-    .all()
-    .map((tag) => `    <category>${escapeXml(tag.name)}</category>`)
-    .join("\n");
+    .where(inArray(blogPostTag.postId, postIds))
+    .all();
+  for (const { name, postId } of rows) names.set(postId, [...(names.get(postId) ?? []), name]);
+  return names;
+}
+
+function feedItem(
+  origin: string,
+  post: { slug: string; title: string; excerpt: string | null; publishedAt: Date | null },
+  tags: string[],
+): string {
+  const categories = tags.map((name) => `    <category>${escapeXml(name)}</category>`).join("\n");
   const link = `${origin}/blog/${escapeXml(post.slug)}`;
   return `  <item>
     <title>${escapeXml(post.title)}</title>
@@ -56,6 +61,10 @@ function renderFeed(db: Db, origin: string): Response {
     .orderBy(desc(blogPost.publishedAt))
     .limit(25)
     .all();
+  const tags = tagNames(
+    db,
+    posts.map((post) => post.id),
+  );
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -66,7 +75,7 @@ function renderFeed(db: Db, origin: string): Response {
     <language>en</language>
     <atom:link href="${origin}/blog/feed.xml" rel="self" type="application/rss+xml" />
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-${posts.map((post) => feedItem(db, origin, post)).join("\n")}
+${posts.map((post) => feedItem(origin, post, tags.get(post.id) ?? [])).join("\n")}
   </channel>
 </rss>`;
 

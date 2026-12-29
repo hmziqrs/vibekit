@@ -99,8 +99,9 @@
   }
 
   $effect(() => {
+    if (!dev) return;
     initWebVitals();
-    return dev ? markWebVitals() : undefined;
+    return markWebVitals();
   });
   const chrome = $derived(siteChrome());
   const nav = $derived(workspaceNav(auth.user));

@@ -33,7 +33,7 @@ function renderMarkdown(raw: string): string {
 export function renderAndSanitize(raw: string): string {
   const html = renderMarkdown(raw);
   const highlighted = highlightCodeBlocks(html);
-  return sanitizeHtml(highlighted);
+  return sanitizeHtml(highlighted.replaceAll("<img ", '<img loading="lazy" decoding="async" '));
 }
 
 export { escapeHtml, highlightCodeBlocks };

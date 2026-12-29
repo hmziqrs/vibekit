@@ -60,4 +60,11 @@ describe(renderAndSanitize, () => {
     const result = renderAndSanitize("Hello\n\n<script>alert(1)</script>");
     expect(result).not.toContain("<script");
   });
+
+  it("loads images lazily and keeps markup in alt text as text", () => {
+    const result = renderAndSanitize("![a <img onerror=alert(1)>](https://example.com/a.png)");
+    expect(result.match(/loading="lazy"/g)).toHaveLength(1);
+    expect(result).toContain('src="https://example.com/a.png"');
+    expect(result).toContain("&lt;img onerror=alert(1)");
+  });
 });
