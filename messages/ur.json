@@ -250,7 +250,7 @@
   "automation_make_action_3": "ہیڈر شامل کریں: `Authorization` = `Bearer vk_live_your_api_key`",
   "automation_make_action_4": "متن کی قسم JSON رکھیں اور درخواست کا ڈیٹا ترتیب دیں",
   "automation_triggers_title": "دستیاب ٹرگرز",
-  "automation_triggers_body": "ویب ہک کی ہر قسم کا ایونٹ ٹرگر بن سکتا ہے۔ مکمل فہرست [ویب ہک ترتیبات](/app/settings/webhooks) یا [OpenAPI تفصیل](/openapi.yaml) میں دیکھیں۔",
+  "automation_triggers_body": "ویب ہک کی ہر قسم کا ایونٹ ٹرگر بن سکتا ہے۔ مکمل فہرست [ویب ہک ترتیبات](/app/settings/webhooks) میں دیکھیں۔",
   "automation_manifest_title": "خودکاری کا مینی فیسٹ",
   "automation_manifest_body": "تمام ٹرگرز اور ایکشنز کا مشین کے پڑھنے لائق مینی فیسٹ اس پتے پر دستیاب ہے۔",
   "automation_manifest_note": "تمام دستیاب ٹرگرز، ایکشنز، تصدیق کی تفصیل اور ویب ہک ترتیب کی ہدایات والا JSON واپس کرتا ہے۔",

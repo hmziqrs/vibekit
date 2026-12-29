@@ -250,7 +250,7 @@
   "automation_make_action_3": "Add the header `Authorization` = `Bearer vk_live_your_api_key`",
   "automation_make_action_4": "Set the body type to JSON and configure the request payload",
   "automation_triggers_title": "Available triggers",
-  "automation_triggers_body": "All webhook event types can be used as triggers. View the full list in [Webhook settings](/app/settings/webhooks) or the [OpenAPI spec](/openapi.yaml).",
+  "automation_triggers_body": "All webhook event types can be used as triggers. View the full list in [Webhook settings](/app/settings/webhooks).",
   "automation_manifest_title": "Automation manifest",
   "automation_manifest_body": "A machine-readable manifest of all triggers and actions is available at this address.",
   "automation_manifest_note": "Returns JSON with all available triggers, actions, authentication details, and webhook setup instructions.",

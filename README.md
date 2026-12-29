@@ -53,7 +53,7 @@ In Google Analytics, turn off "Page changes based on browser history events" und
 
 `start` and `preview` set `BODY_SIZE_LIMIT` to 52M when it is unset. If you run `bun build/index.js` yourself, set it, or the server caps every request at 512K.
 
-`bun run gate` runs every check. It also needs Java 21 and `tla2tools.jar` in the repository root.
+`bun run gate` runs every check, build and test. `bun run check:tla` checks the TLA+ models in `tla/` with [everystate](https://github.com/mattzcarey/everystate), and is part of `bun run check`.
 
 ## Optional services
 
@@ -93,7 +93,7 @@ One Linux VPS with systemd, Caddy, curl, git and Bun 1.5.0 at `/usr/local/bin/bu
    systemctl enable --now vibekit-backup.timer
    ```
 
-For another domain, change it in `deploy/Caddyfile` (two places), `ORIGIN` and `src/lib/site.ts`. The Caddyfile turns off Caddy's admin API, so apply changes with `systemctl restart caddy`.
+For another domain, change it in `deploy/Caddyfile` (two places), `ORIGIN`, `src/lib/site.ts` and `static/openapi.yaml` (two places). The Caddyfile turns off Caddy's admin API, so apply changes with `systemctl restart caddy`.
 
 ### Update
 
