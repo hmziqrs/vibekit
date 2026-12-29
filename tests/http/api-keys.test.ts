@@ -40,6 +40,17 @@ describe("api keys", () => {
     ]);
   });
 
+  it("audits nothing when the key belongs to someone else", async () => {
+    const owner = await signedIn();
+    const stranger = await signedIn();
+    const { id } = await createOne(owner.browser);
+    await stranger.browser.request(`/api/api-keys/${id}`, "PATCH", { name: "taken" });
+    await stranger.browser.request(`/api/api-keys/${id}`, "DELETE");
+    expect(await keysOf(owner.browser)).toMatchObject([{ id, name: "deploy" }]);
+    const audited = deps.db.select().from(tables.auditLog).where(eq(tables.auditLog.userId, stranger.id)).all();
+    expect(audited.filter((row) => row.action.startsWith("api_key."))).toEqual([]);
+  });
+
   it("rejects an invalid body with details", async () => {
     const { browser } = await signedIn();
     const response = await browser.post("/api/api-keys", { name: "", scopes: [] });

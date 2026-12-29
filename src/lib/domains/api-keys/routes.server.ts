@@ -74,12 +74,12 @@ function mountWrites(app: ApiApp, { db }: Deps): void {
       const userId = userIdOf(req);
       const keyId = params.id ?? "";
       const { name, rateLimit, scopes } = validated(updateApiKeySchema, body);
-      await updateApiKey(db, keyId, userId, {
+      const updated = await updateApiKey(db, keyId, userId, {
         ...(name === undefined ? {} : { name }),
         ...(rateLimit === undefined ? {} : { rateLimit }),
         ...(scopes === undefined ? {} : { scopes }),
       });
-      await audit(db, "api_key.updated", keyId, userId);
+      if (updated) await audit(db, "api_key.updated", keyId, userId);
       return { success: true };
     },
   );
@@ -121,8 +121,8 @@ function mountLifecycle(app: ApiApp, { db }: Deps): void {
     async ({ req, params }) => {
       const userId = userIdOf(req);
       const keyId = params.id ?? "";
-      await deleteApiKey(db, keyId, userId);
-      await audit(db, "api_key.deleted", keyId, userId);
+      const deleted = await deleteApiKey(db, keyId, userId);
+      if (deleted) await audit(db, "api_key.deleted", keyId, userId);
       return { success: true };
     },
   );

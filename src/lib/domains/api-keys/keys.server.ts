@@ -122,8 +122,12 @@ export async function revokeApiKey(db: Db, keyId: string, userId: string): Promi
   return revoked.length > 0;
 }
 
-export async function deleteApiKey(db: Db, keyId: string, userId: string) {
-  await db.delete(apiKey).where(and(eq(apiKey.id, keyId), eq(apiKey.userId, userId)));
+export async function deleteApiKey(db: Db, keyId: string, userId: string): Promise<boolean> {
+  const deleted = await db
+    .delete(apiKey)
+    .where(and(eq(apiKey.id, keyId), eq(apiKey.userId, userId)))
+    .returning({ id: apiKey.id });
+  return deleted.length > 0;
 }
 
 export async function updateApiKey(
@@ -131,18 +135,20 @@ export async function updateApiKey(
   keyId: string,
   userId: string,
   input: { name?: string; rateLimit?: number | null; scopes?: string[] },
-) {
+): Promise<boolean> {
   const updates: Record<string, unknown> = {};
   if (input.name !== undefined) updates.name = input.name;
   if (input.rateLimit !== undefined) updates.rateLimit = input.rateLimit;
   if (input.scopes !== undefined) updates.scopes = input.scopes;
 
-  if (Object.keys(updates).length === 0) return;
+  if (Object.keys(updates).length === 0) return false;
 
-  await db
+  const updated = await db
     .update(apiKey)
     .set(updates)
-    .where(and(eq(apiKey.id, keyId), eq(apiKey.userId, userId), isNull(apiKey.revokedAt)));
+    .where(and(eq(apiKey.id, keyId), eq(apiKey.userId, userId), isNull(apiKey.revokedAt)))
+    .returning({ id: apiKey.id });
+  return updated.length > 0;
 }
 
 export async function getApiKeyUsage(db: Db, keyId: string, limit = 50) {
