@@ -3,6 +3,7 @@
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import { auth_appeal_meta_title } from "#lib/paraglide/messages/auth_appeal_meta_title.js";
   import { auth_banned_meta_title } from "#lib/paraglide/messages/auth_banned_meta_title.js";
   import { auth_error_meta_title } from "#lib/paraglide/messages/auth_error_meta_title.js";
@@ -36,8 +37,9 @@
 </script>
 
 {#snippet navEnd()}<SiteNavEnd />{/snippet}
+{#snippet navMenu()}<SiteNavMenu />{/snippet}
 
-<SiteLayout {head} path={page.url.pathname} nav={chrome.nav}
+<SiteLayout {head} path={page.url.pathname} nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer} rhythm="flush" nav-end={navEnd}>
   {@render children()}
 </SiteLayout>

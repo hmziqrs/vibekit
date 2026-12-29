@@ -6,6 +6,7 @@
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import { notFoundPage } from "#lib/pages.ts";
   import { admin_access_required } from "#lib/paraglide/messages/admin_access_required.js";
   import { error_400_description } from "#lib/paraglide/messages/error_400_description.js";
@@ -53,11 +54,12 @@
 </script>
 
 {#snippet navEnd()}<SiteNavEnd />{/snippet}
+{#snippet navMenu()}<SiteNavMenu />{/snippet}
 
 <SiteLayout
   head={{ theme: false, pathname: page.url.pathname, title: `${status} — ${config.title()}`, description: config.description(), noindex: true }}
   path={page.url.pathname}
-  nav={chrome.nav}
+  nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer}
   nav-end={navEnd}
 >

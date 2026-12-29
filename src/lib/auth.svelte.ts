@@ -29,8 +29,11 @@ export function createSignOut(auth: AuthContext) {
     },
     async run() {
       pending = true;
-      await auth.logout("/");
-      pending = false;
+      try {
+        await auth.logout("/");
+      } finally {
+        pending = false;
+      }
     },
   };
 }

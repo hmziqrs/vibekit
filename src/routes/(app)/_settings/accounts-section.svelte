@@ -72,8 +72,9 @@
       await loadAccounts();
     } catch (caught) {
       error = caught instanceof Error ? caught.message : settings_unlink_failed();
+    } finally {
+      loading = false;
     }
-    loading = false;
   }
 
   $effect(() => {

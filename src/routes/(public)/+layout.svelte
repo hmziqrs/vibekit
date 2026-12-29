@@ -4,6 +4,7 @@
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import NewsletterSignup from "#lib/app/newsletter-signup.svelte";
   import { PUBLIC_PAGES } from "#lib/domains/site-index/pages.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
@@ -23,6 +24,7 @@
 </script>
 
 {#snippet navEnd()}<SiteNavEnd />{/snippet}
+{#snippet navMenu()}<SiteNavMenu />{/snippet}
 
 <LocalizedHead path={page.url.pathname} canonical={false} />
 
@@ -30,7 +32,7 @@
   head={{ ...head, theme: false, pathname: page.url.pathname }}
   path={page.url.pathname}
   rhythm={FLUSH.has(route) ? "flush" : "page"}
-  nav={chrome.nav}
+  nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer}
   nav-end={navEnd}
 >

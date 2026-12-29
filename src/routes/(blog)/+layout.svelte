@@ -8,6 +8,7 @@
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import NewsletterSignup from "#lib/app/newsletter-signup.svelte";
   import { blog_newsletter_title } from "#lib/paraglide/messages/blog_newsletter_title.js";
   import { baseLocale, locales } from "#lib/paraglide/runtime.js";
@@ -29,6 +30,7 @@
 </script>
 
 {#snippet navEnd()}<SiteNavEnd />{/snippet}
+{#snippet navMenu()}<SiteNavMenu />{/snippet}
 
 {#if !syndicated}
   <LocalizedHead {path} locales={isPost ? [baseLocale] : locales} canonical={false} />
@@ -38,7 +40,7 @@
   head={{ ...head, theme: false, pathname: page.url.pathname }}
   path={page.url.pathname}
   rhythm={isPost ? "flush" : "page"}
-  nav={chrome.nav}
+  nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer}
   mainClassName="user-content"
   nav-end={navEnd}

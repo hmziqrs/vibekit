@@ -50,6 +50,6 @@
     </DropdownMenu.Content>
   </DropdownMenu.Root>
 {:else}
-  <Button href="/login" variant="ghost" size="sm">{account_log_in()}</Button>
+  <Button href="/login" variant="ghost" size="sm" class="hidden @5xl:inline-flex">{account_log_in()}</Button>
   <Button href="/register" variant="outline" size="sm">{account_get_started()}</Button>
 {/if}
