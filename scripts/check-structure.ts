@@ -145,6 +145,13 @@ function ownershipFailures(): string[] {
     .map(([table, domains]) => `${table} is written by ${[...domains].join(" and ")}`);
 }
 
+function specFailures(): string[] {
+  const files = readdirSync("tla");
+  return files
+    .filter((name) => name.endsWith(".tla") && !files.includes(name.replace(/\.tla$/, ".cfg")))
+    .map((name) => `tla/${name} has no .cfg, so everystate would skip it`);
+}
+
 const checks: string[][] = [
   [...FILES.filter((path) => !isFile(path)), ...DIRECTORIES.filter((path) => !isDirectory(path))],
   SOURCES.filter((path) => !existsSync(path)),
@@ -158,6 +165,7 @@ const checks: string[][] = [
   importFailures(),
   layerFailures(),
   ownershipFailures(),
+  specFailures(),
 ];
 
 const failures = checks.flatMap((details, index) => details.map((detail) => `FAIL ${index + 1}: ${detail}`));

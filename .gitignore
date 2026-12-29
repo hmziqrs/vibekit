@@ -10,7 +10,6 @@ node_modules
 /static/site.webmanifest
 *.png
 *.tsbuildinfo
-tla2tools.jar
 .env
 .env.*
 !.env.example

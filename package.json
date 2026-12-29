@@ -20,7 +20,7 @@
     "prepare": "bun run i18n:compile; svelte-kit sync || echo '' && simple-git-hooks",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy url baseLocale --output-structure message-modules",
     "check": "bun run i18n:compile && bun run --parallel --no-exit-on-error check:lint check:types",
-    "check:lint": "bun run --parallel --no-exit-on-error fmt:check lint comments check:structure check:hyper check:retired hygiene brand:check:source i18n:check",
+    "check:lint": "bun run --parallel --no-exit-on-error fmt:check lint comments check:structure check:tla check:hyper check:retired hygiene brand:check:source i18n:check",
     "check:types": "bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "bun lint --no-script --type-aware --deny-warnings --report-unused-disable-directives-severity=error",
     "fmt": "bun fmt --no-script",
@@ -35,6 +35,7 @@
     "test:http": "bun test --parallel tests/http",
     "test:e2e": "rm -rf e2e-data && DATABASE_PATH=e2e-data/e2e.db bun scripts/migrate.ts && DATABASE_PATH=e2e-data/e2e.db bun run test:seed && bun --bun playwright test",
     "check:structure": "bun scripts/check-structure.ts",
+    "check:tla": "bunx --bun everystate test tla",
     "check:hyper": "bun scripts/gates/hyper-drift.ts && bun check --no-script -p tsconfig.vendor.json",
     "check:retired": "bun scripts/check-retired.ts",
     "hygiene": "bun scripts/hygiene.ts",
@@ -49,7 +50,7 @@
     "test:seed": "bun scripts/seed-blog.ts seed && bun scripts/seed-test-user.ts seed",
     "test:seed:clean": "bun scripts/seed-test-user.ts clean && bun scripts/seed-blog.ts clean",
     "auth:schema": "better-auth generate --config src/lib/domains/auth/cli-instance.server.ts --output src/lib/server/db/tables/auth.ts --yes",
-    "gate": "bun run check && bun run build && bun run test && bun run test:e2e && bun run brand:check && bun run doctor && bun scripts/tlc.ts"
+    "gate": "bun run check && bun run build && bun run test && bun run test:e2e && bun run brand:check && bun run doctor"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.1",
@@ -114,6 +115,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/turndown": "^5.0.6",
     "drizzle-kit": "^0.31.11",
+    "everystate": "0.4.14",
     "happy-dom": "21.0.4",
     "opentype.js": "2.0.0",
     "simple-git-hooks": "^2.14.0",
