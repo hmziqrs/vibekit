@@ -1,206 +1,120 @@
-import { blogPost, comment, item, searchContent, user } from "#lib/server/db/tables/index.ts";
+import { blogPost, comment, item, user } from "#lib/server/db/tables/index.ts";
 import { createSqliteSearchAdapter } from "#lib/server/search/adapter-sqlite.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 
 import type { SearchDocument } from "./types.ts";
 
-function getAdapter(db: Db) {
-  return createSqliteSearchAdapter(db);
+const POST_COLUMNS = {
+  contentBody: blogPost.contentBody,
+  excerpt: blogPost.excerpt,
+  id: blogPost.id,
+  slug: blogPost.slug,
+  status: blogPost.status,
+  title: blogPost.title,
+};
+const USER_COLUMNS = { bio: user.bio, displayName: user.displayName, id: user.id, name: user.name };
+const COMMENT_COLUMNS = {
+  authorId: comment.authorId,
+  content: comment.content,
+  id: comment.id,
+  postId: comment.postId,
+  status: comment.status,
+};
+
+type PostRow = Pick<typeof blogPost.$inferSelect, keyof typeof POST_COLUMNS>;
+type UserRow = Pick<typeof user.$inferSelect, keyof typeof USER_COLUMNS>;
+type CommentRow = Pick<typeof comment.$inferSelect, keyof typeof COMMENT_COLUMNS>;
+
+const livePost = and(isNull(blogPost.deletedAt), eq(blogPost.status, "published"));
+const approvedComment = eq(comment.status, "approved");
+
+const postDocument = (post: PostRow): SearchDocument => ({
+  content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
+  entityId: post.id,
+  entityType: "blog_post",
+  metadata: { slug: post.slug, status: post.status },
+  title: post.title ?? post.slug,
+});
+
+const userDocument = (row: UserRow): SearchDocument => ({
+  content: [row.displayName ?? "", row.name, row.bio ?? ""].join("\n"),
+  entityId: row.id,
+  entityType: "user",
+  metadata: {},
+  title: row.displayName ?? row.name,
+});
+
+const commentDocument = (row: CommentRow): SearchDocument => ({
+  content: row.content.slice(0, 3000),
+  entityId: row.id,
+  entityType: "comment",
+  metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
+  title: row.content.slice(0, 100),
+});
+
+async function indexOrRemove(db: Db, id: string, entityType: string, document: SearchDocument | null): Promise<void> {
+  if (document) await createSqliteSearchAdapter(db).index(document);
+  else await deindexEntity(db, id, entityType);
 }
 
-function clearIndex(db: Db, entityType: string): void {
-  db.delete(searchContent).where(eq(searchContent.entityType, entityType)).run();
-}
-
-export async function indexBlogPost(db: Db, postId: string): Promise<void> {
-  const rows = await db
-    .select({
-      contentBody: blogPost.contentBody,
-      excerpt: blogPost.excerpt,
-      id: blogPost.id,
-      slug: blogPost.slug,
-      status: blogPost.status,
-      title: blogPost.title,
-      deletedAt: blogPost.deletedAt,
-    })
-    .from(blogPost)
-    .where(eq(blogPost.id, postId))
-    .limit(1);
-
-  const post = rows[0];
-  if (!post || post.deletedAt || post.status !== "published") {
-    await deindexEntity(db, postId, "blog_post");
-    return;
-  }
-
-  const document: SearchDocument = {
-    content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
-    entityId: post.id,
-    entityType: "blog_post",
-    metadata: { slug: post.slug, status: post.status },
-    title: post.title ?? post.slug,
-  };
-
-  await getAdapter(db).index(document);
+async function replaceAll(db: Db, entityType: string, documents: SearchDocument[]): Promise<number> {
+  await createSqliteSearchAdapter(db).replaceType(entityType, documents);
+  return documents.length;
 }
 
 export async function deindexEntity(db: Db, entityId: string, entityType: string): Promise<void> {
-  await getAdapter(db).delete(entityId, entityType);
+  await createSqliteSearchAdapter(db).delete(entityId, entityType);
 }
 
-export async function reindexAllBlogPosts(db: Db): Promise<number> {
-  const posts = await db
-    .select({
-      contentBody: blogPost.contentBody,
-      excerpt: blogPost.excerpt,
-      id: blogPost.id,
-      slug: blogPost.slug,
-      status: blogPost.status,
-      title: blogPost.title,
-    })
+export function indexBlogPost(db: Db, postId: string): Promise<void> {
+  const post = db
+    .select(POST_COLUMNS)
     .from(blogPost)
-    .where(isNull(blogPost.deletedAt));
-  clearIndex(db, "blog_post");
-
-  const documents = posts
-    .filter(({ status }) => status === "published")
-    .map((post): SearchDocument => ({
-      content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
-      entityId: post.id,
-      entityType: "blog_post",
-      metadata: { slug: post.slug, status: post.status },
-      title: post.title ?? post.slug,
-    }));
-  await getAdapter(db).indexBatch(documents);
-  return documents.length;
+    .where(and(eq(blogPost.id, postId), livePost))
+    .get();
+  return indexOrRemove(db, postId, "blog_post", post ? postDocument(post) : null);
 }
 
-export async function reindexAllItems(db: Db): Promise<number> {
-  const items = await db
-    .select({
-      description: item.description,
-      id: item.id,
-      name: item.name,
-      status: item.status,
-    })
-    .from(item)
-    .where(isNull(item.deletedAt));
-  clearIndex(db, "item");
+export function reindexAllBlogPosts(db: Db): Promise<number> {
+  return replaceAll(db, "blog_post", db.select(POST_COLUMNS).from(blogPost).where(livePost).all().map(postDocument));
+}
 
-  const documents = items
-    .filter(({ status }) => status !== "archived")
-    .map((row): SearchDocument => ({
-      content: row.description ?? "",
-      entityId: row.id,
-      entityType: "item",
-      metadata: { status: row.status },
-      title: row.name,
-    }));
-  await getAdapter(db).indexBatch(documents);
-  return documents.length;
+export function reindexAllItems(db: Db): Promise<number> {
+  const items = db
+    .select({ description: item.description, id: item.id, name: item.name, status: item.status })
+    .from(item)
+    .where(and(isNull(item.deletedAt), ne(item.status, "archived")))
+    .all();
+  const documents = items.map((row) => ({
+    content: row.description ?? "",
+    entityId: row.id,
+    entityType: "item",
+    metadata: { status: row.status },
+    title: row.name,
+  }));
+  return replaceAll(db, "item", documents);
 }
 
 export async function indexUser(db: Db, userId: string): Promise<void> {
-  const rows = await db
-    .select({
-      bio: user.bio,
-      displayName: user.displayName,
-      email: user.email,
-      id: user.id,
-      name: user.name,
-    })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
-
-  const row = rows[0];
-  if (!row) return;
-
-  const document: SearchDocument = {
-    content: [row.displayName ?? "", row.name ?? "", row.bio ?? ""].join("\n"),
-    entityId: row.id,
-    entityType: "user",
-    metadata: {},
-    title: row.displayName ?? row.name ?? "User",
-  };
-
-  await getAdapter(db).index(document);
+  const row = db.select(USER_COLUMNS).from(user).where(eq(user.id, userId)).get();
+  if (row) await createSqliteSearchAdapter(db).index(userDocument(row));
 }
 
-export async function reindexAllUsers(db: Db): Promise<number> {
-  const users = await db
-    .select({
-      bio: user.bio,
-      displayName: user.displayName,
-      email: user.email,
-      id: user.id,
-      name: user.name,
-    })
-    .from(user);
-  clearIndex(db, "user");
-
-  const documents = users.map((row): SearchDocument => ({
-    content: [row.displayName ?? "", row.name ?? "", row.email, row.bio ?? ""].join("\n"),
-    entityId: row.id,
-    entityType: "user",
-    metadata: { email: row.email },
-    title: row.displayName ?? row.name ?? row.email,
-  }));
-  await getAdapter(db).indexBatch(documents);
-  return documents.length;
+export function reindexAllUsers(db: Db): Promise<number> {
+  return replaceAll(db, "user", db.select(USER_COLUMNS).from(user).all().map(userDocument));
 }
 
-export async function indexComment(db: Db, commentId: string): Promise<void> {
-  const rows = await db
-    .select({
-      authorId: comment.authorId,
-      content: comment.content,
-      id: comment.id,
-      postId: comment.postId,
-      status: comment.status,
-    })
+export function indexComment(db: Db, commentId: string): Promise<void> {
+  const row = db
+    .select(COMMENT_COLUMNS)
     .from(comment)
-    .where(eq(comment.id, commentId))
-    .limit(1);
-
-  const row = rows[0];
-  if (!row || row.status !== "approved") {
-    await deindexEntity(db, commentId, "comment");
-    return;
-  }
-
-  const document: SearchDocument = {
-    content: row.content.slice(0, 3000),
-    entityId: row.id,
-    entityType: "comment",
-    metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
-    title: row.content.slice(0, 100),
-  };
-
-  await getAdapter(db).index(document);
+    .where(and(eq(comment.id, commentId), approvedComment))
+    .get();
+  return indexOrRemove(db, commentId, "comment", row ? commentDocument(row) : null);
 }
 
-export async function reindexAllComments(db: Db): Promise<number> {
-  const comments = await db
-    .select({
-      authorId: comment.authorId,
-      content: comment.content,
-      id: comment.id,
-      postId: comment.postId,
-      status: comment.status,
-    })
-    .from(comment)
-    .where(eq(comment.status, "approved"));
-  clearIndex(db, "comment");
-
-  const documents = comments.map((row): SearchDocument => ({
-    content: row.content.slice(0, 3000),
-    entityId: row.id,
-    entityType: "comment",
-    metadata: { authorId: row.authorId, postId: row.postId, status: row.status },
-    title: row.content.slice(0, 100),
-  }));
-  await getAdapter(db).indexBatch(documents);
-  return documents.length;
+export function reindexAllComments(db: Db): Promise<number> {
+  const rows = db.select(COMMENT_COLUMNS).from(comment).where(approvedComment).all();
+  return replaceAll(db, "comment", rows.map(commentDocument));
 }

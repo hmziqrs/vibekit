@@ -83,8 +83,9 @@ export function createSqliteSearchAdapter(db: Db, weights?: Partial<SearchWeight
       return Promise.resolve();
     },
 
-    indexBatch(documents) {
+    replaceType(entityType, documents) {
       transact(db, (tx) => {
+        tx.delete(searchContent).where(eq(searchContent.entityType, entityType)).run();
         for (const document of documents) upsert(tx, document);
       });
       return Promise.resolve();

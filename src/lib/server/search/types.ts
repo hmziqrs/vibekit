@@ -19,7 +19,7 @@ export interface SearchResult {
 export interface SearchAdapter {
   delete(entityId: string, entityType: string): Promise<void>;
   index(document: SearchDocument): Promise<void>;
-  indexBatch(documents: SearchDocument[]): Promise<void>;
+  replaceType(entityType: string, documents: SearchDocument[]): Promise<void>;
   search(
     query: string,
     options?: { entityTypes?: string[]; limit?: number; offset?: number },
