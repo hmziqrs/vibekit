@@ -32,14 +32,11 @@ export async function dispatchToIntegrations(db: Db, userId: string, message: Di
   await Promise.allSettled(
     integrations
       .filter((i) => i.provider === "slack" || i.provider === "discord")
-      .map(async (i) => {
-        const plainToken = await decryptToken(i.accessToken).catch(() => i.accessToken);
-        return i.provider === "slack" ? sendSlackMessage(plainToken, message) : sendDiscordMessage(i, message);
-      }),
+      .map((i) => (i.provider === "slack" ? sendSlackMessage(i.accessToken, message) : sendDiscordMessage(i, message))),
   );
 }
 
-async function sendSlackMessage(token: string, message: DispatchMessage): Promise<void> {
+async function sendSlackMessage(encryptedToken: string, message: DispatchMessage): Promise<void> {
   const blocks: unknown[] = [
     {
       text: { emoji: true, text: typeEmoji(message.type), type: "plain_text" },
@@ -72,6 +69,7 @@ async function sendSlackMessage(token: string, message: DispatchMessage): Promis
   }
 
   try {
+    const token = await decryptToken(encryptedToken);
     const res = await fetch("https://slack.com/api/chat.postMessage", {
       body: JSON.stringify({
         blocks,
@@ -87,8 +85,9 @@ async function sendSlackMessage(token: string, message: DispatchMessage): Promis
       signal: AbortSignal.timeout(10_000),
     });
 
-    if (!res.ok) {
-      logger.error("Slack message dispatch failed", { status: res.status });
+    const answer = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || answer?.ok !== true) {
+      logger.error("Slack message dispatch failed", { reason: answer?.error, status: res.status });
     }
   } catch (error) {
     logger.error("Slack message dispatch error", { error });

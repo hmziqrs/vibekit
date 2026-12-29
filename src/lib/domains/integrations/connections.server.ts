@@ -184,7 +184,8 @@ async function pingProvider(provider: string, accessToken: string): Promise<bool
         return false;
       }
     }
-  } catch {
+  } catch (error) {
+    logger.warn("Integration health check got no answer", { error, provider });
     return false;
   }
 }

@@ -53,6 +53,19 @@ describe("runCleanup leftovers", () => {
     }
   });
 
+  it("keeps the row of an upload whose chunks could not be removed", async () => {
+    const previous = process.env["CHUNK_TEMP_DIR"];
+    process.env["CHUNK_TEMP_DIR"] = "\0";
+    try {
+      const before = db.select().from(uploadSession).all().length;
+      expect((await runCleanup(db, new Date(Date.now() + 2 * DAY_MS))).purged.uploads).toBe(0);
+      expect(db.select().from(uploadSession).all()).toHaveLength(before);
+    } finally {
+      if (previous === undefined) delete process.env["CHUNK_TEMP_DIR"];
+      else process.env["CHUNK_TEMP_DIR"] = previous;
+    }
+  });
+
   it("forgets sign-in attempts after 30 days", async () => {
     const now = new Date();
     await db.insert(loginAttempt).values([

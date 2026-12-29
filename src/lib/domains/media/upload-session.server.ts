@@ -5,8 +5,11 @@ import type { Db } from "#lib/server/db/client.server.ts";
 import { uploadSession } from "#lib/server/db/tables/index.ts";
 import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { ApiError } from "#lib/server/http/errors.server.ts";
+import { createLogger } from "#lib/server/logger.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
+
+const logger = createLogger("uploads");
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const ASSEMBLY_LEASE_MS = 5 * 60 * 1000;
@@ -200,16 +203,22 @@ export async function purgeAbandonedUploads(db: Db, now: Date): Promise<number> 
     .where(
       and(isNull(uploadSession.storageKey), lt(uploadSession.expiresAt, new Date(now.getTime() - ASSEMBLY_LEASE_MS))),
     );
+  let purged = 0;
   for (const { id } of abandoned) {
-    await cleanupChunks(id);
+    if (!(await cleanupChunks(id))) continue;
     await deleteUploadSession(db, id);
+    purged += 1;
   }
-  return abandoned.length;
+  return purged;
 }
 
-export async function cleanupChunks(sessionId: string) {
+export async function cleanupChunks(sessionId: string): Promise<boolean> {
   const sessionDir = chunkDirectory(sessionId);
   try {
     await rm(sessionDir, { force: true, recursive: true });
-  } catch {}
+    return true;
+  } catch (error) {
+    logger.error("Upload chunks could not be removed", { error, sessionId });
+    return false;
+  }
 }

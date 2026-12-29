@@ -44,8 +44,12 @@
     if (!uri) return;
     void import("qrcode")
       .then(({ default: QRCode }) => QRCode.toDataURL(uri, { margin: 2, width: 200 }))
-      .then((url) => (qrDataUrl = url))
-      .catch(() => (qrFailed = true));
+      .then((url) => {
+        if (uri === totpUri) qrDataUrl = url;
+      })
+      .catch(() => {
+        if (uri === totpUri) qrFailed = true;
+      });
   });
 
   async function verifyAndEnable() {

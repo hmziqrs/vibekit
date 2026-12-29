@@ -64,7 +64,7 @@ async function flagBanEvasion(db: Db, userId: string, email: string): Promise<vo
     entityType: "user",
     metadata: { email, matches: result.matches },
     userId,
-  }).catch(() => {});
+  });
 }
 
 async function onUserCreated(db: Db, created: { id: string; email: string }): Promise<void> {
