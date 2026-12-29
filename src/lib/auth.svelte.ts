@@ -20,3 +20,17 @@ export interface AuthContext {
   isAdmin: boolean;
   logout: (redirectTo?: string) => Promise<void>;
 }
+
+export function createSignOut(auth: AuthContext) {
+  let pending = $state(false);
+  return {
+    get pending() {
+      return pending;
+    },
+    async run() {
+      pending = true;
+      await auth.logout("/");
+      pending = false;
+    },
+  };
+}

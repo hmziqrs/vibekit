@@ -112,24 +112,26 @@ test.describe("SEO meta tags on public pages", () => {
 });
 
 test.describe("noindex on protected routes", () => {
-  test("app routes have noindex,nofollow", async ({ page }) => {
+  test("app routes are named and have noindex, nofollow", async ({ page }) => {
     await login(page, ADMIN);
     await page.goto("/app/dashboard", { waitUntil: "load" });
     const robots = await page.evaluate(() => {
       const el = document.querySelector('meta[name="robots"]');
       return el?.getAttribute("content");
     });
-    expect(robots).toBe("noindex,nofollow");
+    expect(robots).toBe("noindex, nofollow");
+    await expect(page).toHaveTitle(/Dashboard/);
   });
 
-  test("admin routes have noindex,nofollow", async ({ page }) => {
+  test("admin routes are named and have noindex, nofollow", async ({ page }) => {
     await login(page, ADMIN);
     await page.goto("/admin/dashboard", { waitUntil: "load" });
     const robots = await page.evaluate(() => {
       const el = document.querySelector('meta[name="robots"]');
       return el?.getAttribute("content");
     });
-    expect(robots).toBe("noindex,nofollow");
+    expect(robots).toBe("noindex, nofollow");
+    await expect(page).toHaveTitle(/Admin/);
   });
 });
 

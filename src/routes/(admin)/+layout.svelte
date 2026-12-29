@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppShell from "@hmziqrs/brand-svelte/blocks/app/shell/app-shell.svelte";
+  import SiteHead from "@hmziqrs/brand-svelte/blocks/site/site-head.svelte";
   import LocaleSwitcher from "@hmziqrs/brand-svelte/components/locale-switcher.svelte";
   import NavBar from "@hmziqrs/brand-svelte/components/nav-bar.svelte";
   import SiteFooter from "@hmziqrs/brand-svelte/components/site-footer.svelte";
@@ -7,20 +8,20 @@
   import { page } from "$app/state";
   import AccountMenu from "#lib/app/account-menu.svelte";
   import { adminNav } from "#lib/app/nav.ts";
+  import { pageTitle } from "#lib/app/page-title.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
 
   const { children } = $props();
 
   const chrome = $derived(siteChrome());
+  const nav = $derived(adminNav());
 </script>
 
-<svelte:head>
-  <meta name="robots" content="noindex,nofollow" />
-</svelte:head>
+<SiteHead theme={false} noindex pathname={page.url.pathname} title={pageTitle(nav, page.url.pathname)} />
 
 <div class="admin-frame bg-background text-foreground flex flex-col">
   <NavBar {...chrome.nav} />
-  <AppShell nav={adminNav()} currentPath={page.url.pathname}>
+  <AppShell {nav} currentPath={page.url.pathname}>
     {#snippet account()}
       <AccountMenu />
       <LocaleSwitcher path={page.url.pathname} />

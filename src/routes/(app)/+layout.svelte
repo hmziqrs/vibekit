@@ -16,6 +16,7 @@
   import SiteFooter from "@hmziqrs/brand-svelte/components/site-footer.svelte";
   import LocaleSwitcher from "@hmziqrs/brand-svelte/components/locale-switcher.svelte";
   import AppShell from "@hmziqrs/brand-svelte/blocks/app/shell/app-shell.svelte";
+  import SiteHead from "@hmziqrs/brand-svelte/blocks/site/site-head.svelte";
   import Search from "@lucide/svelte/icons/search";
   import { getContext } from "svelte";
 
@@ -23,16 +24,17 @@
   import { page } from "$app/state";
   import AnnouncementBanner from "#lib/app/announcement-banner.svelte";
   import { workspaceNav } from "#lib/app/nav.ts";
+  import { pageTitle } from "#lib/app/page-title.ts";
   import NotificationBell from "#lib/app/notification-bell.svelte";
   import SearchDialog from "#lib/app/search-dialog.svelte";
   import ShortcutsHelp from "#lib/app/shortcuts-help.svelte";
-  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { createSignOut, type AuthContext } from "#lib/auth.svelte.ts";
   import { initWebVitals, markWebVitals } from "#lib/performance.svelte.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
 
   const { children, data } = $props();
   const auth = getContext<AuthContext>("auth");
-  let signingOut = $state(false);
+  const signOut = createSignOut(auth);
   let searchOpen = $state(false);
   let shortcutsOpen = $state(false);
   let stoppingImpersonation = $state(false);
@@ -95,21 +97,17 @@
     }
   }
 
-  async function handleSignOut() {
-    signingOut = true;
-    await auth.logout("/");
-    signingOut = false;
-  }
-
   $effect(() => {
     initWebVitals();
     return dev ? markWebVitals() : undefined;
   });
   const chrome = $derived(siteChrome());
+  const nav = $derived(workspaceNav(auth.user));
 </script>
 
+<SiteHead theme={false} noindex pathname={page.url.pathname} title={pageTitle(nav, page.url.pathname)} />
+
 <svelte:head>
-  <meta name="robots" content="noindex,nofollow" />
   {#if data.vapidPublicKey}
     <meta name="vapid-key" content={data.vapidPublicKey} />
   {/if}
@@ -138,13 +136,13 @@
         <p class="truncate text-xs text-muted-foreground"><bdi>{auth.user.email}</bdi></p>
       </div>
     {/if}
-    <Button variant="ghost" size="sm" onclick={handleSignOut} disabled={signingOut}>
-      {signingOut ? account_signing_out() : account_log_out()}
+    <Button variant="ghost" size="sm" onclick={signOut.run} disabled={signOut.pending}>
+      {signOut.pending ? account_signing_out() : account_log_out()}
     </Button>
     <LocaleSwitcher path={page.url.pathname} />
   {/snippet}
 
-  <AppShell nav={workspaceNav(auth.user)} currentPath={page.url.pathname} {topbar} {account}>
+  <AppShell {nav} currentPath={page.url.pathname} {topbar} {account}>
     {#if impersonationInfo}
       <div class="px-4 pt-4 md:px-8">
         <Notice
