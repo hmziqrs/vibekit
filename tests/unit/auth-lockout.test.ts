@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { checkLockout, resetAttempts, type LockoutStatus } from "#lib/server/auth-lockout.ts";
+import { checkLockout, resetAttempts, type LockoutStatus } from "#lib/domains/auth/lockout.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { loginAttempt } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";

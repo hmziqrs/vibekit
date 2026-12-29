@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it } from "bun:test";
 
 import type { Db } from "#lib/server/db/client.server.ts";
 import { featureFlag } from "#lib/server/db/tables/index.ts";
-import { createFeatureFlag, evaluateFeatureFlag, evaluateMultipleFlags } from "#lib/server/feature-flags.ts";
+import {
+  createFeatureFlag,
+  evaluateFeatureFlag,
+  evaluateMultipleFlags,
+} from "#lib/domains/feature-flags/flags.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 let db: Db;

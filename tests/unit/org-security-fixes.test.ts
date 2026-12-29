@@ -11,7 +11,7 @@ import {
   subscriptionPlan,
   user,
 } from "#lib/server/db/tables/index.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { runCleanup } from "#lib/domains/system/cleanup.server.ts";
 import { getRoleLevel } from "#lib/permissions.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 

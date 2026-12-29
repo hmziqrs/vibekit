@@ -12,9 +12,9 @@ import {
   variantUrl,
   writeVariants,
 } from "#lib/server/image-variants.server.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { runCleanup } from "#lib/domains/system/cleanup.server.ts";
 import { createFsBlobStore, PresignUnsupportedError } from "#lib/server/storage/fs-blob.server.ts";
-import { generateThumbnail } from "#lib/server/thumbnail.ts";
+import { generateThumbnail } from "#lib/domains/media/thumbnail.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();

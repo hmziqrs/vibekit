@@ -1,4 +1,4 @@
-import { getActivePlans } from "#lib/server/billing/subscription-service.ts";
+import { getActivePlans } from "#lib/domains/billing/subscriptions.server.ts";
 
 import type { PageServerLoad } from "./$types";
 

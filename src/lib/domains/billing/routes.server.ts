@@ -1,9 +1,4 @@
-import {
-  findLiveSubscription,
-  getActivePlans,
-  validateCouponForRedemption,
-} from "#lib/server/billing/subscription-service.ts";
-import { user } from "#lib/server/db/tables/index.ts";
+import { findLiveSubscription, getActivePlans, validateCouponForRedemption } from "./subscriptions.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { errorResponse } from "#lib/server/http/errors.server.ts";
@@ -11,9 +6,9 @@ import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
 import { validated } from "#lib/server/http/validated.server.ts";
-import { eq } from "drizzle-orm";
 
 import { requireOrg } from "#lib/domains/orgs/service.server.ts";
+import { emailOfUser } from "#lib/domains/users/service.server.ts";
 
 import {
   changePlanSchema,
@@ -98,12 +93,7 @@ export function mount(app: ApiApp, deps: Deps): ApiApp {
     const definition = { method, path: `/api/billing${path}`, name: `billing.${name}`, security };
     defineRoute(app, definition, async (context) => (await handler(context)) as Record<string, unknown>);
   };
-  const emailOf = (context: RouteContext) =>
-    db
-      .select({ email: user.email })
-      .from(user)
-      .where(eq(user.id, userIdOf(context)))
-      .get()?.email;
+  const emailOf = (context: RouteContext) => emailOfUser(db, userIdOf(context));
 
   route("GET", "/plans", "plans", async () => ({ plans: await getActivePlans(db) }));
   route("GET", "/subscription", "subscription", (context) => ({

@@ -1,4 +1,4 @@
-import { isNewDevice, type SecurityEventType } from "#lib/server/services/security-events.ts";
+import { isNewDevice, type SecurityEventType } from "#lib/domains/auth/security-events.server.ts";
 import { describe, expect, expectTypeOf, it } from "bun:test";
 
 describe("new device detection", () => {
@@ -58,7 +58,7 @@ describe("security event type coverage", () => {
 
 describe("security-events module structure", () => {
   it("exports all required functions", async () => {
-    const mod = await import("#lib/server/services/security-events.ts");
+    const mod = await import("#lib/domains/auth/security-events.server.ts");
     expectTypeOf(mod.writeSecurityEvent).toBeFunction();
     expectTypeOf(mod.isNewDevice).toBeFunction();
   });

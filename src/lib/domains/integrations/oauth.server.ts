@@ -3,7 +3,7 @@ import type { Db } from "#lib/server/db/client.server.ts";
 import { generateCodeVerifier, generateState } from "arctic";
 import { eq, lt } from "drizzle-orm";
 
-import { getProvider } from "./providers";
+import { getProvider } from "./providers.server.ts";
 
 interface OAuthState {
   provider: string;

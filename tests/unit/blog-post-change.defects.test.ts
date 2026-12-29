@@ -4,7 +4,7 @@ import { changePost, changePosts } from "#lib/domains/blog/lifecycle.server.ts";
 import { createPost, updatePost } from "#lib/domains/blog/posts.server.ts";
 import { listRevisions, restoreRevision } from "#lib/domains/blog/revisions.server.ts";
 import { clearBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
-import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { publishDue } from "#lib/domains/blog/publish-due.server.ts";
 import { user } from "#lib/server/db/tables/index.ts";
 import { updatePostSchema } from "#lib/validators/blog.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";

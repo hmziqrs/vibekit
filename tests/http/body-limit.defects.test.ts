@@ -3,7 +3,7 @@ import { ACTION_PATHS, adminHeaders, call, ENDPOINT_PATHS } from "#root/tests/ht
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { DEFAULT_BODY_LIMIT_BYTES, UPLOAD_BODY_LIMIT_BYTES } from "#lib/server/http/route-meta.server.ts";
-import { createUploadSession } from "#lib/server/upload-session.ts";
+import { createUploadSession } from "#lib/domains/media/upload-session.server.ts";
 
 const CHUNK = 65_536;
 const OVER = DEFAULT_BODY_LIMIT_BYTES + CHUNK;

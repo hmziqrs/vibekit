@@ -6,7 +6,7 @@ import { uuid } from "#lib/server/uuid.ts";
 import { isSameOriginPath } from "#lib/validators/admin.ts";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { isWebPushConfigured, sendPushNotification } from "./push.ts";
+import { isWebPushConfigured, sendPushNotification } from "#lib/server/push.ts";
 
 const INTEGRATION_DISPATCH_JOB = "integration.dispatch";
 

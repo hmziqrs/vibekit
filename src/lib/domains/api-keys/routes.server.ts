@@ -11,7 +11,7 @@ import {
 import { writeAuditLog } from "#lib/server/audit.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
-import { RotationPendingError } from "#lib/server/api-keys.ts";
+import { RotationPendingError } from "./keys.server.ts";
 import { ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";

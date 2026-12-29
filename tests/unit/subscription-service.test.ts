@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 import { asc, eq } from "drizzle-orm";
 
-import * as service from "#lib/server/billing/subscription-service.ts";
+import * as service from "#lib/domains/billing/subscriptions.server.ts";
 import {
   invoice,
   organization,

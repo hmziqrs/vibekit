@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 
 describe("StripeApiError", () => {
   it("wraps original error as cause", async () => {
-    const { StripeApiError } = await import("#lib/server/billing/stripe.ts");
+    const { StripeApiError } = await import("#lib/domains/billing/stripe.server.ts");
     const original = new Error("API connection timeout");
     const err = new StripeApiError("Failed to create checkout session", original);
     expect(err).toBeInstanceOf(Error);
@@ -15,25 +15,25 @@ describe("StripeApiError", () => {
 describe("URL validation helpers", () => {
   describe("isSafeRedirectUrl", () => {
     it("accepts relative paths", async () => {
-      const { isSafeRedirectUrl } = await import("#lib/server/billing/stripe.ts");
+      const { isSafeRedirectUrl } = await import("#lib/domains/billing/stripe.server.ts");
       expect(isSafeRedirectUrl("/app/billing")).toBe(true);
       expect(isSafeRedirectUrl("/settings")).toBe(true);
     });
 
     it("rejects protocol-relative URLs", async () => {
-      const { isSafeRedirectUrl } = await import("#lib/server/billing/stripe.ts");
+      const { isSafeRedirectUrl } = await import("#lib/domains/billing/stripe.server.ts");
       expect(isSafeRedirectUrl("//evil.com")).toBe(false);
       expect(isSafeRedirectUrl("//evil.com/steal-cookies")).toBe(false);
     });
 
     it("rejects absolute URLs", async () => {
-      const { isSafeRedirectUrl } = await import("#lib/server/billing/stripe.ts");
+      const { isSafeRedirectUrl } = await import("#lib/domains/billing/stripe.server.ts");
       expect(isSafeRedirectUrl("https://evil.com")).toBe(false);
       expect(isSafeRedirectUrl("http://localhost:3000")).toBe(false);
     });
 
     it("rejects javascript: URLs", async () => {
-      const { isSafeRedirectUrl } = await import("#lib/server/billing/stripe.ts");
+      const { isSafeRedirectUrl } = await import("#lib/domains/billing/stripe.server.ts");
       expect(isSafeRedirectUrl("javascript:alert(1)")).toBe(false);
     });
   });
@@ -55,7 +55,7 @@ describe("Stripe API error handling", () => {
   }
 
   it("wraps checkout session errors in StripeApiError", async () => {
-    const { createCheckoutSession, StripeApiError } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession, StripeApiError } = await import("#lib/domains/billing/stripe.server.ts");
     const stripeMock = createMockStripe("checkout", () => {
       throw new Error("Stripe API timeout");
     });
@@ -77,7 +77,7 @@ describe("Stripe API error handling", () => {
   });
 
   it("wraps billing portal errors in StripeApiError", async () => {
-    const { createBillingPortalSession, StripeApiError } = await import("#lib/server/billing/stripe.ts");
+    const { createBillingPortalSession, StripeApiError } = await import("#lib/domains/billing/stripe.server.ts");
     const stripeMock = createMockStripe("portal", () => {
       throw new Error("Invalid customer");
     });
@@ -95,7 +95,7 @@ describe("Idempotency key support", () => {
   it("passes idempotency key to checkout session", async () => {
     const mockCreate = mock().mockResolvedValue({ id: "cs_1", url: "https://stripe.com" });
     const mockStripe = { checkout: { sessions: { create: mockCreate } } };
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
     await createCheckoutSession(mockStripe as never, {
       cancelUrl: "/cancel",
@@ -113,7 +113,7 @@ describe("Idempotency key support", () => {
   it("omits options when no idempotency key", async () => {
     const mockCreate = mock().mockResolvedValue({ id: "cs_1", url: "https://stripe.com" });
     const mockStripe = { checkout: { sessions: { create: mockCreate } } };
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
     await createCheckoutSession(mockStripe as never, {
       cancelUrl: "/cancel",
@@ -129,7 +129,7 @@ describe("coupons → discounts migration", () => {
   it("uses discounts[] instead of coupons for checkout", async () => {
     const mockCreate = mock().mockResolvedValue({ id: "cs_1", url: "https://stripe.com" });
     const mockStripe = { checkout: { sessions: { create: mockCreate } } };
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
     await createCheckoutSession(mockStripe as never, {
       cancelUrl: "/cancel",
@@ -146,7 +146,7 @@ describe("coupons → discounts migration", () => {
   it("omits discounts when no couponId", async () => {
     const mockCreate = mock().mockResolvedValue({ id: "cs_1", url: "https://stripe.com" });
     const mockStripe = { checkout: { sessions: { create: mockCreate } } };
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
     await createCheckoutSession(mockStripe as never, {
       cancelUrl: "/cancel",
@@ -161,7 +161,7 @@ describe("coupons → discounts migration", () => {
 
 describe("cancelStripeSubscription", () => {
   it("calls stripe.subscriptions.update with cancel_at_period_end: true", async () => {
-    const { cancelStripeSubscription } = await import("#lib/server/billing/stripe.ts");
+    const { cancelStripeSubscription } = await import("#lib/domains/billing/stripe.server.ts");
     const mockUpdate = mock().mockResolvedValue({ cancel_at_period_end: true });
     const mockStripe = { subscriptions: { update: mockUpdate } };
 
@@ -172,7 +172,7 @@ describe("cancelStripeSubscription", () => {
   });
 
   it("wraps errors in StripeApiError", async () => {
-    const { cancelStripeSubscription, StripeApiError } = await import("#lib/server/billing/stripe.ts");
+    const { cancelStripeSubscription, StripeApiError } = await import("#lib/domains/billing/stripe.server.ts");
     const mockUpdate = mock().mockRejectedValue(new Error("Stripe down"));
     const mockStripe = { subscriptions: { update: mockUpdate } };
 
@@ -182,7 +182,7 @@ describe("cancelStripeSubscription", () => {
 
 describe("reactivateStripeSubscription", () => {
   it("calls stripe.subscriptions.update with cancel_at_period_end: false", async () => {
-    const { reactivateStripeSubscription } = await import("#lib/server/billing/stripe.ts");
+    const { reactivateStripeSubscription } = await import("#lib/domains/billing/stripe.server.ts");
     const mockUpdate = mock().mockResolvedValue({ cancel_at_period_end: false });
     const mockStripe = { subscriptions: { update: mockUpdate } };
 
@@ -193,7 +193,7 @@ describe("reactivateStripeSubscription", () => {
   });
 
   it("wraps errors in StripeApiError", async () => {
-    const { reactivateStripeSubscription, StripeApiError } = await import("#lib/server/billing/stripe.ts");
+    const { reactivateStripeSubscription, StripeApiError } = await import("#lib/domains/billing/stripe.server.ts");
     const mockUpdate = mock().mockRejectedValue(new Error("Stripe down"));
     const mockStripe = { subscriptions: { update: mockUpdate } };
 

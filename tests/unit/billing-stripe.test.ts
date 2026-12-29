@@ -36,7 +36,7 @@ describe("billing stripe module", () => {
   describe("createCheckoutSession", () => {
     it("creates a subscription checkout session", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       const result = await createCheckoutSession(mockStripe as never, {
         cancelUrl: "https://app.test.com/cancel",
@@ -60,7 +60,7 @@ describe("billing stripe module", () => {
 
     it("creates session with customer email", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -81,7 +81,7 @@ describe("billing stripe module", () => {
 
     it("creates session with trial period", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -101,7 +101,7 @@ describe("billing stripe module", () => {
 
     it("includes plan metadata when provided", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -121,7 +121,7 @@ describe("billing stripe module", () => {
 
     it("skips trial when trialDays is 0", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -137,7 +137,7 @@ describe("billing stripe module", () => {
 
     it("defaults to subscription mode", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -156,7 +156,7 @@ describe("billing stripe module", () => {
   describe("createBillingPortalSession", () => {
     it("creates a billing portal session", async () => {
       const mockStripe = createMockStripe();
-      const { createBillingPortalSession } = await import("#lib/server/billing/stripe.ts");
+      const { createBillingPortalSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       const result = await createBillingPortalSession(mockStripe as never, {
         customerId: "cus_123",
@@ -174,7 +174,7 @@ describe("billing stripe module", () => {
   describe("verifyWebhookSignature", () => {
     it("constructs and returns a webhook event", async () => {
       const mockStripe = createMockStripe();
-      const { verifyWebhookSignature } = await import("#lib/server/billing/stripe.ts");
+      const { verifyWebhookSignature } = await import("#lib/domains/billing/stripe.server.ts");
 
       const result = await verifyWebhookSignature(mockStripe as never, {
         body: '{"type":"test"}',
@@ -194,7 +194,7 @@ describe("billing stripe module", () => {
   describe("createCheckoutSession with metadata", () => {
     it("passes custom metadata to Stripe session", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -211,7 +211,7 @@ describe("billing stripe module", () => {
 
     it("sets planId in metadata when provided without custom metadata", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -227,7 +227,7 @@ describe("billing stripe module", () => {
 
     it("omits metadata when no planId or custom metadata", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",
@@ -242,7 +242,7 @@ describe("billing stripe module", () => {
 
     it("sets idempotency key when provided", async () => {
       const mockStripe = createMockStripe();
-      const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+      const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
 
       await createCheckoutSession(mockStripe as never, {
         cancelUrl: "/cancel",

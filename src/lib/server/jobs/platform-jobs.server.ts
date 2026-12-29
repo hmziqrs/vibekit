@@ -4,14 +4,11 @@ import { createMailTransport, type MailTransport } from "#lib/server/email/trans
 import type { Env } from "#lib/server/env.server.ts";
 import { writeVariants } from "#lib/server/image-variants.server.ts";
 import type { JobModule, JobRun } from "#lib/server/jobs/job-module.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
 import { enqueue, PermanentJobError } from "#lib/server/queue/queue.server.ts";
 import { z } from "zod";
 
 const VARIANTS_JOB = "image.variants";
 const VARIANT_SOURCES = new Set(["image/gif", "image/jpeg", "image/png", "image/webp"]);
-const DAY_MS = 24 * 60 * 60 * 1000;
-const CLEANUP_HOUR_UTC = 3;
 
 const mailSchema = z.object({
   to: z.string(),
@@ -52,11 +49,5 @@ export const platformJobs: JobModule = {
       run: ({ deps, payload, signal }) =>
         writeVariants(deps.storage, z.object({ key: z.string() }).parse(payload).key, signal),
     },
-    "cleanup.daily": {
-      run: async ({ deps }) => {
-        await runCleanup(deps.db);
-      },
-    },
   },
-  schedules: [{ name: "cleanup.daily", everyMs: DAY_MS, offsetMs: CLEANUP_HOUR_UTC * 60 * 60 * 1000 }],
 };

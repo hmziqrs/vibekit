@@ -5,11 +5,11 @@ import type Stripe from "stripe";
 
 import { findActiveApiKey } from "#lib/domains/api-keys/service.server.ts";
 import { capSessions } from "#lib/domains/auth/service.server.ts";
-import { claimAssembly, releaseAssembly } from "#lib/server/upload-session.ts";
-import { createApiKey, revokeApiKey, rotateApiKey, RotationPendingError } from "#lib/server/api-keys.ts";
-import { reserveAttempt } from "#lib/server/auth-lockout.ts";
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
-import { processStripeEvent } from "#lib/server/billing/stripe-events.ts";
+import { claimAssembly, releaseAssembly } from "#lib/domains/media/upload-session.server.ts";
+import { createApiKey, revokeApiKey, rotateApiKey, RotationPendingError } from "#lib/domains/api-keys/keys.server.ts";
+import { reserveAttempt } from "#lib/domains/auth/lockout.server.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
+import { processStripeEvent } from "#lib/domains/billing/stripe-events.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { call, createOrg, person } from "#root/tests/http/orgs-client.ts";

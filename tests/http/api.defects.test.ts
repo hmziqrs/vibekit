@@ -14,7 +14,7 @@ import { eq } from "drizzle-orm";
 
 import { apiKey, apiKeyUsageLog, rateLimitLog } from "#lib/server/db/tables/index.ts";
 import { checkedAddresses, safeFetch, SafeFetchError, sendPinned } from "#lib/server/http/safe-fetch.server.ts";
-import { getVisitorHash } from "#lib/server/visitor-hash.ts";
+import { getVisitorHash } from "#lib/domains/analytics/visitor-hash.server.ts";
 
 const limitedKeys = () =>
   deps.db

@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 
+import { countPostView } from "#lib/domains/blog/service.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { blogPost, blogPostView } from "#lib/server/db/tables/index.ts";
@@ -52,10 +53,7 @@ export function recordView(db: Db, input: ViewInput) {
         visitorHash,
       })
       .run();
-    tx.update(blogPost)
-      .set({ viewCount: sql`${blogPost.viewCount} + 1` })
-      .where(eq(blogPost.id, postId))
-      .run();
+    countPostView(tx, postId);
     return id;
   });
 }

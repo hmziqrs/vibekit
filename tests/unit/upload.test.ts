@@ -1,4 +1,4 @@
-import { generateStorageKey, validateImageUpload } from "#lib/server/upload.ts";
+import { generateStorageKey, validateImageUpload } from "#lib/domains/media/upload-rules.server.ts";
 import { describe, expect, it } from "bun:test";
 
 describe(validateImageUpload, () => {

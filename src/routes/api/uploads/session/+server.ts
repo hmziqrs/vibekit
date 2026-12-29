@@ -4,7 +4,7 @@ import { createUploadSessionSchema } from "#lib/domains/media/contract.ts";
 import { apiEndpoint, ApiError } from "#lib/server/http/errors.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
-import { createUploadSession } from "#lib/server/upload-session.ts";
+import { createUploadSession } from "#lib/domains/media/upload-session.server.ts";
 
 export const _security = routeSecurity("POST", {
   access: "session-or-key",

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { endStripeSubscriptionNow } from "#lib/server/billing/stripe.ts";
-import { CANCEL_REPLACED_JOB } from "#lib/server/billing/stripe-events.ts";
-import { endLapsedUnbilledSubscriptions } from "#lib/server/billing/subscription-service.ts";
+import { endStripeSubscriptionNow } from "./stripe.server.ts";
+import { CANCEL_REPLACED_JOB } from "./stripe-events.server.ts";
+import { endLapsedUnbilledSubscriptions } from "./subscriptions.server.ts";
 import type { JobModule } from "#lib/server/jobs/job-module.ts";
 
 import { requireStripe } from "./service.server.ts";

@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { PostVersions } from "#lib/domains/blog/contract.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
+import { ensureProfileSlug } from "./author-slug.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { blogPost } from "#lib/server/db/tables/index.ts";
 import { NotFoundError } from "#lib/server/errors.ts";

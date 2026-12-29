@@ -1,8 +1,8 @@
-import { and, desc, eq, gte, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, or, isNotNull } from "drizzle-orm";
 import type { z } from "zod/v4";
 
 import { writeAuditLog } from "#lib/server/audit.ts";
-import type { Db } from "#lib/server/db/client.server.ts";
+import { type Db, transact } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { announcement } from "#lib/server/db/tables/mail.ts";
 import { BadRequestError, NotFoundError } from "#lib/server/errors.ts";
@@ -117,4 +117,22 @@ export async function deleteAnnouncement(db: Db, actorId: string, id: string): P
   const row = db.delete(announcement).where(eq(announcement.id, id)).returning({ id: announcement.id }).get();
   if (!row) throw new NotFoundError("Announcement not found");
   await writeAuditLog(db, { action: "announcement.delete", entityId: id, entityType: ENTITY, userId: actorId });
+}
+
+export function applyAnnouncementSchedule(db: Db, now: Date): { activated: number; deactivated: number } {
+  return transact(db, (tx) => {
+    const activated = tx
+      .update(announcement)
+      .set({ isActive: true })
+      .where(and(eq(announcement.isActive, false), isNotNull(announcement.startsAt), lte(announcement.startsAt, now)))
+      .returning({ id: announcement.id })
+      .all();
+    const deactivated = tx
+      .update(announcement)
+      .set({ isActive: false })
+      .where(and(eq(announcement.isActive, true), isNotNull(announcement.endsAt), lte(announcement.endsAt, now)))
+      .returning({ id: announcement.id })
+      .all();
+    return { activated: activated.length, deactivated: deactivated.length };
+  });
 }

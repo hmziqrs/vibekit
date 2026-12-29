@@ -3,7 +3,7 @@ import {
   INTEGRATION_STATUS,
   getAvailableProviders,
   getProvider,
-} from "#lib/server/integrations/providers.ts";
+} from "#lib/domains/integrations/providers.server.ts";
 import { describe, expect, it } from "bun:test";
 
 const REQUIRED_FIELDS = [

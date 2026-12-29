@@ -5,7 +5,7 @@ import { BadRequestError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
 import { clientAddressOf } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
-import { getVisitorHash } from "#lib/server/visitor-hash.ts";
+import { getVisitorHash } from "./visitor-hash.server.ts";
 
 import { recordReadingSchema, recordViewSchema } from "./contract.ts";
 import { recordReading, recordView } from "./service.server.ts";

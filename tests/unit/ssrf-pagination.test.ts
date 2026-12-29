@@ -3,7 +3,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { completeOAuth } from "#lib/domains/integrations/service.server.ts";
 import { user } from "#lib/server/db/tables/index.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
-import { generateOAuthState } from "#lib/server/integrations/oauth.ts";
+import { generateOAuthState } from "#lib/domains/integrations/oauth.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";
@@ -116,7 +116,7 @@ describe("Invoice pagination parameters", () => {
 describe("OAuth callback redirect validation", () => {
   const fallback = "/app/settings/integrations";
 
-  async function redirectFor(redirectUrl: string): Promise<string | null> {
+  async function redirectFor(redirectUrl: string): Promise<string> {
     const db = createTestDb();
     db.insert(user).values({ id: "user-1", name: "U", email: "u@example.test" }).run();
     const state = await generateOAuthState(db, {
@@ -129,9 +129,9 @@ describe("OAuth callback redirect validation", () => {
       Object.assign(() => Promise.resolve(Response.json({ access_token: "token" })), fetch),
     );
     const env = { origin: "https://vibekit.link", providerEnv: { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "s" } };
-    const response = await completeOAuth({ db, env }, "github", { code: "code", state });
+    const location = await completeOAuth({ db, env }, "github", { code: "code", state });
     tokens.mockRestore();
-    return response.headers.get("location");
+    return location;
   }
 
   it("allows relative paths", async () => {

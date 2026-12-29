@@ -11,7 +11,7 @@ import {
   getIntegration,
   listAllIntegrations,
   listIntegrations,
-} from "#lib/server/integrations/service.ts";
+} from "#lib/domains/integrations/connections.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";

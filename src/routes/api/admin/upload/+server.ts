@@ -4,7 +4,7 @@ import { formFile } from "#lib/domains/media/request.server.ts";
 import { uploadFile } from "#lib/domains/media/uploads.server.ts";
 import { apiEndpoint } from "#lib/server/http/errors.server.ts";
 import { rateLimitRule, routeSecurity, UPLOAD_BODY_LIMIT_BYTES } from "#lib/server/http/route-meta.server.ts";
-import { validateImageUpload } from "#lib/server/upload.ts";
+import { validateImageUpload } from "#lib/domains/media/upload-rules.server.ts";
 
 export const _security = routeSecurity("POST", {
   access: "admin",

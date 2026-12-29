@@ -1,4 +1,4 @@
-import { calculateProration, isValidTransition } from "#lib/server/billing/subscription-service.ts";
+import { calculateProration, isValidTransition } from "#lib/domains/billing/subscriptions.server.ts";
 import {
   checkoutSessionSchema,
   changePlanSchema,

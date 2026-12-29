@@ -2,7 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { changePlan, setDefaultPaymentMethod, type Billing } from "#lib/domains/billing/service.server.ts";
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 

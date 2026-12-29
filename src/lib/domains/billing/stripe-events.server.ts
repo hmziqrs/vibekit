@@ -17,7 +17,7 @@ import { uuid } from "#lib/server/uuid.ts";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type Stripe from "stripe";
 
-import { endLapsedSubscriptions } from "./subscription-service.ts";
+import { endLapsedSubscriptions } from "./subscriptions.server.ts";
 
 const logger = createLogger("stripe-events");
 

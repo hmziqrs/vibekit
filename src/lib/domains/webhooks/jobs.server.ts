@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { webhookDelivery, webhookEndpoint } from "#lib/server/db/tables/index.ts";
 import type { JobModule, JobRun } from "#lib/server/jobs/job-module.ts";
-import { deliverWebhook, DELIVER_JOB, type DeliveryOptions } from "#lib/server/webhooks.ts";
+import { deliverWebhook, DELIVER_JOB, type DeliveryOptions } from "./delivery.server.ts";
 
 import { processRetryableDeliveries, relayAuditEvents } from "./service.server.ts";
 

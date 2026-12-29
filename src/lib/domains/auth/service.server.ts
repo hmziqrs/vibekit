@@ -1,8 +1,8 @@
-import { and, eq, gt, inArray, isNull, ne, desc } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, desc, lt } from "drizzle-orm";
 
 import { MAX_SESSIONS } from "#lib/domains/auth/contract.ts";
-import type { Db } from "#lib/server/db/client.server.ts";
-import { session, user } from "#lib/server/db/tables/index.ts";
+import { type Db, transact } from "#lib/server/db/client.server.ts";
+import { session, user, loginAttempt } from "#lib/server/db/tables/index.ts";
 
 export interface AlertRecipient {
   id: string;
@@ -59,4 +59,10 @@ export function findImpersonationTarget(db: Db, userId: string) {
     .from(user)
     .where(and(eq(user.id, userId), isNull(user.deletedAt)))
     .get();
+}
+
+export function purgeLoginAttempts(db: Db, cutoff: Date): number {
+  return transact(db, (tx) =>
+    tx.delete(loginAttempt).where(lt(loginAttempt.lastAttemptAt, cutoff)).returning({ id: loginAttempt.id }).all(),
+  ).length;
 }

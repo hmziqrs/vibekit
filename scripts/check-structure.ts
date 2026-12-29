@@ -60,6 +60,10 @@ const DOMAINS = [
 const DOMAIN_REQUIRED = ["contract.ts", "service.server.ts"];
 const PUBLIC_ENTRY = /\/(contract|service\.server)(\.ts)?$/;
 const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
+const ROUTES_FILE = /routes\.server\.ts$/;
+const SERVICE_FILE = /service\.server\.ts$/;
+const SQL_SPECIFIER = /^drizzle-orm(\/|$)|\/db\/tables\//;
+const HTTP_RESPONSE = /\b(?:errorResponse|new Response|Response\.json)\b/;
 const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
@@ -99,14 +103,26 @@ function forbidden(domain: string, specifier: string): boolean {
   return !(specifier.startsWith("#lib/") && PUBLIC_ENTRY.test(specifier));
 }
 
+const domainFiles = () => [...new Bun.Glob("**/*.{ts,svelte}").scanSync({ cwd: DOMAINS_ROOT })].toSorted();
+
 function importFailures(): string[] {
-  const paths = [...new Bun.Glob("**/*.{ts,svelte}").scanSync({ cwd: DOMAINS_ROOT })].toSorted();
-  return paths.flatMap((path) => {
+  return domainFiles().flatMap((path) => {
     const domain = path.split("/")[0] ?? "";
     return specifiers(`${DOMAINS_ROOT}/${path}`)
       .filter((specifier) => forbidden(domain, specifier))
       .map((specifier) => `${DOMAINS_ROOT}/${path} imports ${specifier}`);
   });
+}
+
+function layerFailures(): string[] {
+  const paths = domainFiles().map((path) => `${DOMAINS_ROOT}/${path}`);
+  const queries = (path: string) => specifiers(path).some((specifier) => SQL_SPECIFIER.test(specifier));
+  return [
+    ...paths.filter((path) => ROUTES_FILE.test(path) && queries(path)).map((path) => `${path} has SQL`),
+    ...paths
+      .filter((path) => SERVICE_FILE.test(path) && HTTP_RESPONSE.test(text(path)))
+      .map((path) => `${path} has HTTP`),
+  ];
 }
 
 const checks: string[][] = [
@@ -120,6 +136,7 @@ const checks: string[][] = [
     DOMAIN_REQUIRED.map((file) => `${DOMAINS_ROOT}/${name}/${file}`).filter((path) => !isFile(path)),
   ),
   importFailures(),
+  layerFailures(),
 ];
 
 const failures = checks.flatMap((details, index) => details.map((detail) => `FAIL ${index + 1}: ${detail}`));

@@ -2,10 +2,10 @@ import type { RequestEvent } from "@sveltejs/kit";
 
 import { sendAlert } from "#lib/domains/auth/alerts.server.ts";
 import { findRecipientByEmail, findRecipientById, isSuspended } from "#lib/domains/auth/service.server.ts";
-import { checkLockout, reserveAttempt, resetAttempts } from "#lib/server/auth-lockout.ts";
+import { checkLockout, reserveAttempt, resetAttempts } from "./lockout.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
-import { writeSecurityEvent, type SecurityEventType } from "#lib/server/services/security-events.ts";
+import { writeSecurityEvent, type SecurityEventType } from "./security-events.server.ts";
 
 const SIGN_IN_PATH = "/api/auth/sign-in/email";
 const MINUTE_MS = 60_000;

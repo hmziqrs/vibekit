@@ -142,7 +142,7 @@ describe("Email template inventory", () => {
 
 describe("Integration token encryption", () => {
   it("should have encryptToken and decryptToken functions", async () => {
-    const mod = await import("#lib/server/integrations/service.ts");
+    const mod = await import("#lib/domains/integrations/connections.server.ts");
     expect(typeof mod.createIntegration).toBe("function");
   });
 
@@ -161,14 +161,14 @@ describe("Coupon system completeness", () => {
   });
 
   it("should have coupon service functions", async () => {
-    const mod = await import("#lib/server/billing/subscription-service.ts");
+    const mod = await import("#lib/domains/billing/subscriptions.server.ts");
     expect(typeof mod.getCouponByCode).toBe("function");
     expect(typeof mod.createCoupon).toBe("function");
     expect(typeof mod.redeemCoupon).toBe("function");
   });
 
   it("should have Stripe coupon creation", async () => {
-    const mod = await import("#lib/server/billing/stripe.ts");
+    const mod = await import("#lib/domains/billing/stripe.server.ts");
     expect(typeof mod.createStripeCoupon).toBe("function");
   });
 });

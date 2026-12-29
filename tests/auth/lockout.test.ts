@@ -3,7 +3,7 @@ import { alertsTo, Browser, PASSWORD, register, uniqueEmail, userByEmail } from 
 import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { checkLockout } from "#lib/server/auth-lockout.ts";
+import { checkLockout } from "#lib/domains/auth/lockout.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { failAttempt } from "#root/tests/helpers/failed-attempt.ts";
 

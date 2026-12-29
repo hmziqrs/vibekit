@@ -24,7 +24,7 @@ describe("spam-detector deep", () => {
 
   describe("detectSpam", () => {
     it("returns clean result for normal content", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "This is a perfectly normal comment about the article.",
         db,
@@ -37,7 +37,7 @@ describe("spam-detector deep", () => {
     });
 
     it("detects blocked keywords", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "Buy viagra now for free money!",
         db,
@@ -49,7 +49,7 @@ describe("spam-detector deep", () => {
     });
 
     it("detects excessive links", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "Check out http://a.com http://b.com http://c.com http://d.com",
         db,
@@ -61,7 +61,7 @@ describe("spam-detector deep", () => {
     });
 
     it("detects repeated characters", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "Hello!!!!!!!!! That is amazing",
         db,
@@ -72,7 +72,7 @@ describe("spam-detector deep", () => {
     });
 
     it("detects excessive caps", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "THIS IS ALL CAPS AND VERY LOUD AND ANNOYING TEXT",
         db,
@@ -83,7 +83,7 @@ describe("spam-detector deep", () => {
     });
 
     it("does not flag short content as excessive caps", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "OK",
         db,
@@ -94,7 +94,7 @@ describe("spam-detector deep", () => {
     });
 
     it("flags very short content", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "ok",
         db,
@@ -106,7 +106,7 @@ describe("spam-detector deep", () => {
     });
 
     it("detects duplicate content from same user", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       addComment("Same comment again");
       const result = await detectSpam({
         content: "Same comment again",
@@ -119,7 +119,7 @@ describe("spam-detector deep", () => {
     });
 
     it("flags as spam when score exceeds threshold", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const content = "FREE MONEY click here now!!!!!!! http://a.com http://b.com http://c.com http://d.com";
       addComment(content);
       const result = await detectSpam({
@@ -133,7 +133,7 @@ describe("spam-detector deep", () => {
     });
 
     it("is case-insensitive for keywords", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "VIAGRA IS THE BEST",
         db,
@@ -144,7 +144,7 @@ describe("spam-detector deep", () => {
     });
 
     it("does not double-count same keyword category", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "viagra viagra viagra",
         db,
@@ -156,7 +156,7 @@ describe("spam-detector deep", () => {
     });
 
     it("allows content with fewer than 4 links", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "Check http://a.com and http://b.com and http://c.com",
         db,
@@ -167,7 +167,7 @@ describe("spam-detector deep", () => {
     });
 
     it("does not flag normal punctuation as repeated characters", async () => {
-      const { detectSpam } = await import("#lib/server/spam-detector.ts");
+      const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
       const result = await detectSpam({
         content: "That is great!!! I agree!!",
         db,

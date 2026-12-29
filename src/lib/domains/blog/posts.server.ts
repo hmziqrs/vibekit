@@ -4,7 +4,7 @@ import type { z } from "zod/v4";
 import type { CreatePost, PostVersions, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { sanitizeHtml } from "#lib/markdown.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
+import { ensureProfileSlug } from "./author-slug.server.ts";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import {

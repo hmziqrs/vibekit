@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod/v4";
 
-import { createStripeCoupon, getStripeClient, verifyWebhookSignature } from "#lib/server/billing/stripe.ts";
-import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "#lib/server/billing/stripe-events.ts";
+import { createStripeCoupon, getStripeClient, verifyWebhookSignature } from "./stripe.server.ts";
+import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "./stripe-events.server.ts";
 import {
   createCoupon,
   createPlan,
@@ -14,13 +14,13 @@ import {
   getStripeEvent,
   updateCoupon,
   updatePlan,
-} from "#lib/server/billing/subscription-service.ts";
+} from "./subscriptions.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { auditLog, invoice } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError, errorResponse } from "#lib/server/http/errors.server.ts";
+import { ApiError } from "#lib/server/http/errors.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
 import type {
@@ -203,22 +203,30 @@ export async function retryStripeEvent(deps: BillingDeps, adminId: string, id: s
   return { message: "Event processed", success: true };
 }
 
-export async function handleStripeWebhook(deps: BillingDeps, request: Request): Promise<Response> {
+export function listInvoices(db: Deps["db"], { limit, offset }: { limit: number; offset: number }): Invoice[] {
+  return db.select().from(invoice).orderBy(desc(invoice.createdAt)).limit(limit).offset(offset).all();
+}
+
+interface SignedEvent {
+  signature: string | null;
+  readBody: () => Promise<string>;
+}
+
+export async function receiveStripeEvent(deps: BillingDeps, { signature, readBody }: SignedEvent) {
   const stripe = getStripeClient(deps.env.STRIPE_SECRET_KEY);
   const webhookSecret = deps.env.stripeWebhookSecret;
-  if (!stripe || !webhookSecret) return errorResponse(503, "unavailable", "Billing not configured");
-  const signature = request.headers.get("stripe-signature");
-  if (!signature) return errorResponse(400, "bad_request", "Missing signature");
-  const body = await request.text();
+  if (!stripe || !webhookSecret) throw new ApiError(503, "unavailable", "Billing not configured");
+  if (!signature) throw new BadRequestError("Missing signature");
+  const body = await readBody();
   let event: Awaited<ReturnType<typeof verifyWebhookSignature>>;
   try {
     event = await verifyWebhookSignature(stripe, { body, signature, webhookSecret });
   } catch {
-    return errorResponse(400, "bad_request", "Invalid signature");
+    throw new BadRequestError("Invalid signature");
   }
   try {
     const outcome = await processStripeEvent(eventDeps(deps), event);
-    return Response.json(outcome === "duplicate" ? { duplicate: true, received: true } : { received: true });
+    return outcome === "duplicate" ? { duplicate: true, received: true } : { received: true };
   } catch (error) {
     logger.error("Webhook processing failed", { error });
     try {
@@ -226,6 +234,6 @@ export async function handleStripeWebhook(deps: BillingDeps, request: Request): 
     } catch (recordError) {
       logger.error("Failed to record webhook failure", { error: recordError });
     }
-    return errorResponse(500, "internal", "Webhook processing failed");
+    throw new ApiError(500, "internal", "Webhook processing failed");
   }
 }

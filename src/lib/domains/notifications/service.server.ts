@@ -7,13 +7,13 @@ import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { user } from "#lib/server/db/tables/auth.ts";
 import { notification } from "#lib/server/db/tables/mail.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
-import { createBroadcast } from "#lib/server/notifications.ts";
+import { createBroadcast } from "./notify.server.ts";
 import { getUserPushSubscriptions, unsubscribeFromPush } from "#lib/server/push.ts";
 
 import { MAX_BULK_DELETE, NOTIFICATION_TYPES, type broadcastNotificationSchema } from "./contract.ts";
 
-export { getNotificationPreferences } from "#lib/server/notifications.ts";
-export { setNotificationPreference } from "#lib/server/notifications.ts";
+export { createNotification, getNotificationPreferences, isEmailEnabled } from "./notify.server.ts";
+export { setNotificationPreference } from "./notify.server.ts";
 export { getUserPushSubscriptions, sendPushNotification, subscribeToPush } from "#lib/server/push.ts";
 
 interface ListFilters {

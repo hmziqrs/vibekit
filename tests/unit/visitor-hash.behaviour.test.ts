@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { getVisitorHash } from "#lib/server/visitor-hash.ts";
+import { getVisitorHash } from "#lib/domains/analytics/visitor-hash.server.ts";
 
 Object.assign(process.env, {
   ORIGIN: "http://localhost:3000",

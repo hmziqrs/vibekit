@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { job } from "#lib/server/db/tables/index.ts";
-import { createNotification } from "#lib/server/notifications.ts";
+import { createNotification } from "#lib/domains/notifications/notify.server.ts";
 
 const ROOT = "/api/notifications";
 

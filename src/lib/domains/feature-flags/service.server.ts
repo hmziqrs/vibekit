@@ -10,16 +10,11 @@ import {
   getFeatureFlag,
   toggleFeatureFlag,
   updateFeatureFlag,
-} from "#lib/server/feature-flags.ts";
+} from "./flags.server.ts";
 
 import type { createFeatureFlagSchema, updateFeatureFlagSchema } from "./contract.ts";
 
-export {
-  evaluateFeatureFlag,
-  evaluateMultipleFlags,
-  getFeatureFlag,
-  listFeatureFlags,
-} from "#lib/server/feature-flags.ts";
+export { evaluateFeatureFlag, evaluateMultipleFlags, getFeatureFlag, listFeatureFlags } from "./flags.server.ts";
 
 function audit(db: Db, actorId: string, action: string, key: string, metadata?: unknown) {
   return writeAuditLog(db, {

@@ -1,16 +1,19 @@
+import { oauthState } from "#lib/server/db/tables/index.ts";
+import { dbCount } from "#lib/server/db/helpers.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import type { Env } from "#lib/server/env.server.ts";
-import { NotFoundError } from "#lib/server/errors.ts";
-import { emitEvent } from "#lib/server/events.ts";
-import { ApiError, errorResponse } from "#lib/server/http/errors.server.ts";
+import { BadRequestError, NotFoundError } from "#lib/server/errors.ts";
+import { emitEvent } from "#lib/domains/webhooks/service.server.ts";
+import { ApiError } from "#lib/server/http/errors.server.ts";
 import {
   consumeOAuthState,
   exchangeCodeForTokens,
   generateOAuthParams,
   generateOAuthState,
   getAuthorizationUrl,
-} from "#lib/server/integrations/oauth.ts";
-import { getAvailableProviders, getProvider } from "#lib/server/integrations/providers.ts";
+  cleanupExpiredOAuthStates,
+} from "./oauth.server.ts";
+import { getAvailableProviders, getProvider } from "./providers.server.ts";
 import {
   checkIntegrationHealth,
   createIntegration,
@@ -18,10 +21,10 @@ import {
   getIntegration,
   listAllIntegrations,
   listIntegrations,
-} from "#lib/server/integrations/service.ts";
+} from "./connections.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
-export { dispatchToIntegrations } from "#lib/server/integrations/dispatch.ts";
+export { dispatchToIntegrations } from "./dispatch.server.ts";
 
 const logger = createLogger("integrations");
 const MASK = "••••••••";
@@ -92,21 +95,17 @@ export async function adminHealth(db: Db, adminId: string, id: string) {
   return result;
 }
 
-function refused(message: string): Response {
-  return errorResponse(400, "bad_request", message);
-}
-
 export async function completeOAuth(
   { db, env }: IntegrationContext,
   provider: string,
   { code, state }: { code: string | undefined; state: string | undefined },
-): Promise<Response> {
-  if (!code || !state) return refused("Missing code or state");
+): Promise<string> {
+  if (!code || !state) throw new BadRequestError("Missing code or state");
   const stored = await consumeOAuthState(db, state);
-  if (!stored) return refused("Invalid or expired state");
-  if (stored.provider !== provider) return refused("Provider mismatch");
+  if (!stored) throw new BadRequestError("Invalid or expired state");
+  if (stored.provider !== provider) throw new BadRequestError("Provider mismatch");
   const { codeVerifier } = stored;
-  if (!codeVerifier) return refused("Missing code verifier");
+  if (!codeVerifier) throw new BadRequestError("Missing code verifier");
 
   try {
     const tokens = await exchangeCodeForTokens(provider, code, codeVerifier, env.providerEnv, env.origin);
@@ -120,10 +119,15 @@ export async function completeOAuth(
     });
     await announce(db, stored.userId, "integration.connected", created.id);
     const target = stored.redirectUrl ?? SETTINGS_PAGE;
-    const location = target.startsWith("/") && !target.startsWith("//") ? target : SETTINGS_PAGE;
-    return new Response(null, { status: 302, headers: { location } });
+    return target.startsWith("/") && !target.startsWith("//") ? target : SETTINGS_PAGE;
   } catch (error) {
     logger.error("OAuth token exchange failed", { error });
-    return errorResponse(500, "internal", "Token exchange failed");
+    throw new ApiError(500, "internal", "Token exchange failed");
   }
+}
+
+export async function purgeExpiredOAuthStates(db: Db): Promise<number> {
+  const before = await dbCount(db, oauthState);
+  await cleanupExpiredOAuthStates(db);
+  return before - (await dbCount(db, oauthState));
 }

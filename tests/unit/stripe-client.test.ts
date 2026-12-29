@@ -36,24 +36,24 @@ beforeEach(() => {
 
 describe("getStripeClient", () => {
   it("returns null when no secret key provided", async () => {
-    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
+    const { getStripeClient } = await import("#lib/domains/billing/stripe.server.ts");
     expect(getStripeClient()).toBeNull();
   });
 
   it("returns null when secret key is empty string", async () => {
-    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
+    const { getStripeClient } = await import("#lib/domains/billing/stripe.server.ts");
     expect(getStripeClient("")).toBeNull();
   });
 
   it("creates a client when secret key is provided", async () => {
-    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
+    const { getStripeClient } = await import("#lib/domains/billing/stripe.server.ts");
     const client = getStripeClient("sk_test_123");
     expect(client).toBeDefined();
     expect(client).not.toBeNull();
   });
 
   it("returns same instance on subsequent calls", async () => {
-    const { getStripeClient } = await import("#lib/server/billing/stripe.ts");
+    const { getStripeClient } = await import("#lib/domains/billing/stripe.server.ts");
     const a = getStripeClient("sk_test_456");
     const b = getStripeClient("sk_test_456");
     expect(a).toBe(b);
@@ -62,7 +62,7 @@ describe("getStripeClient", () => {
 
 describe("createCheckoutSession", () => {
   it("creates session with correct parameters", async () => {
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreateSession.mockResolvedValue({
       id: "cs_test_123",
       url: "https://checkout.stripe.com/test",
@@ -85,7 +85,7 @@ describe("createCheckoutSession", () => {
   });
 
   it("includes subscription_data when trialDays > 0", async () => {
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreateSession.mockResolvedValue({ id: "cs_test", url: "https://stripe.com" });
 
     await createCheckoutSession(createMockStripe(), {
@@ -103,7 +103,7 @@ describe("createCheckoutSession", () => {
   });
 
   it("omits the trial period when trialDays is 0", async () => {
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreateSession.mockResolvedValue({ id: "cs_test", url: "https://stripe.com" });
 
     await createCheckoutSession(createMockStripe(), {
@@ -118,7 +118,7 @@ describe("createCheckoutSession", () => {
   });
 
   it("defaults mode to subscription", async () => {
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreateSession.mockResolvedValue({ id: "cs_test", url: "https://stripe.com" });
 
     await createCheckoutSession(createMockStripe(), {
@@ -131,7 +131,7 @@ describe("createCheckoutSession", () => {
   });
 
   it("passes customer email when provided", async () => {
-    const { createCheckoutSession } = await import("#lib/server/billing/stripe.ts");
+    const { createCheckoutSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreateSession.mockResolvedValue({ id: "cs_test", url: "https://stripe.com" });
 
     await createCheckoutSession(createMockStripe(), {
@@ -147,7 +147,7 @@ describe("createCheckoutSession", () => {
 
 describe("createBillingPortalSession", () => {
   it("creates portal session with correct parameters", async () => {
-    const { createBillingPortalSession } = await import("#lib/server/billing/stripe.ts");
+    const { createBillingPortalSession } = await import("#lib/domains/billing/stripe.server.ts");
     mockCreatePortalSession.mockResolvedValue({ url: "https://billing.stripe.com/portal" });
 
     const result = await createBillingPortalSession(createMockStripe(), {
@@ -165,7 +165,7 @@ describe("createBillingPortalSession", () => {
 
 describe("verifyWebhookSignature", () => {
   it("calls constructEvent with correct arguments", async () => {
-    const { verifyWebhookSignature } = await import("#lib/server/billing/stripe.ts");
+    const { verifyWebhookSignature } = await import("#lib/domains/billing/stripe.server.ts");
     const mockEvent = { type: "checkout.session.completed" };
     mockConstructEvent.mockReturnValue(mockEvent);
 
@@ -180,7 +180,7 @@ describe("verifyWebhookSignature", () => {
   });
 
   it("throws when signature is invalid", async () => {
-    const { verifyWebhookSignature } = await import("#lib/server/billing/stripe.ts");
+    const { verifyWebhookSignature } = await import("#lib/domains/billing/stripe.server.ts");
     mockConstructEvent.mockImplementation(() => {
       throw new Error("Invalid signature");
     });
@@ -195,7 +195,7 @@ describe("verifyWebhookSignature", () => {
   });
 
   it("throws when webhook secret is wrong", async () => {
-    const { verifyWebhookSignature } = await import("#lib/server/billing/stripe.ts");
+    const { verifyWebhookSignature } = await import("#lib/domains/billing/stripe.server.ts");
     mockConstructEvent.mockImplementation(() => {
       throw new Error("No signatures found matching the expected signature");
     });
@@ -210,7 +210,7 @@ describe("verifyWebhookSignature", () => {
   });
 
   it("returns event data for valid signature", async () => {
-    const { verifyWebhookSignature } = await import("#lib/server/billing/stripe.ts");
+    const { verifyWebhookSignature } = await import("#lib/domains/billing/stripe.server.ts");
     const event = {
       data: { object: { id: "evt_123" } },
       type: "invoice.payment_succeeded",

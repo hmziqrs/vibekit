@@ -10,7 +10,7 @@ import {
   reactivateStripeSubscription,
   resolveRedirectUrl,
   StripeApiError,
-} from "#lib/server/billing/stripe.ts";
+} from "./stripe.server.ts";
 import {
   cancelSubscription,
   changeSubscriptionPlan,
@@ -26,7 +26,7 @@ import {
   redeemCoupon,
   usageLimitOf,
   type SubscriptionOwner,
-} from "#lib/server/billing/subscription-service.ts";
+} from "./subscriptions.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import {
@@ -44,6 +44,8 @@ import { uuid } from "#lib/server/uuid.ts";
 
 import { rememberCheckout, retirePreviousCheckout, unusedStripeCoupon } from "./checkout-session.server.ts";
 import type { changePlanSchema, checkoutSessionSchema, recordUsageSchema } from "./contract.ts";
+
+export { blocksOrganizationRemoval } from "./subscriptions.server.ts";
 
 const logger = createLogger("billing");
 const DAY_MS = 86_400_000;

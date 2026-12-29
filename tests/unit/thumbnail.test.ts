@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import type { StorageClient } from "#lib/server/services/types.ts";
 import { createFsBlobStore } from "#lib/server/storage/fs-blob.server.ts";
-import { generateThumbnail, getThumbnailKey } from "#lib/server/thumbnail.ts";
+import { generateThumbnail, getThumbnailKey } from "#lib/domains/media/thumbnail.server.ts";
 import { tempDirectory } from "#root/tests/db/temp-database.ts";
 
 describe("thumbnail utilities", () => {

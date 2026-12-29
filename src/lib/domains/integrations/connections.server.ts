@@ -5,7 +5,7 @@ import type { Db } from "#lib/server/db/client.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, or } from "drizzle-orm";
 
-import { getProvider, type IntegrationStatus } from "./providers";
+import { getProvider, type IntegrationStatus } from "./providers.server.ts";
 
 const logger = createLogger("integrations");
 

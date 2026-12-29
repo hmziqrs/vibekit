@@ -1,4 +1,4 @@
-import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { publishDue } from "#lib/domains/blog/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";

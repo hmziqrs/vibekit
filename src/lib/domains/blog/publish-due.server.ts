@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
 
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
+import { ensureProfileSlug } from "./author-slug.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { auditLog, blogPost } from "#lib/server/db/tables/index.ts";
 import { createLogger } from "#lib/server/logger.ts";

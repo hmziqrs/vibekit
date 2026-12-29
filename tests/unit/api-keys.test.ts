@@ -11,7 +11,7 @@ import {
   revokeApiKey,
   rotateApiKey,
   updateApiKey,
-} from "#lib/server/api-keys.ts";
+} from "#lib/domains/api-keys/keys.server.ts";
 import { findActiveApiKey, recordApiKeyUse } from "#lib/domains/api-keys/service.server.ts";
 import { apiKey, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";

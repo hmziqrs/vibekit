@@ -1,7 +1,7 @@
 import { createUser, deps, ORIGIN, send, sessionCookie } from "#root/tests/http/gateway-harness.ts";
 import { describe, expect, it } from "bun:test";
 
-import { createExperiment } from "#lib/server/ab-testing.ts";
+import { createExperiment } from "#lib/domains/experiments/ab-testing.server.ts";
 import { abEvent } from "#lib/server/db/tables/index.ts";
 import { createExperimentSchema } from "#lib/validators/ab-testing.ts";
 

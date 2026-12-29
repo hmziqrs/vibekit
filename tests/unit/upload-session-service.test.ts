@@ -9,7 +9,7 @@ import {
   getUploadProgress,
   getUploadSession,
   recordChunk,
-} from "#lib/server/upload-session.ts";
+} from "#lib/domains/media/upload-session.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const db = createTestDb();

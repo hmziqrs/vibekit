@@ -2,7 +2,7 @@ import { createUser, deps, ORIGIN, send, sessionCookie } from "#root/tests/http/
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { and, eq } from "drizzle-orm";
 
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 
 const { handle } = await import("#src/hooks.server.ts");

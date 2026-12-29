@@ -1,14 +1,14 @@
 import { verifyPassword } from "better-auth/crypto";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, isNotNull, lt } from "drizzle-orm";
 
 import { REACTIVATION_WINDOW_MS } from "#lib/domains/users/contract.ts";
 import { writeAuditLog } from "#lib/server/audit.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
-import { account, user, verification } from "#lib/server/db/tables/index.ts";
+import { account, user, verification, auditLog } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
-import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "#lib/server/terms.ts";
+import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "./terms.server.ts";
 
 import { revokeAccess } from "./revoke-access.server.ts";
 import { deindexAccount, indexAccount } from "./search.server.ts";
@@ -17,6 +17,18 @@ const TRUST_DEVICE_IDENTIFIERS = "trust-device-%";
 
 function auditSelf(db: Db, action: string, userId: string): Promise<void> {
   return writeAuditLog(db, { action, entityId: userId, entityType: "user", userId });
+}
+
+export function emailOfUser(db: Db, userId: string): string | undefined {
+  return db.select({ email: user.email }).from(user).where(eq(user.id, userId)).get()?.email;
+}
+
+export function imageOfUser(db: Db, userId: string): string | null | undefined {
+  return db.select({ image: user.image }).from(user).where(eq(user.id, userId)).get()?.image;
+}
+
+export function setUserImage(db: Db, userId: string, image: string): void {
+  db.update(user).set({ image }).where(eq(user.id, userId)).run();
 }
 
 export async function acceptTerms(db: Db, userId: string): Promise<void> {
@@ -120,4 +132,27 @@ export function revokeTrustedDevice(db: Db, userId: string, deviceId: string): v
 
 export function revokeAllTrustedDevices(db: Db, userId: string): number {
   return db.delete(verification).where(trustedBy(userId)).returning({ id: verification.id }).all().length;
+}
+
+export function expireBans(db: Db, now: Date): number {
+  return transact(db, (tx) => {
+    const unbanned = tx
+      .update(user)
+      .set({ banExpiresAt: null, banReason: null, status: "active" })
+      .where(and(eq(user.status, "suspended"), isNotNull(user.banExpiresAt), lt(user.banExpiresAt, now)))
+      .returning({ id: user.id })
+      .all();
+    for (const { id } of unbanned) {
+      tx.insert(auditLog)
+        .values({
+          action: "user.unban",
+          entityId: id,
+          entityType: "user",
+          metadata: JSON.stringify({ reason: "auto_expired" }),
+          userId: null,
+        })
+        .run();
+    }
+    return unbanned;
+  }).length;
 }

@@ -8,11 +8,11 @@ import {
   knownSessionAddresses,
   setSessionOrigin,
 } from "#lib/domains/auth/service.server.ts";
-import { resetAttempts } from "#lib/server/auth-lockout.ts";
+import { resetAttempts } from "./lockout.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { clientAddressOf } from "#lib/server/http/principal.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
-import { isNewDevice, writeSecurityEvent } from "#lib/server/services/security-events.ts";
+import { isNewDevice, writeSecurityEvent } from "./security-events.server.ts";
 
 interface LedgerDeps {
   db: Db;

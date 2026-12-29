@@ -1,5 +1,5 @@
 import { writeAuditLog } from "#lib/server/audit.ts";
-import { getConfigHistory, resolveConfig, setConfigValue } from "#lib/server/config-service.ts";
+import { getConfigHistory, resolveConfig, setConfigValue } from "./values.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { systemConfig } from "#lib/server/db/tables/index.ts";
 import { BadRequestError } from "#lib/server/errors.ts";

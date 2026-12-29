@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, isNotNull, lt } from "drizzle-orm";
 import type { z } from "zod/v4";
 
 import { writeAuditLog } from "#lib/server/audit.ts";
-import type { Db } from "#lib/server/db/client.server.ts";
+import { type Db, transact } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { item } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
@@ -152,4 +152,14 @@ export async function deleteItem(deps: Deps, target: ItemTarget): Promise<void> 
   } catch (error) {
     logger.error("Search deindex failed", { error, itemId: row.id });
   }
+}
+
+export function purgeDeletedItems(db: Db, cutoff: Date): number {
+  return transact(db, (tx) =>
+    tx
+      .delete(item)
+      .where(and(isNotNull(item.deletedAt), lt(item.deletedAt, cutoff)))
+      .returning({ id: item.id })
+      .all(),
+  ).length;
 }

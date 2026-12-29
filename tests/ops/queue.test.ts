@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { job } from "#lib/server/db/tables/jobs.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
-import { enqueueImageVariants, platformJobs } from "#lib/server/jobs/platform-jobs.server.ts";
+import { jobs as systemJobs } from "#lib/domains/system/jobs.server.ts";
+import { enqueueImageVariants } from "#lib/server/jobs/platform-jobs.server.ts";
 import { claim, complete, enqueue, fail, PermanentJobError, release, renew } from "#lib/server/queue/queue.server.ts";
 import { createRunner, tickSchedules } from "#lib/server/queue/worker.server.ts";
 import { waitFor } from "#root/tests/helpers/bun-compat.ts";
@@ -73,7 +74,7 @@ describe("queue", () => {
   });
 
   it("runs platform schedules and respects concurrency", async () => {
-    expect(platformJobs.schedules?.map((entry) => entry.name)).toEqual(["cleanup.daily"]);
+    expect(systemJobs.schedules?.map((entry) => entry.name)).toEqual(["cleanup.daily"]);
     let running = 0;
     let peak = 0;
     const runner = createRunner({

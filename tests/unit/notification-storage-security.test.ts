@@ -1,6 +1,6 @@
 import { deleteMany } from "#lib/domains/notifications/service.server.ts";
 import { notification, user } from "#lib/server/db/tables/index.ts";
-import { createNotification } from "#lib/server/notifications.ts";
+import { createNotification } from "#lib/domains/notifications/notify.server.ts";
 import { requireBlobKey } from "#lib/server/storage/blob-key.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 import { describe, expect, it } from "bun:test";
@@ -120,25 +120,25 @@ describe("Bulk delete limit", () => {
 
 describe("Magic bytes validation for chunked upload", () => {
   it("validates JPEG magic bytes", async () => {
-    const { matchesMagicBytes } = await import("#lib/server/upload.ts");
+    const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
     const jpegHeader = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
     expect(matchesMagicBytes(jpegHeader, "image/jpeg")).toBe(true);
   });
 
   it("rejects non-JPEG data for JPEG content type", async () => {
-    const { matchesMagicBytes } = await import("#lib/server/upload.ts");
+    const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
     const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
     expect(matchesMagicBytes(pngHeader, "image/jpeg")).toBe(false);
   });
 
   it("passes unknown MIME types (no signature defined)", async () => {
-    const { matchesMagicBytes } = await import("#lib/server/upload.ts");
+    const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
     const arbitrary = new Uint8Array([0xde, 0xad, 0xbe, 0xef]);
     expect(matchesMagicBytes(arbitrary, "application/x-custom")).toBe(true);
   });
 
   it("validates PNG magic bytes", async () => {
-    const { matchesMagicBytes } = await import("#lib/server/upload.ts");
+    const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
     const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     expect(matchesMagicBytes(pngHeader, "image/png")).toBe(true);
   });
@@ -147,7 +147,7 @@ describe("Magic bytes validation for chunked upload", () => {
 describe("Chunked upload virus scanning", () => {
   it("blocks assembled chunk with PE executable header", async () => {
     const { scanBuffer } = await import("#lib/server/virus-scan.ts");
-    const { matchesMagicBytes } = await import("#lib/server/upload.ts");
+    const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
 
     const assembled = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
 

@@ -2,7 +2,7 @@ import { createUser, deps, ORIGIN, postJson, sessionCookie } from "#root/tests/h
 import { describe, expect, it } from "bun:test";
 
 import { blogPost } from "#lib/server/db/tables/index.ts";
-import { detectSpam } from "#lib/server/spam-detector.ts";
+import { detectSpam } from "#lib/domains/comments/spam-detector.server.ts";
 import { createCommentSchema, moderateCommentSchema, updateCommentSchema } from "#lib/validators/comment.ts";
 
 describe("createCommentSchema", () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { loginAttempt, uploadSession, user } from "#lib/server/db/tables/index.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { runCleanup } from "#lib/domains/system/cleanup.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();

@@ -54,7 +54,7 @@ function requestClientAddress(): string {
 }
 
 async function flagBanEvasion(db: Db, userId: string, email: string): Promise<void> {
-  const { detectBanEvasion } = await import("#lib/server/security/ban-evasion.ts");
+  const { detectBanEvasion } = await import("./ban-evasion.server.ts");
   const result = await detectBanEvasion(db, email, requestClientAddress());
   if (!result.flagged) return;
   const { writeAuditLog } = await import("#lib/server/audit.ts");

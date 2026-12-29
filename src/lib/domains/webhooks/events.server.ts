@@ -1,7 +1,7 @@
 import { writeAuditLog } from "#lib/server/audit.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
-import { dispatchWebhooksForEvent } from "#lib/server/webhooks.ts";
+import { dispatchWebhooksForEvent } from "./delivery.server.ts";
 
 const logger = createLogger("events");
 

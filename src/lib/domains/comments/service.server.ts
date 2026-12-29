@@ -14,10 +14,10 @@ import { blogPost, comment, user } from "#lib/server/db/tables/index.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError, ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
-import { createNotification, isEmailEnabled } from "#lib/server/notifications.ts";
+import { createNotification, isEmailEnabled } from "#lib/domains/notifications/service.server.ts";
 import { deindexEntity, indexComment } from "#lib/server/search/indexer.ts";
 import type { EmailClient } from "#lib/server/services/types.ts";
-import { detectSpam } from "#lib/server/spam-detector.ts";
+import { detectSpam } from "./spam-detector.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
 const EXCERPT_LENGTH = 150;

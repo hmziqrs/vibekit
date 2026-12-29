@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 
 import { sanitizeEmbedHtml } from "#lib/domains/blog/link-preview.server.ts";
 import { tagSlug } from "#lib/domains/blog/taxonomy.server.ts";
-import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { publishDue } from "#lib/domains/blog/publish-due.server.ts";
 import {
   auditLog,
   blogPost,

@@ -8,14 +8,14 @@ import {
   getExperimentVariants,
   recordEvent,
   updateExperiment,
-} from "#lib/server/ab-testing.ts";
+} from "./ab-testing.server.ts";
 import { writeAuditLog } from "#lib/server/audit.ts";
 import { isDuplicate, type Db } from "#lib/server/db/client.server.ts";
 import { ConflictError, NotFoundError } from "#lib/server/errors.ts";
 
 import type { createExperimentSchema, recordEventSchema, updateExperimentSchema } from "./contract.ts";
 
-export { getExperimentResults, listExperiments } from "#lib/server/ab-testing.ts";
+export { getExperimentResults, listExperiments } from "./ab-testing.server.ts";
 
 function audit(db: Db, actorId: string, action: string, key: string, metadata?: unknown) {
   return writeAuditLog(db, {

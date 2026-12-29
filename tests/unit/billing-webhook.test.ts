@@ -3,7 +3,11 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { changePlan } from "#lib/domains/billing/service.server.ts";
-import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "#lib/server/billing/stripe-events.ts";
+import {
+  MAX_STRIPE_RETRIES,
+  processStripeEvent,
+  recordStripeFailure,
+} from "#lib/domains/billing/stripe-events.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import type { EmailService } from "#lib/server/email/index.ts";

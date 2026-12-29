@@ -6,7 +6,7 @@ import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.t
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { routeSecurity } from "#lib/server/http/route-meta.server.ts";
 import { validated } from "#lib/server/http/validated.server.ts";
-import { generateThumbnail } from "#lib/server/thumbnail.ts";
+import { generateThumbnail } from "./thumbnail.server.ts";
 
 const access = "admin";
 
