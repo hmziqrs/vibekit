@@ -964,6 +964,7 @@
   "search_prompt": "شروع کرنے کے لیے تلاش کے الفاظ لکھیں",
   "security_activity_description": "آپ کے اکاؤنٹ کے حالیہ حفاظتی واقعات۔",
   "security_activity_empty": "ابھی کوئی حفاظتی واقعہ درج نہیں۔",
+  "security_activity_load_failed": "حالیہ سرگرمی لوڈ نہیں ہو سکی",
   "security_activity_title": "حفاظتی سرگرمی",
   "security_browser_on_os": "{os} پر {browser}",
   "security_disabling": "غیر فعال کیا جا رہا ہے...",

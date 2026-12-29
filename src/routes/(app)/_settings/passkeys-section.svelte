@@ -32,6 +32,7 @@
   async function loadPasskeys() {
     try {
       const res = await authClient.passkey.listUserPasskeys();
+      if (res.error) throw new Error(res.error.message);
       if (res.data) {
         userPasskeys = res.data;
       }

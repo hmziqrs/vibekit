@@ -43,6 +43,7 @@
         currentSessionId = sessionRes.data.session.id;
       }
       const res = await authClient.listSessions();
+      if (res.error) throw new Error(res.error.message);
       if (res.data) {
         activeSessions = res.data
           .toSorted((a, b) => {

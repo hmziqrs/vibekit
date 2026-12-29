@@ -1,6 +1,7 @@
 <script lang="ts">
   import { security_activity_description } from "#lib/paraglide/messages/security_activity_description.js";
   import { security_activity_empty } from "#lib/paraglide/messages/security_activity_empty.js";
+  import { security_activity_load_failed } from "#lib/paraglide/messages/security_activity_load_failed.js";
   import { security_activity_title } from "#lib/paraglide/messages/security_activity_title.js";
   import { security_browser_on_os } from "#lib/paraglide/messages/security_browser_on_os.js";
   import { security_event_account_locked } from "#lib/paraglide/messages/security_event_account_locked.js";
@@ -18,6 +19,7 @@
   import { security_event_two_factor_disabled } from "#lib/paraglide/messages/security_event_two_factor_disabled.js";
   import { security_event_two_factor_enabled } from "#lib/paraglide/messages/security_event_two_factor_enabled.js";
   import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
+  import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import Tag from "@hmziqrs/brand-svelte/components/tag.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
 
@@ -52,16 +54,16 @@
 
   let securityEvents = $state<SecurityEventEntry[]>([]);
   let loading = $state(true);
+  let failed = $state(false);
 
   async function loadSecurityEvents() {
     try {
       const res = await fetch("/api/security-events");
-      if (res.ok) {
-        const data = (await res.json()) as { events: SecurityEventEntry[] };
-        securityEvents = data.events ?? [];
-      }
+      if (!res.ok) throw new Error(res.statusText);
+      const data = (await res.json()) as { events: SecurityEventEntry[] };
+      securityEvents = data.events ?? [];
     } catch {
-      securityEvents = [];
+      failed = true;
     } finally {
       loading = false;
     }
@@ -86,6 +88,8 @@
   <div class="p-4">
     {#if loading}
       <Skeleton shape="details" rows={3} />
+    {:else if failed}
+      <Notice tone="destructive" title={security_activity_load_failed()} />
     {:else if securityEvents.length === 0}
       <p class="text-sm text-muted-foreground">{security_activity_empty()}</p>
     {:else}

@@ -21,28 +21,31 @@
   let query = $state('')
   let results = $state<{ id: string; matchSnippet: string | null; slug: string; title: string }[]>([])
   let loading = $state(false)
-  let searchTimer: ReturnType<typeof setTimeout> | null = null
 
   $effect(() => {
     if (query.length < 2) {
       results = []
+      loading = false
       return
     }
     loading = true
-    searchTimer = setTimeout(async () => {
+    const controller = new AbortController()
+    const searchTimer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/blog/search?q=${encodeURIComponent(query)}`)
+        const res = await fetch(`/api/blog/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
         if (!res.ok) throw new Error('Failed')
         const { results: fetched } = (await res.json()) as { results: typeof results }
         results = fetched
+        loading = false
       } catch {
+        if (controller.signal.aborted) return
         results = []
-      } finally {
         loading = false
       }
     }, 300)
     return () => {
-      if (searchTimer) clearTimeout(searchTimer)
+      clearTimeout(searchTimer)
+      controller.abort()
     }
   })
 

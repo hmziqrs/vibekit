@@ -31,6 +31,7 @@
   async function loadAccounts() {
     try {
       const res = await authClient.listAccounts();
+      if (res.error) throw new Error(res.error.message);
       if (res.data) {
         linkedAccounts = res.data.map((a: { id: string; providerId: string }) => ({
           id: a.id,

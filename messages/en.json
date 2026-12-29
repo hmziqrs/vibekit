@@ -964,6 +964,7 @@
   "search_prompt": "Enter a search query to get started",
   "security_activity_description": "Recent security events for your account.",
   "security_activity_empty": "No security events recorded yet.",
+  "security_activity_load_failed": "Failed to load recent activity",
   "security_activity_title": "Security Activity",
   "security_browser_on_os": "{browser} on {os}",
   "security_disabling": "Disabling...",
