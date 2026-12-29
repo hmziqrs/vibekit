@@ -15,6 +15,10 @@
   unicode-bidi: plaintext;
 }
 
+[dir="rtl"] .user-content [data-slot="post-list"] :is(h2, h3, p) {
+  text-align: right;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

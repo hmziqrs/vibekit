@@ -637,7 +637,6 @@
   "about_bun_desc": "ایک VPS پر رَن ٹائم",
   "about_sqlite_desc": "ٹائپ محفوظ SQLite ORM",
   "blog_description": "SvelteKit، Bun اور SaaS مصنوعات بنانے کے بارے میں مضامین۔",
-  "pricing_db_label": "ایک VPS پر SQLite ڈیٹابیس",
   "activity_account_export": "اکاؤنٹ کا ڈیٹا برآمد کیا",
   "activity_item_create": "ایک آئٹم بنایا",
   "activity_item_delete": "ایک آئٹم حذف کیا",

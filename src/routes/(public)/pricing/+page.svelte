@@ -10,7 +10,6 @@
   import { home_cta_start } from "#lib/paraglide/messages/home_cta_start.js";
   import { pricing_billed_monthly } from "#lib/paraglide/messages/pricing_billed_monthly.js";
   import { pricing_billed_yearly } from "#lib/paraglide/messages/pricing_billed_yearly.js";
-  import { pricing_db_label } from "#lib/paraglide/messages/pricing_db_label.js";
   import { pricing_empty_body } from "#lib/paraglide/messages/pricing_empty_body.js";
   import { pricing_empty_contact } from "#lib/paraglide/messages/pricing_empty_contact.js";
   import { pricing_empty_title } from "#lib/paraglide/messages/pricing_empty_title.js";
@@ -51,7 +50,7 @@
   );
 </script>
 
-<SitePage title={pricing_title()} note={pricing_db_label()}>
+<SitePage title={pricing_title()}>
   {#if tiers.length > 0}
     <h2 class="sr-only">{pricing_plans_title()}</h2>
     <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

@@ -637,7 +637,6 @@
   "about_bun_desc": "Runtime on one VPS",
   "about_sqlite_desc": "Type-safe SQLite ORM",
   "blog_description": "Articles about SvelteKit, Bun, and building SaaS products.",
-  "pricing_db_label": "SQLite database on one VPS",
   "activity_account_export": "Exported account data",
   "activity_item_create": "Created an item",
   "activity_item_delete": "Deleted an item",
