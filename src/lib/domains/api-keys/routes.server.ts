@@ -1,5 +1,3 @@
-import type { z } from "zod/v4";
-
 import { createApiKeySchema, updateApiKeySchema } from "#lib/domains/api-keys/contract.ts";
 import {
   createApiKey,
@@ -16,19 +14,12 @@ import type { Deps } from "#lib/server/deps.server.ts";
 import { RotationPendingError } from "#lib/server/api-keys.ts";
 import { ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 const access = "session-or-key";
-
-function validated<Schema extends z.ZodType>(schema: Schema, body: unknown): z.infer<Schema> {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
 
 function security(method: RouteMethod, bucket?: string, limit?: number) {
   return routeSecurity(method, { access, rateLimit: bucket ? rateLimitRule(bucket, limit) : null });

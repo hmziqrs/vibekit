@@ -391,7 +391,7 @@ function parseOveragePricing(planSlug: string, featuresJson: string | null): Rec
   return features.overagePricing ?? DEFAULT_OVERAGE_PRICING[planSlug] ?? {};
 }
 
-export interface UsageLimitResult {
+interface UsageLimitResult {
   current: number;
   exceeded: boolean;
   limit: number | null;

@@ -1,6 +1,7 @@
 import { abAssignment, abEvent, abExperiment, abVariant } from "#lib/server/db/tables/index.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
+import { simpleHash } from "#lib/server/simple-hash.ts";
 import { variantSplitProblem } from "#lib/validators/ab-testing.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq } from "drizzle-orm";
@@ -290,13 +291,4 @@ function normalCDF(z: number): number {
   const y = 1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
 
   return 0.5 * (1 + sign * y);
-}
-
-function simpleHash(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash + char) | 0;
-  }
-  return Math.abs(hash);
 }

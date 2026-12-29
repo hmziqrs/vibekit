@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { job, newsletterSubscriber } from "#lib/server/db/tables/index.ts";
 
-export interface Mail {
+interface Mail {
   to: string;
   subject: string;
   text: string;
@@ -17,7 +17,7 @@ export function mailTo(address: string): Mail[] {
 }
 
 let peers = 0;
-export const nextPeer = () => `198.51.100.${(peers += 1)}`;
+const nextPeer = () => `198.51.100.${(peers += 1)}`;
 
 export function signedIn(role: "user" | "admin" = "user") {
   const id = createUser(role === "admin" ? { role, twoFactorEnabled: true } : {});

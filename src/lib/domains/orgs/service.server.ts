@@ -7,7 +7,7 @@ import { organization, organizationMember, subscription, team, teamMember, user 
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { createNotification } from "#lib/server/notifications.ts";
-import { getRoleLevel } from "#lib/server/permissions.ts";
+import { getRoleLevel } from "#lib/permissions.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
 import type { OrgContext } from "./access.server.ts";

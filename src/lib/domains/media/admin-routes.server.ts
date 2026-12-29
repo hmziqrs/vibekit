@@ -3,9 +3,9 @@ import { deleteMedia, listMedia } from "#lib/domains/media/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { routeSecurity } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 import { generateThumbnail } from "#lib/server/thumbnail.ts";
 
 const access = "admin";
@@ -38,13 +38,9 @@ export function mount(app: ApiApp, { storage }: Deps): ApiApp {
       security: routeSecurity("POST", { access }),
     },
     async ({ body }) => {
-      const parsed = bulkDeleteMediaSchema.safeParse(body ?? {});
-      if (!parsed.success) {
-        const details = parsed.error.issues.map(({ message, path }) => ({ message, path: path.join(".") }));
-        throw new ApiError(400, "bad_request", "Validation failed", details);
-      }
-      await deleteMedia(storage, parsed.data.keys);
-      return { deleted: parsed.data.keys.length };
+      const { keys } = validated(bulkDeleteMediaSchema, body);
+      await deleteMedia(storage, keys);
+      return { deleted: keys.length };
     },
   );
   defineRoute(

@@ -12,7 +12,7 @@ import { getUserPushSubscriptions, unsubscribeFromPush } from "#lib/server/push.
 
 import { MAX_BULK_DELETE, NOTIFICATION_TYPES, type broadcastNotificationSchema } from "./contract.ts";
 
-export { createNotification, getNotificationPreferences, isEmailEnabled } from "#lib/server/notifications.ts";
+export { getNotificationPreferences } from "#lib/server/notifications.ts";
 export { setNotificationPreference } from "#lib/server/notifications.ts";
 export { getUserPushSubscriptions, sendPushNotification, subscribeToPush } from "#lib/server/push.ts";
 

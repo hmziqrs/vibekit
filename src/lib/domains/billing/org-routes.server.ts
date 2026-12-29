@@ -5,7 +5,7 @@ import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
-import { validated } from "#lib/server/integrations/validated.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 import { eq } from "drizzle-orm";
 
 import { changePlanSchema, checkoutSessionSchema } from "./contract.ts";

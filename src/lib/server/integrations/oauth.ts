@@ -5,7 +5,7 @@ import { eq, lt } from "drizzle-orm";
 
 import { getProvider } from "./providers";
 
-export interface OAuthState {
+interface OAuthState {
   provider: string;
   redirectUrl?: string;
   userId: string;

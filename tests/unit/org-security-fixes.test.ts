@@ -12,7 +12,7 @@ import {
   user,
 } from "#lib/server/db/tables/index.ts";
 import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
-import { getRoleLevel } from "#lib/server/permissions.ts";
+import { getRoleLevel } from "#lib/permissions.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 describe("getRoleLevel - role hierarchy levels", () => {

@@ -1,5 +1,3 @@
-import type { z } from "zod/v4";
-
 import { impersonateUserSchema, stopImpersonateSchema } from "#lib/domains/auth/contract.ts";
 import {
   endImpersonation,
@@ -12,16 +10,9 @@ import { writeAuditLog } from "#lib/server/audit.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
-
-function validated<Schema extends z.ZodType>(schema: Schema, body: unknown): z.infer<Schema> {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
+import { validated } from "#lib/server/http/validated.server.ts";
 
 function currentSession(deps: Deps, request: Request) {
   const principal = requirePrincipal(request);

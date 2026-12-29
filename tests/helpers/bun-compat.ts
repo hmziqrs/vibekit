@@ -13,10 +13,6 @@ export function unstubAllGlobals(): void {
   originals.clear();
 }
 
-export async function freshImport<Module>(specifier: string): Promise<Module> {
-  return (await import(`${specifier}?fresh=${Bun.randomUUIDv7()}`)) as Module;
-}
-
 export async function waitFor(assertion: () => void, timeoutMs = 1000, intervalMs = 20): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {

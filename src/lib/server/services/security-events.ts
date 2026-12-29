@@ -17,7 +17,7 @@ export type SecurityEventType =
   | "two_factor_disabled"
   | "two_factor_enabled";
 
-export interface SecurityEventInput {
+interface SecurityEventInput {
   eventType: SecurityEventType;
   ipAddress?: string;
   metadata?: Record<string, unknown>;

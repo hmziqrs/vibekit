@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import type { APIRequestContext } from "../html-capture";
+import type { APIRequestContext } from "#root/tests/e2e/html-capture.ts";
 import { forwardedAddress } from "./address";
 import { totp } from "./totp";
 

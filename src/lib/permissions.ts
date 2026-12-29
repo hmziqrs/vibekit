@@ -12,7 +12,7 @@ export const ORG_ACTIONS = [
   "org.update",
 ] as const;
 
-type OrgAction = (typeof ORG_ACTIONS)[number];
+export type OrgAction = (typeof ORG_ACTIONS)[number];
 
 export type OrgRole = "admin" | "member" | "owner" | "viewer";
 
@@ -35,6 +35,17 @@ const ORG_PERMISSIONS: Record<OrgRole, Set<OrgAction>> = {
   viewer: new Set(["org.leave", "org.members.read", "org.read"]),
 };
 
+const ROLE_LEVELS: Record<OrgRole, number> = {
+  admin: 3,
+  member: 2,
+  owner: 4,
+  viewer: 1,
+};
+
+export function getRoleLevel(role: OrgRole): number {
+  return ROLE_LEVELS[role];
+}
+
 export function hasPermission(role: OrgRole, action: OrgAction): boolean {
   return ORG_PERMISSIONS[role].has(action);
 }
@@ -51,7 +62,7 @@ export const TEAM_ACTIONS = [
   "team.update",
 ] as const;
 
-type TeamAction = (typeof TEAM_ACTIONS)[number];
+export type TeamAction = (typeof TEAM_ACTIONS)[number];
 
 export type TeamRole = "lead" | "member";
 

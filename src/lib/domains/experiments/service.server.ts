@@ -10,7 +10,7 @@ import {
   updateExperiment,
 } from "#lib/server/ab-testing.ts";
 import { writeAuditLog } from "#lib/server/audit.ts";
-import type { Db } from "#lib/server/db/client.server.ts";
+import { isDuplicate, type Db } from "#lib/server/db/client.server.ts";
 import { ConflictError, NotFoundError } from "#lib/server/errors.ts";
 
 import type { createExperimentSchema, recordEventSchema, updateExperimentSchema } from "./contract.ts";
@@ -25,11 +25,6 @@ function audit(db: Db, actorId: string, action: string, key: string, metadata?: 
     metadata,
     userId: actorId,
   });
-}
-
-function isDuplicate(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  return error.message.includes("UNIQUE constraint") || isDuplicate(error.cause);
 }
 
 export async function experimentWithVariants(db: Db, key: string) {

@@ -27,6 +27,11 @@ export function openDatabase(path: string): { db: Db; close(): void } {
   return { db: drizzle(sqlite, { schema }), close: () => sqlite.close() };
 }
 
+export function isDuplicate(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.message.includes("UNIQUE constraint") || isDuplicate(error.cause);
+}
+
 export function transact<T>(db: Db, body: (tx: Transaction) => SyncResult<T>): T {
   return db.transaction(body, { behavior: "immediate" });
 }

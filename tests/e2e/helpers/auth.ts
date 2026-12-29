@@ -1,10 +1,10 @@
-import { expect, type Page } from "../html-capture";
+import { expect, type Page } from "#root/tests/e2e/html-capture.ts";
 import { ADMIN, adminSecret, signInByApi, type Credentials } from "./accounts";
 import { totp } from "./totp";
 
 export { ADMIN, USER } from "./accounts";
 
-export async function dismissCookieConsent(page: Page): Promise<void> {
+async function dismissCookieConsent(page: Page): Promise<void> {
   const banner = page.getByRole("region", { name: "Cookies" });
   if (await banner.isVisible()) await banner.getByRole("button", { name: "Only essential" }).click();
 }

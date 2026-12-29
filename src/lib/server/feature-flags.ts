@@ -1,5 +1,6 @@
 import { featureFlag } from "#lib/server/db/tables/index.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
+import { simpleHash } from "#lib/server/simple-hash.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, sql } from "drizzle-orm";
 
@@ -157,15 +158,6 @@ export async function evaluateFeatureFlag(
   if (!met.every(Boolean)) return false;
 
   return inRollout((flag.rolloutPercentage as number | null | undefined) ?? 0, key, context?.userId);
-}
-
-function simpleHash(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash + char) | 0;
-  }
-  return Math.abs(hash);
 }
 
 export async function evaluateMultipleFlags(

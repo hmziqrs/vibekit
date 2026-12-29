@@ -1,11 +1,9 @@
-import type { z } from "zod/v4";
-
 import type { Deps } from "#lib/server/deps.server.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { routeSecurity } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import {
   createFeatureFlagSchema,
@@ -25,13 +23,6 @@ import {
 
 const access = "admin";
 const ROOT = "/api/admin/feature-flags";
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (parsed.success) return parsed.data;
-  const details = parsed.error.issues.map((issue) => ({ message: issue.message, path: issue.path.join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
 
 const actorOf = (request: Request) => requirePrincipal(request).userId;
 const keyOf = (params: Record<string, string>) => params["key"] ?? "";
@@ -66,7 +57,7 @@ function mountWrites(app: ApiApp, { db }: Deps): void {
     app,
     { method: "POST", path: ROOT, name: "feature-flags.admin.create", security: routeSecurity("POST", { access }) },
     async ({ req, body }) => {
-      const flag = await createFlag(db, actorOf(req), parse(createFeatureFlagSchema, body));
+      const flag = await createFlag(db, actorOf(req), validated(createFeatureFlagSchema, body));
       return Response.json(flag, { status: 201 });
     },
   );
@@ -78,7 +69,7 @@ function mountWrites(app: ApiApp, { db }: Deps): void {
       name: "feature-flags.admin.update",
       security: routeSecurity("PATCH", { access }),
     },
-    ({ req, params, body }) => updateFlag(db, actorOf(req), keyOf(params), parse(updateFeatureFlagSchema, body)),
+    ({ req, params, body }) => updateFlag(db, actorOf(req), keyOf(params), validated(updateFeatureFlagSchema, body)),
   );
   defineRoute(
     app,
@@ -102,7 +93,7 @@ function mountSwitches(app: ApiApp, { db }: Deps): void {
       security: routeSecurity("POST", { access }),
     },
     ({ req, params, body }) => {
-      const { enabled } = parse(toggleFeatureFlagSchema, body);
+      const { enabled } = validated(toggleFeatureFlagSchema, body);
       return toggleFlag(db, actorOf(req), keyOf(params), enabled);
     },
   );
