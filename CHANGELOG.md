@@ -12,7 +12,7 @@ Notable changes to this project. Format: Keep a Changelog.
 
 ### Changed
 
-- Brand kit 0.5.4.
+- Brand kit 0.7.0, and type checks on TypeScript 7.1.
 
 ### Removed
 

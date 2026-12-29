@@ -9,6 +9,7 @@ export default defineConfig({
   build: {
     // why: below Chrome 120, Lightning CSS rewrites :dir(rtl) to :lang(), which also matches dir="ltr" elements on Urdu pages.
     cssTarget: ["chrome120", "safari16.4", "firefox120"],
+    assetsInlineLimit: (path) => (path.endsWith(".woff2") || path.endsWith(".woff") ? false : undefined),
     rolldownOptions: {
       output: {
         manualChunks(id) {

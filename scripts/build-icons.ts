@@ -1,4 +1,4 @@
-import { webManifest } from "@hmziqrs/brand-core/icon-pack";
+import { buildIco, webManifest } from "@hmziqrs/brand-core/icon-pack";
 import { color, readTheme, svgPaint, toHex } from "@hmziqrs/brand-core/color";
 import { logoDefaults } from "@hmziqrs/brand-core/logo";
 import { ogCardFor, ogPathFor, renderOgPng, signedSiteFor } from "@hmziqrs/brand-core/og";
@@ -6,7 +6,6 @@ import { Resvg } from "@resvg/resvg-js";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import opentype from "opentype.js";
-import pngToIco from "png-to-ico";
 
 import site from "#lib/site.ts";
 
@@ -78,7 +77,7 @@ const manifestIcons = [
 ];
 
 await write("favicon.svg", tile);
-await write("favicon.ico", await pngToIco([16, 32, 48].map((size) => Buffer.from(png(tile, size)))));
+await write("favicon.ico", buildIco([16, 32, 48].map((size) => ({ size, bytes: png(tile, size) }))));
 await write("apple-touch-icon.png", png(fullBleed(0.66), 180));
 await write("icon-192.png", png(tile, 192));
 await write("icon-512.png", png(tile, 512));

@@ -16,5 +16,6 @@
       "$paraglide/*": ["./src/lib/paraglide/*"]
     }
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*"] }],
   "exclude": ["node_modules", ".svelte-kit/output", ".svelte-kit/build", "build", "dist", "src/lib/paraglide"]
 }

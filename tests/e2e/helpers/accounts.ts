@@ -4,7 +4,8 @@ import type { APIRequestContext } from "../html-capture";
 import { forwardedAddress } from "./address";
 import { totp } from "./totp";
 
-export const ORIGIN = "http://127.0.0.1:4173";
+export const PORT = process.env["E2E_PORT"] ?? "4173";
+export const ORIGIN = `http://127.0.0.1:${PORT}`;
 export const DATABASE_FILE = "e2e-data/e2e.db";
 export const SECRET_FILE = "e2e-data/admin-totp.json";
 export const ADMIN = { email: "admin@vibekit.local", name: "Test Admin", password: "Admin12345678" };

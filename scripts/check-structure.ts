@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import ts from "typescript";
 
 const FILES = [
   "AGENTS.md",
@@ -61,7 +60,7 @@ const DOMAINS = [
 const DOMAIN_REQUIRED = ["contract.ts", "service.server.ts"];
 const PUBLIC_ENTRY = /\/(contract|service\.server)(\.ts)?$/;
 const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
-const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 const isDirectory = (path: string) => existsSync(path) && statSync(path).isDirectory();
@@ -90,11 +89,7 @@ function folderFailures(): string[] {
 }
 
 function specifiers(path: string): string[] {
-  const source = text(path);
-  const script = path.endsWith(".svelte")
-    ? [...source.matchAll(SCRIPT_BLOCK)].map((match) => match[1]).join("\n")
-    : source;
-  return ts.preProcessFile(script, true, true).importedFiles.map((imported) => imported.fileName);
+  return [...text(path).matchAll(IMPORT_SPECIFIER)].flatMap(([, specifier]) => specifier ?? []);
 }
 
 function forbidden(domain: string, specifier: string): boolean {
