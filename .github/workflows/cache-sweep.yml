@@ -1,0 +1,31 @@
+name: Cache sweep
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: cache-sweep
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEEP_INSTALLS: "3"
+      UNUSED_DAYS: "5"
+    steps:
+      - run: |
+          gh cache list --limit 1000 --json id,key,lastAccessedAt |
+            jq -r --argjson keep "$KEEP_INSTALLS" --argjson days "$UNUSED_DAYS" '
+              def unused: (.lastAccessedAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) < (now - $days * 86400);
+              def installs: map(select(.key | startswith("bun-install-"))) | sort_by(.lastAccessedAt) | reverse;
+              (installs[$keep:] + map(select(unused or (.key | startswith("bun-++"))))) | unique_by(.id) | .[].id' |
+            while read -r id; do
+              gh cache delete "$id" || true
+            done

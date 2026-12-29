@@ -1,6 +1,6 @@
 # vibekit
 
-vibekit is a SaaS starter built with SvelteKit, Hyper and SQLite. It has accounts, organizations, billing, a blog and an admin area, in English and Urdu. One Bun process serves the pages, the API and the background jobs. https://vibekit.link
+vibekit is a SaaS starter built with SvelteKit, Hyper and SQLite. It has accounts, organizations, billing, a blog and an admin area, in English and Urdu. One Bun process serves the pages, the API and the background jobs.
 
 ## Quick start
 
@@ -37,7 +37,7 @@ In Google Analytics, turn off "Page changes based on browser history events" und
 | `bun run dev`         | Start the dev server                   |
 | `bun run build`       | Build icons and the production server  |
 | `bun run lint`        | Lint                                   |
-| `bun run check`       | Compile messages and type-check        |
+| `bun run check`       | Format, lint, type and message checks  |
 | `bun run test`        | Unit and HTTP tests                    |
 | `bun run test:e2e`    | Browser tests against a build          |
 | `bun run db:generate` | Write a migration from the table files |
