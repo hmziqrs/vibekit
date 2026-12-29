@@ -7,6 +7,7 @@ import type {
   updateSectionSchema,
   updateSeriesSchema,
 } from "#lib/domains/blog/contract.ts";
+import { recordAudit } from "#lib/server/audit.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import {
@@ -19,8 +20,6 @@ import {
 } from "#lib/server/db/tables/index.ts";
 import { ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { uuid } from "#lib/server/uuid.ts";
-
-import { record } from "./record.server.ts";
 
 export function tagSlug(name: string): string {
   const slug = name
@@ -55,7 +54,13 @@ export function createTag(db: Db, userId: string, name: string) {
   transact(db, (tx) => {
     assertTagFree(tx, name, slug, id);
     tx.insert(blogTag).values({ id, name, slug }).run();
-    record(tx, { action: "blog_tag.create", entityId: id, entityType: "blog_tag", metadata: { name, slug }, userId });
+    recordAudit(tx, {
+      action: "blog_tag.create",
+      entityId: id,
+      entityType: "blog_tag",
+      metadata: { name, slug },
+      userId,
+    });
   });
   return { id };
 }
@@ -68,7 +73,7 @@ export function updateTag(db: Db, userId: string, id: string, name: string): voi
     assertTagFree(tx, name, slug, id);
     tx.update(blogTag).set({ name, slug }).where(eq(blogTag.id, id)).run();
     const metadata = { name, oldName: existing.name, slug };
-    record(tx, { action: "blog_tag.update", entityId: id, entityType: "blog_tag", metadata, userId });
+    recordAudit(tx, { action: "blog_tag.update", entityId: id, entityType: "blog_tag", metadata, userId });
   });
   clearBlogCache();
 }
@@ -77,7 +82,7 @@ export function deleteTag(db: Db, userId: string, id: string): void {
   transact(db, (tx) => {
     const removed = tx.delete(blogTag).where(eq(blogTag.id, id)).returning({ name: blogTag.name }).get();
     if (!removed) throw new NotFoundError();
-    record(tx, { action: "blog_tag.delete", entityId: id, entityType: "blog_tag", metadata: removed, userId });
+    recordAudit(tx, { action: "blog_tag.delete", entityId: id, entityType: "blog_tag", metadata: removed, userId });
   });
   clearBlogCache();
 }
@@ -115,7 +120,7 @@ export function createSeries(db: Db, userId: string, input: z.infer<typeof creat
       .values({ ...input, id })
       .run();
     const metadata = { name: input.name, slug: input.slug };
-    record(tx, { action: "blog_series.create", entityId: id, entityType: "blog_series", metadata, userId });
+    recordAudit(tx, { action: "blog_series.create", entityId: id, entityType: "blog_series", metadata, userId });
   });
   return { id };
 }
@@ -130,7 +135,7 @@ export function updateSeries(db: Db, userId: string, id: string, input: z.infer<
       .where(eq(blogSeries.id, id))
       .run();
     const metadata = { name: existing.name, slug: existing.slug };
-    record(tx, { action: "blog_series.update", entityId: id, entityType: "blog_series", metadata, userId });
+    recordAudit(tx, { action: "blog_series.update", entityId: id, entityType: "blog_series", metadata, userId });
   });
   clearBlogCache();
 }
@@ -139,7 +144,13 @@ export function deleteSeries(db: Db, userId: string, id: string): void {
   transact(db, (tx) => {
     const removed = tx.delete(blogSeries).where(eq(blogSeries.id, id)).returning({ name: blogSeries.name }).get();
     if (!removed) throw new NotFoundError();
-    record(tx, { action: "blog_series.delete", entityId: id, entityType: "blog_series", metadata: removed, userId });
+    recordAudit(tx, {
+      action: "blog_series.delete",
+      entityId: id,
+      entityType: "blog_series",
+      metadata: removed,
+      userId,
+    });
   });
   clearBlogCache();
 }
@@ -177,7 +188,7 @@ export function createSection(db: Db, userId: string, input: z.infer<typeof crea
       .values({ ...input, id, sortOrder: input.sortOrder ?? 0 })
       .run();
     const metadata = { name: input.name, slug: input.slug };
-    record(tx, { action: "blog_section.create", entityId: id, entityType: "blog_section", metadata, userId });
+    recordAudit(tx, { action: "blog_section.create", entityId: id, entityType: "blog_section", metadata, userId });
   });
   return { id };
 }
@@ -192,7 +203,7 @@ export function updateSection(db: Db, userId: string, id: string, input: z.infer
       .where(eq(blogSection.id, id))
       .run();
     const metadata = { name: existing.name, slug: existing.slug };
-    record(tx, { action: "blog_section.update", entityId: id, entityType: "blog_section", metadata, userId });
+    recordAudit(tx, { action: "blog_section.update", entityId: id, entityType: "blog_section", metadata, userId });
   });
   clearBlogCache();
 }
@@ -201,7 +212,13 @@ export function deleteSection(db: Db, userId: string, id: string): void {
   transact(db, (tx) => {
     const removed = tx.delete(blogSection).where(eq(blogSection.id, id)).returning({ name: blogSection.name }).get();
     if (!removed) throw new NotFoundError();
-    record(tx, { action: "blog_section.delete", entityId: id, entityType: "blog_section", metadata: removed, userId });
+    recordAudit(tx, {
+      action: "blog_section.delete",
+      entityId: id,
+      entityType: "blog_section",
+      metadata: removed,
+      userId,
+    });
   });
   clearBlogCache();
 }

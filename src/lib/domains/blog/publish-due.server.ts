@@ -1,9 +1,10 @@
 import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
 
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "./author-slug.server.ts";
+import { ensureProfileSlug } from "#lib/domains/users/service.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
-import { auditLog, blogPost } from "#lib/server/db/tables/index.ts";
+import { recordAudit } from "#lib/server/audit.ts";
+import { blogPost } from "#lib/server/db/tables/index.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { indexBlogPost } from "#lib/server/search/indexer.ts";
 
@@ -25,10 +26,8 @@ function publishAndRecord(db: Db, now: Date) {
       .returning({ authorId: blogPost.authorId, id: blogPost.id, slug: blogPost.slug, title: blogPost.title })
       .all();
     for (const { id, slug, title } of posts) {
-      const metadata = JSON.stringify({ reason: "scheduled", slug, title });
-      tx.insert(auditLog)
-        .values({ action: "blog.publish", entityId: id, entityType: "blog_post", metadata, userId: null })
-        .run();
+      const metadata = { reason: "scheduled", slug, title };
+      recordAudit(tx, { action: "blog.publish", entityId: id, entityType: "blog_post", metadata, userId: null });
     }
     return posts;
   });

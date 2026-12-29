@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 
+import { recordAudit } from "#lib/server/audit.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { blogPost, blogPostRevision } from "#lib/server/db/tables/index.ts";
@@ -7,7 +8,6 @@ import { NotFoundError } from "#lib/server/errors.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
 import { livePost } from "./posts.server.ts";
-import { record } from "./record.server.ts";
 import { reindexPosts } from "./reindex.server.ts";
 
 const PAGE_SIZE = 20;
@@ -55,7 +55,7 @@ export async function restoreRevision(db: Db, userId: string, postId: string, re
       .where(eq(blogPost.id, postId))
       .run();
     const metadata = { revisionId, slug: current.slug, title };
-    record(tx, { action: "blog.revision_restore", entityId: postId, entityType: "blog_post", metadata, userId });
+    recordAudit(tx, { action: "blog.revision_restore", entityId: postId, entityType: "blog_post", metadata, userId });
   });
   clearBlogCache();
   await reindexPosts(db, [postId]);

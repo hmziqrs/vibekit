@@ -3,8 +3,9 @@ import type { z } from "zod/v4";
 
 import type { CreatePost, PostVersions, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { sanitizeHtml } from "#lib/sanitize-html.ts";
+import { recordAudit } from "#lib/server/audit.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "./author-slug.server.ts";
+import { ensureProfileSlug } from "#lib/domains/users/service.server.ts";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import {
@@ -18,7 +19,6 @@ import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/error
 import { likeContains } from "#lib/server/escape-like.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
-import { record } from "./record.server.ts";
 import { reindexPosts } from "./reindex.server.ts";
 
 type UpdatePost = z.infer<typeof updatePostSchema>;
@@ -150,7 +150,7 @@ export async function createPost(db: Db, authorId: string, input: CreatePost) {
     setTags(tx, id, tagIds ?? []);
     setSeries(tx, id, seriesIds ?? []);
     const metadata = { slug: fields.slug, status, title: fields.title };
-    record(tx, { action: "blog.create", entityId: id, entityType: "blog_post", metadata, userId: authorId });
+    recordAudit(tx, { action: "blog.create", entityId: id, entityType: "blog_post", metadata, userId: authorId });
   });
   if (status === "published") clearBlogCache();
   await reindexPosts(db, [id]);
@@ -214,7 +214,7 @@ export async function updatePost(db: Db, userId: string, id: string, input: Upda
     if (input.tagIds !== undefined) setTags(tx, id, input.tagIds);
     if (input.seriesIds !== undefined) setSeries(tx, id, input.seriesIds);
     const metadata = { slug: next.slug, title: existing.title };
-    record(tx, { action: "blog.update", entityId: id, entityType: "blog_post", metadata, userId });
+    recordAudit(tx, { action: "blog.update", entityId: id, entityType: "blog_post", metadata, userId });
     return { before: existing, after: next };
   });
   if (before.status === "published" || after.status === "published") clearBlogCache();

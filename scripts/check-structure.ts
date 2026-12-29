@@ -64,6 +64,8 @@ const ROUTES_FILE = /routes\.server\.ts$/;
 const SERVICE_FILE = /service\.server\.ts$/;
 const SQL_SPECIFIER = /^drizzle-orm(\/|$)|\/db\/tables\//;
 const HTTP_RESPONSE = /\b(?:errorResponse|new Response|Response\.json)\b/;
+const TABLE_WRITE = /\.(?:insert|update|delete)\(([a-zA-Z]+)\)/g;
+const TABLES_IMPORT = /import \{([^}]*)\} from "#lib\/server\/db\/tables\/[^"]+"/g;
 const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
@@ -125,6 +127,24 @@ function layerFailures(): string[] {
   ];
 }
 
+function tablesWritten(path: string): string[] {
+  const source = text(path);
+  const tables = new Set([...source.matchAll(TABLES_IMPORT)].flatMap(([, names = ""]) => names.match(/\w+/g) ?? []));
+  return [...source.matchAll(TABLE_WRITE)].flatMap(([, name]) => (name && tables.has(name) ? name : []));
+}
+
+function ownershipFailures(): string[] {
+  const writers = new Map<string, Set<string>>();
+  for (const path of domainFiles()) {
+    for (const table of tablesWritten(`${DOMAINS_ROOT}/${path}`)) {
+      writers.set(table, (writers.get(table) ?? new Set()).add(path.split("/")[0] ?? ""));
+    }
+  }
+  return [...writers]
+    .filter(([, domains]) => domains.size > 1)
+    .map(([table, domains]) => `${table} is written by ${[...domains].join(" and ")}`);
+}
+
 const checks: string[][] = [
   [...FILES.filter((path) => !isFile(path)), ...DIRECTORIES.filter((path) => !isDirectory(path))],
   SOURCES.filter((path) => !existsSync(path)),
@@ -137,6 +157,7 @@ const checks: string[][] = [
   ),
   importFailures(),
   layerFailures(),
+  ownershipFailures(),
 ];
 
 const failures = checks.flatMap((details, index) => details.map((detail) => `FAIL ${index + 1}: ${detail}`));

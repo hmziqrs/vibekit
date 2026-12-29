@@ -45,6 +45,7 @@
     "db:seed:clean": "bun scripts/seed-blog.ts clean",
     "db:studio": "drizzle-kit studio",
     "db:studio:local": "DATABASE_PATH=data/vibekit.db drizzle-kit studio",
+    "capture:home": "bun scripts/capture-home.ts",
     "test:seed": "bun scripts/seed-blog.ts seed && bun scripts/seed-test-user.ts seed",
     "test:seed:clean": "bun scripts/seed-test-user.ts clean && bun scripts/seed-blog.ts clean",
     "auth:schema": "better-auth generate --config src/lib/domains/auth/cli-instance.server.ts --output src/lib/server/db/tables/auth.ts --yes",

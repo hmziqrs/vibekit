@@ -1,10 +1,10 @@
 import { verifyPassword } from "better-auth/crypto";
-import { and, eq, like, isNotNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, lt } from "drizzle-orm";
 
 import { REACTIVATION_WINDOW_MS } from "#lib/domains/users/contract.ts";
-import { writeAuditLog } from "#lib/server/audit.ts";
+import { recordAudit, writeAuditLog } from "#lib/server/audit.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
-import { account, user, verification, auditLog } from "#lib/server/db/tables/index.ts";
+import { account, user } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
@@ -13,7 +13,7 @@ import { CURRENT_TERMS_VERSION, needsTermsAcceptance } from "./terms.server.ts";
 import { revokeAccess } from "./revoke-access.server.ts";
 import { deindexAccount, indexAccount } from "./search.server.ts";
 
-const TRUST_DEVICE_IDENTIFIERS = "trust-device-%";
+export { ensureProfileSlug } from "./profile-slug.server.ts";
 
 function auditSelf(db: Db, action: string, userId: string): Promise<void> {
   return writeAuditLog(db, { action, entityId: userId, entityType: "user", userId });
@@ -110,30 +110,6 @@ export async function reactivateAccount(db: Db, email: string, password: string)
   await indexAccount(db, found.id);
 }
 
-function trustedBy(userId: string) {
-  return and(eq(verification.value, userId), like(verification.identifier, TRUST_DEVICE_IDENTIFIERS));
-}
-
-export function listTrustedDevices(db: Db, userId: string) {
-  return db
-    .select({ createdAt: verification.createdAt, expiresAt: verification.expiresAt, id: verification.id })
-    .from(verification)
-    .where(trustedBy(userId))
-    .all()
-    .filter((device) => device.expiresAt.getTime() > Date.now())
-    .map((device) => ({ ...device, ipAddress: null, userAgent: null }));
-}
-
-export function revokeTrustedDevice(db: Db, userId: string, deviceId: string): void {
-  db.delete(verification)
-    .where(and(eq(verification.id, deviceId), trustedBy(userId)))
-    .run();
-}
-
-export function revokeAllTrustedDevices(db: Db, userId: string): number {
-  return db.delete(verification).where(trustedBy(userId)).returning({ id: verification.id }).all().length;
-}
-
 export function expireBans(db: Db, now: Date): number {
   return transact(db, (tx) => {
     const unbanned = tx
@@ -143,15 +119,13 @@ export function expireBans(db: Db, now: Date): number {
       .returning({ id: user.id })
       .all();
     for (const { id } of unbanned) {
-      tx.insert(auditLog)
-        .values({
-          action: "user.unban",
-          entityId: id,
-          entityType: "user",
-          metadata: JSON.stringify({ reason: "auto_expired" }),
-          userId: null,
-        })
-        .run();
+      recordAudit(tx, {
+        action: "user.unban",
+        entityId: id,
+        entityType: "user",
+        metadata: { reason: "auto_expired" },
+        userId: null,
+      });
     }
     return unbanned;
   }).length;

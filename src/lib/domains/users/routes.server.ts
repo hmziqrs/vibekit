@@ -1,3 +1,4 @@
+import { listTrustedDevices, revokeAllTrustedDevices, revokeTrustedDevice } from "#lib/domains/auth/service.server.ts";
 import { onboardingSchema, reactivateAccountSchema } from "#lib/domains/users/contract.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
@@ -10,11 +11,8 @@ import {
   acceptTerms,
   deactivateAccount,
   deleteAccount,
-  listTrustedDevices,
   onboardingState,
   reactivateAccount,
-  revokeAllTrustedDevices,
-  revokeTrustedDevice,
   saveOnboarding,
   termsStatus,
 } from "./service.server.ts";
