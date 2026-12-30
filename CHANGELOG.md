@@ -26,6 +26,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
 - Link previews show `&` and quotes as written, and load images with a query string.
+- A page number too large for the database shows the first page. Before, it was a server error.
 - `deploy/deploy.sh` keeps the live database when the backup cannot be copied back.
 - Form errors and refused sign-ins under `/ur` are in Urdu.
 - The two-factor settings say when the status fails to load. Before, they offered to turn it on again.

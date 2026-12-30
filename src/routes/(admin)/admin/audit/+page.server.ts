@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { likeContains } from "#lib/server/escape-like.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { auditLog, user } from "#lib/server/db/tables/index.ts";
+import { pageOf } from "#lib/server/http/pagination.server.ts";
 
 import type { PageServerLoad } from "./$types";
 
@@ -11,8 +12,7 @@ const PAGE_SIZE = 50;
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { db } = locals.deps;
   const action = url.searchParams.get("action");
-  const requested = Number(url.searchParams.get("page") ?? "1");
-  const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
+  const page = pageOf(url.searchParams.get("page"));
   const filter = action ? likeContains(auditLog.action, action) : undefined;
 
   const logs = await db

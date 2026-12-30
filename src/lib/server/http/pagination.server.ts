@@ -1,3 +1,5 @@
+const LARGEST_PAGE_SIZE = 1000;
+
 interface PaginationParams {
   limit?: string | null;
   page?: string | null;
@@ -16,7 +18,7 @@ export function parsePagination(
   const defaultLimit = defaults?.limit ?? 20;
   const maxLimit = defaults?.maxLimit ?? 100;
 
-  const page = parsePositiveInt(params.page, 1);
+  const page = pageOf(params.page);
   const limit = parseClampInt({
     fallback: defaultLimit,
     max: maxLimit,
@@ -28,10 +30,14 @@ export function parsePagination(
   return { limit, offset, page };
 }
 
-function parsePositiveInt(value: string | null | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const n = Number(value);
-  return Number.isInteger(n) && n > 0 ? n : fallback;
+export function pageOf(value: string | null | undefined): number {
+  const page = Number(value ?? "1");
+  return page > 0 && Number.isSafeInteger(page) && Number.isSafeInteger(page * LARGEST_PAGE_SIZE) ? page : 1;
+}
+
+export function offsetOf(value: string | null | undefined): number {
+  const offset = Number(value ?? "0");
+  return offset > 0 && Number.isSafeInteger(offset) ? offset : 0;
 }
 
 function parseClampInt(input: {
