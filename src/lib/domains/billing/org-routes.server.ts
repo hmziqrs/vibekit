@@ -1,12 +1,11 @@
 import { requireOrg } from "#lib/domains/orgs/service.server.ts";
-import { findLiveSubscription } from "#lib/server/billing/subscription-service.ts";
-import { user } from "#lib/server/db/tables/index.ts";
+import { emailOfUser } from "#lib/domains/users/service.server.ts";
+import { findLiveSubscription } from "./subscriptions.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
-import { validated } from "#lib/server/integrations/validated.server.ts";
-import { eq } from "drizzle-orm";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import { changePlanSchema, checkoutSessionSchema } from "./contract.ts";
 import { cancel, changePlan, checkout, listOrgInvoices, reactivate } from "./service.server.ts";
@@ -41,8 +40,7 @@ export function mount(app: ApiApp, deps: Deps): ApiApp {
     (context) => {
       const target = owner(context);
       const input = validated(checkoutSessionSchema, context.body, "Invalid checkout parameters");
-      const email = db.select({ email: user.email }).from(user).where(eq(user.id, target.userId)).get()?.email;
-      return checkout(deps, target, email, input);
+      return checkout(deps, target, emailOfUser(db, target.userId), input);
     },
     5,
   );

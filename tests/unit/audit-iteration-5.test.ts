@@ -223,7 +223,7 @@ describe("Coupon system completeness", () => {
   });
 
   it("should have coupon CRUD service functions", async () => {
-    const mod = await import("#lib/server/billing/subscription-service.ts");
+    const mod = await import("#lib/domains/billing/subscriptions.server.ts");
     const fns = ["getCouponByCode", "getCouponById", "listCoupons", "createCoupon", "updateCoupon", "redeemCoupon"];
     for (const fn of fns) {
       expect(typeof (mod as Record<string, unknown>)[fn]).toBe("function");

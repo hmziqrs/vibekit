@@ -2,10 +2,10 @@ import { createUser, deps, loadModules, sessionCookie } from "#root/tests/http/g
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import type { DomainJobModule } from "#lib/server/http/route-modules.server.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { runCleanup } from "#lib/domains/system/cleanup.server.ts";
 import { call, createOrg, person, type Person } from "#root/tests/http/orgs-client.ts";
 
 const { jobModules } = await import("#src/jobs.server.ts");

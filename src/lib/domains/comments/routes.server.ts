@@ -1,5 +1,3 @@
-import type { z } from "zod/v4";
-
 import { createCommentSchema, updateCommentSchema } from "#lib/domains/comments/contract.ts";
 import {
   createComment,
@@ -10,19 +8,12 @@ import {
 } from "#lib/domains/comments/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { clientAddressOf, requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 const access = "session-or-key";
-
-function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
 
 function authorOf(request: Request): Author {
   const { userId, role } = requirePrincipal(request);
@@ -56,7 +47,7 @@ export function mount(app: ApiApp, { db, email, env }: Deps): ApiApp {
       security: routeSecurity("POST", { access, rateLimit: rateLimitRule("comment-create", 5) }),
     },
     async ({ req, params, body }) => {
-      const input = parseBody(createCommentSchema, body);
+      const input = validated(createCommentSchema, body);
       const mailing = { email, origin: env.origin };
       const created = await createComment(db, mailing, authorOf(req), params["id"] ?? "", input);
       return Response.json(created, { status: 201 });
@@ -71,7 +62,7 @@ export function mount(app: ApiApp, { db, email, env }: Deps): ApiApp {
       security: routeSecurity("PATCH", { access, rateLimit: rateLimitRule("comment-mutate", 20) }),
     },
     async ({ req, params, body }) => {
-      await updateComment(db, authorOf(req), params["id"] ?? "", parseBody(updateCommentSchema, body));
+      await updateComment(db, authorOf(req), params["id"] ?? "", validated(updateCommentSchema, body));
       return { success: true };
     },
   );

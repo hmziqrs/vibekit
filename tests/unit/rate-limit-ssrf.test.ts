@@ -10,7 +10,7 @@ process.env["BETTER_AUTH_SECRET"] = "test-secret-for-encryption-min-32-chars!!";
 
 const pinned = mock((_url: string, _init: SafeFetchInit) => Promise.resolve(new Response("ok")));
 await mock.module("#lib/server/http/safe-fetch.server.ts", () => ({ safeFetch: pinned }));
-const { dispatchToIntegrations } = await import("#lib/server/integrations/dispatch.ts");
+const { dispatchToIntegrations } = await import("#lib/domains/integrations/dispatch.server.ts");
 
 const temporary = temporaryDatabase();
 afterAll(temporary.remove);

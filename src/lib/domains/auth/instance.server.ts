@@ -11,6 +11,7 @@ import type { AlertSender } from "#lib/domains/auth/alerts.server.ts";
 import { breachPlugin } from "#lib/domains/auth/breach-plugin.server.ts";
 import { ledgerPlugin } from "#lib/domains/auth/ledger-plugin.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
+import { DEFAULT_TRUSTED_PROXIES, parseTrustedProxies } from "#lib/server/http/client-ip.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
 type SendAuthMail = (email: string, url: string, userName?: string) => Promise<unknown>;
@@ -28,16 +29,11 @@ export type AuthDeps = {
   passwordBreachCheck?: boolean | undefined;
 };
 
-const DEFAULT_TRUSTED_PROXIES = ["127.0.0.1", "::1"];
-
 const logger = createLogger("auth");
 
-function parseTrustedProxies(value: string | undefined): string[] {
-  const entries = (value ?? "")
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-  return entries.length > 0 ? entries : DEFAULT_TRUSTED_PROXIES;
+function trustedProxiesOf(value: string | undefined): string[] {
+  const entries = parseTrustedProxies(value ?? "");
+  return entries.length > 0 ? entries : [...DEFAULT_TRUSTED_PROXIES];
 }
 
 function socialProviders({ google, github }: AuthDeps) {
@@ -58,7 +54,7 @@ function requestClientAddress(): string {
 }
 
 async function flagBanEvasion(db: Db, userId: string, email: string): Promise<void> {
-  const { detectBanEvasion } = await import("#lib/server/security/ban-evasion.ts");
+  const { detectBanEvasion } = await import("./ban-evasion.server.ts");
   const result = await detectBanEvasion(db, email, requestClientAddress());
   if (!result.flagged) return;
   const { writeAuditLog } = await import("#lib/server/audit.ts");
@@ -68,7 +64,7 @@ async function flagBanEvasion(db: Db, userId: string, email: string): Promise<vo
     entityType: "user",
     metadata: { email, matches: result.matches },
     userId,
-  }).catch(() => {});
+  });
 }
 
 async function onUserCreated(db: Db, created: { id: string; email: string }): Promise<void> {
@@ -116,7 +112,7 @@ export function createAuth(deps: AuthDeps) {
       defaultCookieAttributes: { httpOnly: true, path: "/", sameSite: "lax" },
       ipAddress: {
         ipAddressHeaders: ["x-forwarded-for"],
-        trustedProxies: parseTrustedProxies(deps.trustedProxies),
+        trustedProxies: trustedProxiesOf(deps.trustedProxies),
       },
     },
     baseURL: deps.baseURL,

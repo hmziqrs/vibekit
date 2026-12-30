@@ -1,9 +1,10 @@
 import { error, redirect } from "@sveltejs/kit";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
-import { renderAndSanitize } from "#lib/markdown.ts";
+import { renderPost } from "#lib/markdown.ts";
 import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
+import { localizeHref } from "#lib/paraglide/runtime.js";
 import {
   blogPost,
   blogPostSeries,
@@ -40,22 +41,25 @@ function relatedTo(db: Db, postId: string, tagIds: string[]) {
 }
 
 function seriesOf(db: Db, postId: string) {
-  return db
+  const series = db
     .select({ description: blogSeries.description, id: blogSeries.id, name: blogSeries.name, slug: blogSeries.slug })
     .from(blogPostSeries)
     .innerJoin(blogSeries, eq(blogPostSeries.seriesId, blogSeries.id))
     .where(eq(blogPostSeries.postId, postId))
-    .all()
-    .map(({ id, ...series }) => ({
-      ...series,
-      posts: db
-        .select({ slug: blogPost.slug, title: blogPost.title })
-        .from(blogPostSeries)
-        .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
-        .where(and(eq(blogPostSeries.seriesId, id), published))
-        .orderBy(asc(blogPostSeries.sortOrder))
-        .all(),
-    }));
+    .all();
+  if (series.length === 0) return [];
+  const ids = series.map(({ id }) => id);
+  const members = db
+    .select({ seriesId: blogPostSeries.seriesId, slug: blogPost.slug, title: blogPost.title })
+    .from(blogPostSeries)
+    .innerJoin(blogPost, eq(blogPostSeries.postId, blogPost.id))
+    .where(and(inArray(blogPostSeries.seriesId, ids), published))
+    .orderBy(asc(blogPostSeries.sortOrder))
+    .all();
+  return series.map(({ id, ...rest }) => ({
+    ...rest,
+    posts: members.filter(({ seriesId }) => seriesId === id).map(({ slug, title }) => ({ slug, title })),
+  }));
 }
 
 function renamedSlug(db: Db, slug: string): string | undefined {
@@ -84,12 +88,12 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 
   if (!row) {
     const current = renamedSlug(db, params.slug);
-    if (current) redirect(301, `/blog/${current}`);
+    if (current) redirect(301, localizeHref(`/blog/${current}`));
     error(404);
   }
 
   const { post } = row;
-  const contentHtml = post.contentBody ? renderAndSanitize(post.contentBody) : "";
+  const contentHtml = post.contentBody ? renderPost(post.contentBody) : "";
   const tags = db
     .select({ id: blogTag.id, name: blogTag.name, slug: blogTag.slug })
     .from(blogPostTag)

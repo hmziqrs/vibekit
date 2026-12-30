@@ -5,7 +5,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { getContext } from "svelte";
 
-  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { createSignOut, type AuthContext } from "#lib/auth.svelte.ts";
   import { account_get_started } from "#lib/paraglide/messages/account_get_started.js";
   import { account_log_in } from "#lib/paraglide/messages/account_log_in.js";
   import { account_log_out } from "#lib/paraglide/messages/account_log_out.js";
@@ -14,15 +14,10 @@
   import { nav_admin } from "#lib/paraglide/messages/nav_admin.js";
   import { nav_app_dashboard } from "#lib/paraglide/messages/nav_app_dashboard.js";
   import { nav_app_settings } from "#lib/paraglide/messages/nav_app_settings.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const auth = getContext<AuthContext>("auth");
-  let signingOut = $state(false);
-
-  async function signOut() {
-    signingOut = true;
-    await auth.logout("/");
-    signingOut = false;
-  }
+  const signOut = createSignOut(auth);
 </script>
 
 {#if auth.isPending}
@@ -31,7 +26,7 @@
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       {#snippet child({ props })}
-        <Button {...props} variant="ghost" size="sm" aria-label={account_menu_label()} disabled={signingOut}>
+        <Button {...props} variant="ghost" size="sm" aria-label={account_menu_label()} disabled={signOut.pending}>
           <span class="max-w-32 truncate"><bdi>{auth.user?.name ?? auth.user?.email}</bdi></span>
           <ChevronDown class="lucide size-3" aria-hidden="true" />
         </Button>
@@ -39,23 +34,23 @@
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-48">
       <DropdownMenu.Item>
-        {#snippet child({ props })}<a {...props} href="/app">{nav_app_dashboard()}</a>{/snippet}
+        {#snippet child({ props })}<a {...props} href={localizeHref("/app")}>{nav_app_dashboard()}</a>{/snippet}
       </DropdownMenu.Item>
       <DropdownMenu.Item>
-        {#snippet child({ props })}<a {...props} href="/app/settings">{nav_app_settings()}</a>{/snippet}
+        {#snippet child({ props })}<a {...props} href={localizeHref("/app/settings")}>{nav_app_settings()}</a>{/snippet}
       </DropdownMenu.Item>
       {#if auth.isAdmin}
         <DropdownMenu.Item>
-          {#snippet child({ props })}<a {...props} href="/admin/dashboard">{nav_admin()}</a>{/snippet}
+          {#snippet child({ props })}<a {...props} href={localizeHref("/admin/dashboard")}>{nav_admin()}</a>{/snippet}
         </DropdownMenu.Item>
       {/if}
       <DropdownMenu.Separator />
-      <DropdownMenu.Item onSelect={signOut} disabled={signingOut}>
-        {signingOut ? account_signing_out() : account_log_out()}
+      <DropdownMenu.Item onSelect={signOut.run} disabled={signOut.pending}>
+        {signOut.pending ? account_signing_out() : account_log_out()}
       </DropdownMenu.Item>
     </DropdownMenu.Content>
   </DropdownMenu.Root>
 {:else}
-  <Button href="/login" variant="ghost" size="sm">{account_log_in()}</Button>
-  <Button href="/register" variant="outline" size="sm">{account_get_started()}</Button>
+  <Button href={localizeHref("/login")} variant="ghost" size="sm" class="hidden @5xl:inline-flex">{account_log_in()}</Button>
+  <Button href={localizeHref("/register")} variant="outline" size="sm">{account_get_started()}</Button>
 {/if}

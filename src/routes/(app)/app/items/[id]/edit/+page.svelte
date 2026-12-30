@@ -12,6 +12,7 @@
   import { items_load_one_failed } from "#lib/paraglide/messages/items_load_one_failed.js";
   import { items_name_placeholder } from "#lib/paraglide/messages/items_name_placeholder.js";
   import { items_update_failed } from "#lib/paraglide/messages/items_update_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -50,7 +51,7 @@
       try {
         await request(`/api/items/${itemId}`, items_update_failed(), "PATCH", value);
         await queryClient.invalidateQueries({ queryKey: ["items"] });
-        await goto("/app/items");
+        await goto(localizeHref("/app/items"));
         return null;
       } catch (error) {
         return { form: errorText(error, items_update_failed()) };
@@ -77,7 +78,7 @@
     {:else if itemQuery.error}
       <ErrorState size="compact" title={itemQuery.error.message}>
         {#snippet actions()}
-          <Button href="/app/items" variant="outline">{items_back()}</Button>
+          <Button href={localizeHref("/app/items")} variant="outline">{items_back()}</Button>
         {/snippet}
       </ErrorState>
     {:else}
@@ -115,7 +116,7 @@
         {#snippet children(isSubmitting)}
           <div class="flex gap-3">
             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? common_saving() : common_save_changes()}</Button>
-            <Button href="/app/items" variant="outline">{common_cancel()}</Button>
+            <Button href={localizeHref("/app/items")} variant="outline">{common_cancel()}</Button>
           </div>
         {/snippet}
       </form.Subscribe>

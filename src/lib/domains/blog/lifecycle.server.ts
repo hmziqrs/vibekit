@@ -1,13 +1,13 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { PostVersions } from "#lib/domains/blog/contract.ts";
+import { recordAudit } from "#lib/server/audit.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
-import { ensureProfileSlug } from "#lib/server/blog/author-slug.ts";
+import { ensureProfileSlug } from "#lib/domains/users/service.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { blogPost } from "#lib/server/db/tables/index.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
 
-import { record } from "./record.server.ts";
 import { reindexPosts } from "./reindex.server.ts";
 
 export type PostAction = "archive" | "delete" | "publish" | "restore" | "unpublish";
@@ -51,7 +51,7 @@ export async function changePost(db: Db, userId: string, id: string, action: Pos
     const current = tx.select({ updatedAt: blogPost.updatedAt }).from(blogPost).where(eq(blogPost.id, id)).get();
     tx.update(blogPost).set(changes).where(eq(blogPost.id, id)).run();
     const metadata = { slug: post.slug, ...(action === "delete" ? { title: post.title } : {}) };
-    record(tx, { action: `blog.${action}`, entityId: id, entityType: "blog_post", metadata, userId });
+    recordAudit(tx, { action: `blog.${action}`, entityId: id, entityType: "blog_post", metadata, userId });
     return current?.updatedAt ?? post.updatedAt;
   });
   clearBlogCache();
@@ -69,7 +69,7 @@ export async function changePosts(db: Db, userId: string, ids: string[], action:
       .all();
     for (const { id, slug, title } of posts) {
       const metadata = { bulk: true, slug, title };
-      record(tx, { action: `blog.${action}`, entityId: id, entityType: "blog_post", metadata, userId });
+      recordAudit(tx, { action: `blog.${action}`, entityId: id, entityType: "blog_post", metadata, userId });
     }
     return posts;
   });

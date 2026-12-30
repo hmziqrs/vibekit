@@ -12,6 +12,7 @@
   import { admin_post_seo } from "#lib/paraglide/messages/admin_post_seo.js";
   import { admin_post_toc } from "#lib/paraglide/messages/admin_post_toc.js";
   import { admin_post_update_failed } from "#lib/paraglide/messages/admin_post_update_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import AppPage from "@hmziqrs/brand-svelte/blocks/app/shell/app-page.svelte";
   import AppPageHeader from "@hmziqrs/brand-svelte/blocks/app/shell/app-page-header.svelte";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
@@ -83,7 +84,7 @@
 <AppPage width="wide">
   <div class="flex flex-col gap-6">
     <AppPageHeader title={admin_post_edit_title()} />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: admin_post_edit_title() }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: admin_post_edit_title() }]} />
     <div><StatusTag status={data.post.status} /></div>
     <form onsubmit={submit} class="flex flex-col gap-6" novalidate>
       {#if form.error}

@@ -14,12 +14,13 @@ import type { Deps } from "#lib/server/deps.server.ts";
 import type { ApiApp } from "#lib/server/http/define-route.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { LONG_TIMEOUT_MS } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import { changePost, changePosts, type PostAction } from "./lifecycle.server.ts";
 import { linkPreview } from "./link-preview.server.ts";
 import { createPost, listPosts, livePost, postContent, updatePost } from "./posts.server.ts";
 import { listRevisions, restoreRevision } from "./revisions.server.ts";
-import { blogRoutes, paramOf, parse, userOf } from "./route.server.ts";
+import { blogRoutes, paramOf, userOf } from "./route.server.ts";
 import { searchBlog } from "./service.server.ts";
 import * as taxonomy from "./taxonomy.server.ts";
 
@@ -35,7 +36,7 @@ function mountTags(app: ApiApp, { db }: Deps): void {
     "POST",
     "/tags",
     "tags.create",
-    (c) => created(taxonomy.createTag(db, userOf(c), parse(createTagSchema, c.body).name)),
+    (c) => created(taxonomy.createTag(db, userOf(c), validated(createTagSchema, c.body).name)),
     mutate,
   );
   route(
@@ -43,7 +44,7 @@ function mountTags(app: ApiApp, { db }: Deps): void {
     "/tags/:id",
     "tags.update",
     (c) => {
-      taxonomy.updateTag(db, userOf(c), paramOf(c, "id"), parse(updateTagSchema, c.body).name);
+      taxonomy.updateTag(db, userOf(c), paramOf(c, "id"), validated(updateTagSchema, c.body).name);
       return done;
     },
     mutate,
@@ -67,7 +68,7 @@ function mountSeries(app: ApiApp, { db }: Deps): void {
     "POST",
     "/series",
     "series.create",
-    (c) => created(taxonomy.createSeries(db, userOf(c), parse(createSeriesSchema, c.body))),
+    (c) => created(taxonomy.createSeries(db, userOf(c), validated(createSeriesSchema, c.body))),
     mutate,
   );
   route(
@@ -75,7 +76,7 @@ function mountSeries(app: ApiApp, { db }: Deps): void {
     "/series/:id",
     "series.update",
     (c) => {
-      taxonomy.updateSeries(db, userOf(c), paramOf(c, "id"), parse(updateSeriesSchema, c.body));
+      taxonomy.updateSeries(db, userOf(c), paramOf(c, "id"), validated(updateSeriesSchema, c.body));
       return done;
     },
     mutate,
@@ -99,7 +100,7 @@ function mountSections(app: ApiApp, { db }: Deps): void {
     "POST",
     "/sections",
     "sections.create",
-    (c) => created(taxonomy.createSection(db, userOf(c), parse(createSectionSchema, c.body))),
+    (c) => created(taxonomy.createSection(db, userOf(c), validated(createSectionSchema, c.body))),
     mutate,
   );
   route(
@@ -107,7 +108,7 @@ function mountSections(app: ApiApp, { db }: Deps): void {
     "/sections/:id",
     "sections.update",
     (c) => {
-      taxonomy.updateSection(db, userOf(c), paramOf(c, "id"), parse(updateSectionSchema, c.body));
+      taxonomy.updateSection(db, userOf(c), paramOf(c, "id"), validated(updateSectionSchema, c.body));
       return done;
     },
     mutate,
@@ -145,7 +146,7 @@ function mountPosts(app: ApiApp, { db, search }: Deps): void {
     "POST",
     "",
     "create",
-    async (c) => created(await createPost(db, userOf(c), parse(createPostSchema, c.body))),
+    async (c) => created(await createPost(db, userOf(c), validated(createPostSchema, c.body))),
     create,
   );
   route("GET", "/:id", "read", (c) => ({ post: livePost(db, paramOf(c, "id")) }));
@@ -154,7 +155,7 @@ function mountPosts(app: ApiApp, { db, search }: Deps): void {
     "/:id",
     "update",
     async (c) => {
-      const versions = await updatePost(db, userOf(c), paramOf(c, "id"), parse(updatePostSchema, c.body));
+      const versions = await updatePost(db, userOf(c), paramOf(c, "id"), validated(updatePostSchema, c.body));
       return { ...done, ...versions };
     },
     mutate,
@@ -177,7 +178,7 @@ function mountLifecycle(app: ApiApp, { db }: Deps): void {
     "/bulk-delete",
     "bulk-delete",
     async (c) => {
-      const { ids } = parse(bulkActionSchema, c.body);
+      const { ids } = validated(bulkActionSchema, c.body);
       return { deleted: await changePosts(db, userOf(c), ids, "delete"), success: true };
     },
     mutate,
@@ -187,7 +188,7 @@ function mountLifecycle(app: ApiApp, { db }: Deps): void {
     "/bulk-archive",
     "bulk-archive",
     async (c) => {
-      const { ids } = parse(bulkActionSchema, c.body);
+      const { ids } = validated(bulkActionSchema, c.body);
       return { archived: await changePosts(db, userOf(c), ids, "archive"), success: true };
     },
     mutate,
@@ -206,7 +207,7 @@ function mountLifecycle(app: ApiApp, { db }: Deps): void {
     },
     { ...mutate, timeoutMs: LONG_TIMEOUT_MS },
   );
-  route("POST", "/link-preview", "link-preview", (c) => linkPreview(parse(linkPreviewSchema, c.body).url), {
+  route("POST", "/link-preview", "link-preview", (c) => linkPreview(validated(linkPreviewSchema, c.body).url), {
     limit: ["link-preview", 30],
   });
 }

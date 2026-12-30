@@ -59,11 +59,11 @@ export function mount(app: ApiApp, deps: Deps): ApiApp {
     "GET",
     `${own}/callback/:provider`,
     "integrations.callback",
-    (context) =>
-      completeOAuth(deps, paramOf(context, "provider"), {
-        code: context.query["code"],
-        state: context.query["state"],
-      }),
+    async (context) => {
+      const { code, state } = context.query;
+      const location = await completeOAuth(deps, paramOf(context, "provider"), { code, state });
+      return new Response(null, { status: 302, headers: { location } });
+    },
     { access: "public" },
   );
   return app;

@@ -48,7 +48,7 @@ const virtualModules: import("bun").BunPlugin = {
   },
 };
 
-export interface RenderOptions {
+interface RenderOptions {
   props?: Record<string, unknown>;
   context?: [string, unknown][];
   queries?: [unknown[], unknown][];

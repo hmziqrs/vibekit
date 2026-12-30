@@ -1,10 +1,7 @@
-import { eq } from "drizzle-orm";
-
 import { deleteMedia } from "#lib/domains/media/service.server.ts";
+import { imageOfUser, setUserImage } from "#lib/domains/users/service.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
-import { user } from "#lib/server/db/tables/index.ts";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { enqueueImageVariants } from "#lib/server/jobs/platform-jobs.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import type { PutResult, StorageClient } from "#lib/server/services/types.ts";
@@ -17,8 +14,8 @@ import {
   completeUploadSession,
   getUploadSession,
   recordChunk,
-} from "#lib/server/upload-session.ts";
-import { generateStorageKey, matchesMagicBytes, validateFileSignature } from "#lib/server/upload.ts";
+} from "./upload-session.server.ts";
+import { generateStorageKey, matchesMagicBytes, validateFileSignature } from "./upload-rules.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { scanBuffer, scanUploadedFile } from "#lib/server/virus-scan.ts";
 
@@ -70,7 +67,7 @@ async function readChecked(file: File, rejectionStatus = 400): Promise<Uint8Arra
   if (!scan.clean) {
     const message = `File rejected: threat detected (${scan.threats.join(", ")})`;
     if (rejectionStatus === 400) throw new BadRequestError(message);
-    throw new ApiError(rejectionStatus, "upload.threat_detected", message);
+    throw new AppError(rejectionStatus, "upload.threat_detected", message);
   }
   return new Uint8Array(await file.arrayBuffer());
 }
@@ -95,13 +92,13 @@ export async function uploadAvatar(stores: Stores, userId: string, file: File): 
   if (!AVATAR_TYPES.has(file.type)) throw new BadRequestError("Invalid file type. Allowed: JPEG, PNG, WebP.");
   if (file.size > MAX_AVATAR_BYTES) throw new BadRequestError("File too large. Max: 2MB.");
   const bytes = await readChecked(file);
-  const previous = db.select({ image: user.image }).from(user).where(eq(user.id, userId)).get()?.image;
+  const previous = imageOfUser(db, userId);
   const key = `avatars/${userId}-${uuid()}.${extensionFor(file.type)}`;
   await store(stores, key, bytes, { cacheControl: ONE_YEAR, contentType: file.type });
   const image = `${PUBLIC_PREFIX}${key}`;
 
   try {
-    db.update(user).set({ image }).where(eq(user.id, userId)).run();
+    setUserImage(db, userId, image);
   } catch (error) {
     logger.error("Failed to update avatar in DB", { error });
     await deleteMedia(storage, [key]);
@@ -201,7 +198,7 @@ export async function completeUpload(stores: Stores, owner: { userId: string; se
   const { sessionId } = owner;
   const session = await ownedSession(db, owner.userId, sessionId);
   if (session["status"] === "expired" || (session["expiresAt"] as Date) < new Date()) {
-    throw new ApiError(410, "gone", "Upload session has expired");
+    throw new AppError(410, "gone", "Upload session has expired");
   }
   const status = session["status"];
   if (status !== "complete" && status !== "assembling") throw new BadRequestError("Not all chunks received yet");

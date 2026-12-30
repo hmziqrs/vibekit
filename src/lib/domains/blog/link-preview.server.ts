@@ -1,10 +1,9 @@
 import { sanitize } from "isomorphic-dompurify";
 
-import { BadRequestError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError } from "#lib/server/errors.ts";
 import { safeFetch } from "#lib/server/http/safe-fetch.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
-import { escapeHtmlNullable } from "#lib/utils/escape-html.ts";
+import { unescapeHtml } from "#lib/utils/escape-html.ts";
 
 const logger = createLogger("link-preview");
 const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; VibekitBot/1.0)" };
@@ -60,20 +59,23 @@ function directEndpoint(url: string): string | undefined {
   return match?.[1].replace("{url}", encodeURIComponent(url));
 }
 
+const filled = (value: string | null | undefined) => (value === "" ? null : (value ?? null));
+const textOf = (source: string | undefined) => filled(unescapeHtml(source ?? "").trim());
+
 function extractMeta(html: string, property: string): string | null {
   const after = new RegExp(`<meta\\s+(?:property|name)=["']${property}["']\\s+content=["']([^"']*)["']`, "i");
   const before = new RegExp(`<meta\\s+content=["']([^"']*)["']\\s+(?:property|name)=["']${property}["']`, "i");
-  return html.match(after)?.[1] ?? html.match(before)?.[1] ?? null;
+  return textOf(html.match(after)?.[1] ?? html.match(before)?.[1]);
 }
 
 function extractTitle(html: string): string | null {
-  return html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? null;
+  return textOf(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]);
 }
 
 function extractOembedLink(html: string): string | null {
   const typeFirst = /<link[^>]+type=["']application\/json\+oembed["'][^>]+href=["']([^"']+)["']/i;
   const hrefFirst = /<link[^>]+href=["']([^"']+)["'][^>]+type=["']application\/json\+oembed["']/i;
-  return html.match(typeFirst)?.[1] ?? html.match(hrefFirst)?.[1] ?? null;
+  return textOf(html.match(typeFirst)?.[1] ?? html.match(hrefFirst)?.[1]);
 }
 
 const get = (url: string) => safeFetch(url, { allowHttp: true, headers: HEADERS });
@@ -100,19 +102,19 @@ function directPreview(oembed: OEmbed) {
   return {
     ...embedFields(oembed),
     description: null,
-    image: escapeHtmlNullable(oembed.thumbnail_url),
-    siteName: escapeHtmlNullable(oembed.provider_name),
-    title: escapeHtmlNullable(oembed.title),
+    image: filled(oembed.thumbnail_url),
+    siteName: filled(oembed.provider_name),
+    title: filled(oembed.title),
   };
 }
 
-function pagePreview(html: string, oembed: OEmbed | null) {
+export function pagePreview(html: string, oembed: OEmbed | null) {
   return {
     ...(oembed ? embedFields(oembed) : {}),
-    description: escapeHtmlNullable(extractMeta(html, "og:description")),
-    image: escapeHtmlNullable(oembed?.thumbnail_url ?? extractMeta(html, "og:image")),
-    siteName: escapeHtmlNullable(extractMeta(html, "og:site_name") ?? oembed?.provider_name),
-    title: escapeHtmlNullable(extractMeta(html, "og:title") ?? extractTitle(html) ?? oembed?.title),
+    description: extractMeta(html, "og:description"),
+    image: filled(oembed?.thumbnail_url) ?? extractMeta(html, "og:image"),
+    siteName: extractMeta(html, "og:site_name") ?? filled(oembed?.provider_name),
+    title: extractMeta(html, "og:title") ?? extractTitle(html) ?? filled(oembed?.title),
   };
 }
 
@@ -123,7 +125,7 @@ async function fetchPage(url: string): Promise<string> {
   } catch {
     throw new BadRequestError("Failed to fetch URL");
   }
-  if (!response.ok) throw new ApiError(502, "upstream_failed", "Failed to fetch URL");
+  if (!response.ok) throw new AppError(502, "upstream_failed", "Failed to fetch URL");
   return response.text();
 }
 

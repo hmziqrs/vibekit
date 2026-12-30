@@ -7,7 +7,6 @@
   import { Button, buttonVariants } from "@hmziqrs/brand-svelte/ui/button";
   import { Card, CardContent, CardHeader, CardTitle } from "@hmziqrs/brand-svelte/ui/card";
   import { type } from "@hmziqrs/brand-core/recipes";
-  import { onMount } from "svelte";
 
   import SmartLink from "#lib/app/smart-link.svelte";
   import { docs_apikeys_body } from "#lib/paraglide/messages/docs_apikeys_body.js";
@@ -41,6 +40,7 @@
   import { docs_quickstart_title } from "#lib/paraglide/messages/docs_quickstart_title.js";
   import { docs_reference } from "#lib/paraglide/messages/docs_reference.js";
   import { docs_reference_body } from "#lib/paraglide/messages/docs_reference_body.js";
+  import { docs_reference_failed } from "#lib/paraglide/messages/docs_reference_failed.js";
   import { docs_reference_noscript } from "#lib/paraglide/messages/docs_reference_noscript.js";
   import { docs_reference_spec } from "#lib/paraglide/messages/docs_reference_spec.js";
   import { docs_reference_title } from "#lib/paraglide/messages/docs_reference_title.js";
@@ -51,15 +51,11 @@
   import { docs_scope_admin } from "#lib/paraglide/messages/docs_scope_admin.js";
   import { docs_scope_delete_items } from "#lib/paraglide/messages/docs_scope_delete_items.js";
   import { docs_scope_read_billing } from "#lib/paraglide/messages/docs_scope_read_billing.js";
-  import { docs_scope_read_blog } from "#lib/paraglide/messages/docs_scope_read_blog.js";
   import { docs_scope_read_items } from "#lib/paraglide/messages/docs_scope_read_items.js";
   import { docs_scope_read_orgs } from "#lib/paraglide/messages/docs_scope_read_orgs.js";
-  import { docs_scope_read_teams } from "#lib/paraglide/messages/docs_scope_read_teams.js";
   import { docs_scope_write_billing } from "#lib/paraglide/messages/docs_scope_write_billing.js";
-  import { docs_scope_write_blog } from "#lib/paraglide/messages/docs_scope_write_blog.js";
   import { docs_scope_write_items } from "#lib/paraglide/messages/docs_scope_write_items.js";
   import { docs_scope_write_orgs } from "#lib/paraglide/messages/docs_scope_write_orgs.js";
-  import { docs_scope_write_teams } from "#lib/paraglide/messages/docs_scope_write_teams.js";
   import { docs_scopes_title } from "#lib/paraglide/messages/docs_scopes_title.js";
   import { docs_session_body } from "#lib/paraglide/messages/docs_session_body.js";
   import { docs_session_note } from "#lib/paraglide/messages/docs_session_note.js";
@@ -75,7 +71,7 @@
   import { docs_webhook_verify } from "#lib/paraglide/messages/docs_webhook_verify.js";
   import { docs_webhook_verify_body } from "#lib/paraglide/messages/docs_webhook_verify_body.js";
   import site from "#lib/site.ts";
-  import { API_KEY_SCOPES, type ApiKeyScope } from "#lib/validators/api-key.ts";
+  import type { ApiKeyScope } from "#lib/validators/api-key.ts";
 
   const SIGNED_CONTENT = 'HMAC-SHA256(secret, timestamp + "." + body)';
   const api = `${site.url}/api`;
@@ -156,56 +152,51 @@ resp, _ := client.Do(req)`,
 X-Webhook-Timestamp: <unix_timestamp_ms>
 X-Webhook-ID: <delivery_id>`;
 
-  const scopeText: Record<ApiKeyScope, () => string> = {
+  const scopeText: Partial<Record<ApiKeyScope, () => string>> = {
     admin: docs_scope_admin,
     "delete:items": docs_scope_delete_items,
     "read:billing": docs_scope_read_billing,
-    "read:blog": docs_scope_read_blog,
     "read:items": docs_scope_read_items,
     "read:organizations": docs_scope_read_orgs,
-    "read:teams": docs_scope_read_teams,
     "write:billing": docs_scope_write_billing,
-    "write:blog": docs_scope_write_blog,
     "write:items": docs_scope_write_items,
     "write:organizations": docs_scope_write_orgs,
-    "write:teams": docs_scope_write_teams,
   };
 
-  let scalarLoaded = $state(false);
+  const SCALAR = {
+    src: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js",
+    integrity: "sha384-xe2T/vWpnA8/GyHv6E94/qAF/Ajwj9UzVI2Q5fRon0voFzu5RRIIc+3+XDsFp5zB",
+    crossOrigin: "anonymous",
+  };
 
-  onMount(() => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/@scalar/api-reference@latest/dist/browser/standalone.min.js";
-    script.async = true;
-    script.addEventListener("load", () => {
-      scalarLoaded = true;
+  let scalarLoad: Promise<boolean> | undefined;
+  let referenceFailed = $state(false);
+
+  function loadScalar(): Promise<boolean> {
+    if (window.Scalar) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const script = Object.assign(document.createElement("script"), SCALAR);
+      script.addEventListener("load", () => resolve(true));
+      script.addEventListener("error", () => resolve(false));
+      document.head.append(script);
     });
-    document.head.appendChild(script);
-  });
-
-  function tryInit() {
-    const container = document.getElementById("scalar-container");
-    const { Scalar } = window;
-    if (container && Scalar) {
-      container.innerHTML = "";
-      Scalar.createApiReference(container, {
-        hideDownloadButton: false,
-        hideModels: false,
-        layout: "modern",
-        searchHotKey: "k",
-        spec: { url: "/openapi.yaml" },
-        theme: "dark",
-      });
-    } else {
-      setTimeout(tryInit, 200);
-    }
   }
 
-  $effect(() => {
-    if (activeTab === "reference" && scalarLoaded) {
-      setTimeout(tryInit, 100);
-    }
-  });
+  async function showReference(container: HTMLElement) {
+    scalarLoad ??= loadScalar();
+    referenceFailed = !(await scalarLoad);
+    if (referenceFailed) scalarLoad = undefined;
+    if (!container.isConnected) return;
+    window.Scalar?.createApiReference(container, {
+      hideDownloadButton: false,
+      hideModels: false,
+      layout: "modern",
+      searchHotKey: "k",
+      spec: { url: "/openapi.yaml" },
+      forceDarkModeState: document.documentElement.classList.contains("dark") ? "dark" : "light",
+      hideDarkModeToggle: true,
+    });
+  }
 </script>
 
 <SitePage title={docs_title()}>
@@ -306,10 +297,10 @@ X-Webhook-ID: <delivery_id>`;
                 <CodeBlock code="Authorization: Bearer vk_live_abc123..." />
                 <h4 class="text-sm font-semibold">{docs_scopes_title()}</h4>
                 <ul class="grid gap-2 text-sm sm:grid-cols-2">
-                  {#each API_KEY_SCOPES as scope (scope)}
+                  {#each Object.entries(scopeText) as [scope, text] (scope)}
                     <li class="flex flex-wrap items-baseline gap-2">
                       <code class="font-mono text-xs text-brand-ink" dir="ltr">{scope}</code>
-                      <span class="text-muted-foreground">{scopeText[scope]()}</span>
+                      <span class="text-muted-foreground">{text()}</span>
                     </li>
                   {/each}
                 </ul>
@@ -344,7 +335,12 @@ X-Webhook-ID: <delivery_id>`;
               </div>
               <Button href="/openapi.yaml" target="_blank" rel="noopener" variant="outline">{docs_reference_spec()}</Button>
             </div>
-            <div id="scalar-container"></div>
+            {#if activeTab === "reference"}
+              <div id="scalar-container" {@attach (container) => void showReference(container)}></div>
+              <div role="status">
+                {#if referenceFailed}<RichBlocks blocks={[["p", docs_reference_failed()]]} />{/if}
+              </div>
+            {/if}
             <noscript><RichBlocks blocks={[["p", docs_reference_noscript()]]} /></noscript>
           </div>
         {/if}

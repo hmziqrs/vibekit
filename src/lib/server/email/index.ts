@@ -29,8 +29,13 @@ export class EmailService {
     this.origin = origin;
   }
 
-  private dispatch(message: Omit<MailMessage, "locale">): Promise<EmailResult> {
-    return this.client.send({ locale: "en", ...message });
+  private dispatch({ html, text, ...message }: Omit<MailMessage, "locale">): Promise<EmailResult> {
+    return this.client.send({
+      locale: "en",
+      ...message,
+      html: html.replaceAll('href="/', `href="${this.origin}/`),
+      text: text.replaceAll(" at /app/", ` at ${this.origin}/app/`),
+    });
   }
 
   async sendNewsletterConfirmation(
@@ -102,7 +107,7 @@ export class EmailService {
     const { html, text } = renderPaymentFailed(data.userName, data.planName, data.retryDate);
     return this.dispatch({
       html,
-      subject: "Payment failed — action required",
+      subject: "Payment failed: action required",
       text,
       to: email,
     });
@@ -112,7 +117,7 @@ export class EmailService {
     const { html, text } = renderPaymentSucceeded(data);
     return this.dispatch({
       html,
-      subject: `Payment receipt — ${data.amount}`,
+      subject: `Payment receipt: ${data.amount}`,
       text,
       to: email,
     });
@@ -148,7 +153,7 @@ export class EmailService {
     const { html, text } = renderPlanChanged(data);
     return this.dispatch({
       html,
-      subject: `Subscription updated — ${data.newPlanName}`,
+      subject: `Subscription updated: ${data.newPlanName}`,
       text,
       to: email,
     });

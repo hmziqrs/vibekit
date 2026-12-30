@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import ts from "typescript";
 
 const FILES = [
   "AGENTS.md",
@@ -61,7 +60,16 @@ const DOMAINS = [
 const DOMAIN_REQUIRED = ["contract.ts", "service.server.ts"];
 const PUBLIC_ENTRY = /\/(contract|service\.server)(\.ts)?$/;
 const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
-const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
+const ROUTES_FILE = /routes\.server\.ts$/;
+const SERVICE_FILE = /service\.server\.ts$/;
+const SQL_SPECIFIER = /^drizzle-orm(\/|$)|\/db\/tables\//;
+const SERVER_IMPORT =
+  /^\s*import (?!type\b)[^;]*?"(?:#lib\/server\/[^"]*|[^"]*\.server(?:\.ts)?|drizzle-orm(?:\/[^"]*)?|bun:[^"]*)"/m;
+const HTTP_ERRORS = "#lib/server/http/errors.server.ts";
+const HTTP_RESPONSE = /\b(?:errorResponse|new Response|Response\.json)\b/;
+const TABLE_WRITE = /\.(?:insert|update|delete)\(([a-zA-Z]+)\)/g;
+const TABLES_IMPORT = /import \{([^}]*)\} from "#lib\/server\/db\/tables\/[^"]+"/g;
+const IMPORT_SPECIFIER = /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 const isDirectory = (path: string) => existsSync(path) && statSync(path).isDirectory();
@@ -90,11 +98,7 @@ function folderFailures(): string[] {
 }
 
 function specifiers(path: string): string[] {
-  const source = text(path);
-  const script = path.endsWith(".svelte")
-    ? [...source.matchAll(SCRIPT_BLOCK)].map((match) => match[1]).join("\n")
-    : source;
-  return ts.preProcessFile(script, true, true).importedFiles.map((imported) => imported.fileName);
+  return [...text(path).matchAll(IMPORT_SPECIFIER)].flatMap(([, specifier]) => specifier ?? []);
 }
 
 function forbidden(domain: string, specifier: string): boolean {
@@ -104,14 +108,57 @@ function forbidden(domain: string, specifier: string): boolean {
   return !(specifier.startsWith("#lib/") && PUBLIC_ENTRY.test(specifier));
 }
 
+const domainFiles = () => [...new Bun.Glob("**/*.{ts,svelte}").scanSync({ cwd: DOMAINS_ROOT })].toSorted();
+
 function importFailures(): string[] {
-  const paths = [...new Bun.Glob("**/*.{ts,svelte}").scanSync({ cwd: DOMAINS_ROOT })].toSorted();
-  return paths.flatMap((path) => {
+  return domainFiles().flatMap((path) => {
     const domain = path.split("/")[0] ?? "";
     return specifiers(`${DOMAINS_ROOT}/${path}`)
       .filter((specifier) => forbidden(domain, specifier))
       .map((specifier) => `${DOMAINS_ROOT}/${path} imports ${specifier}`);
   });
+}
+
+function layerFailures(): string[] {
+  const paths = domainFiles().map((path) => `${DOMAINS_ROOT}/${path}`);
+  const queries = (path: string) => specifiers(path).some((specifier) => SQL_SPECIFIER.test(specifier));
+  return [
+    ...paths.filter((path) => ROUTES_FILE.test(path) && queries(path)).map((path) => `${path} has SQL`),
+    ...paths
+      .filter((path) => SERVICE_FILE.test(path) && HTTP_RESPONSE.test(text(path)))
+      .map((path) => `${path} has HTTP`),
+    ...paths
+      .filter((path) => !ROUTES_FILE.test(path) && specifiers(path).includes(HTTP_ERRORS))
+      .map((path) => `${path} throws HTTP errors; use #lib/server/errors.ts`),
+    ...paths
+      .filter((path) => !/\.server\.ts$/.test(path) && SERVER_IMPORT.test(text(path)))
+      .map((path) => `${path} imports server code, so its name needs .server`),
+  ];
+}
+
+function tablesWritten(path: string): string[] {
+  const source = text(path);
+  const tables = new Set([...source.matchAll(TABLES_IMPORT)].flatMap(([, names = ""]) => names.match(/\w+/g) ?? []));
+  return [...source.matchAll(TABLE_WRITE)].flatMap(([, name]) => (name && tables.has(name) ? name : []));
+}
+
+function ownershipFailures(): string[] {
+  const writers = new Map<string, Set<string>>();
+  for (const path of domainFiles()) {
+    for (const table of tablesWritten(`${DOMAINS_ROOT}/${path}`)) {
+      writers.set(table, (writers.get(table) ?? new Set()).add(path.split("/")[0] ?? ""));
+    }
+  }
+  return [...writers]
+    .filter(([, domains]) => domains.size > 1)
+    .map(([table, domains]) => `${table} is written by ${[...domains].join(" and ")}`);
+}
+
+function specFailures(): string[] {
+  const files = readdirSync("tla");
+  return files
+    .filter((name) => name.endsWith(".tla") && !files.includes(name.replace(/\.tla$/, ".cfg")))
+    .map((name) => `tla/${name} has no .cfg, so everystate would skip it`);
 }
 
 const checks: string[][] = [
@@ -125,6 +172,9 @@ const checks: string[][] = [
     DOMAIN_REQUIRED.map((file) => `${DOMAINS_ROOT}/${name}/${file}`).filter((path) => !isFile(path)),
   ),
   importFailures(),
+  layerFailures(),
+  ownershipFailures(),
+  specFailures(),
 ];
 
 const failures = checks.flatMap((details, index) => details.map((detail) => `FAIL ${index + 1}: ${detail}`));

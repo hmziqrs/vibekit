@@ -8,6 +8,7 @@
   import { admin_impersonate_start } from "#lib/paraglide/messages/admin_impersonate_start.js";
   import { admin_impersonate_starting } from "#lib/paraglide/messages/admin_impersonate_starting.js";
   import { admin_impersonate_title } from "#lib/paraglide/messages/admin_impersonate_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import * as Dialog from "@hmziqrs/brand-svelte/ui/dialog";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
@@ -51,7 +52,7 @@
           targetName: data.targetUser.name ?? "",
         }),
       );
-      window.location.assign("/app/dashboard");
+      window.location.assign(localizeHref("/app/dashboard"));
     });
     if (error) busy = false;
   }

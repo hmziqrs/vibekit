@@ -26,6 +26,7 @@
   import { admin_keys_title } from "#lib/paraglide/messages/admin_keys_title.js";
   import { admin_keys_total } from "#lib/paraglide/messages/admin_keys_total.js";
   import { admin_users_column_user } from "#lib/paraglide/messages/admin_users_column_user.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import CollectionToolbar from "@hmziqrs/brand-svelte/blocks/app/collection/collection-toolbar.svelte";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import TablePagination from "@hmziqrs/brand-svelte/blocks/app/table/table-pagination.svelte";
@@ -174,7 +175,7 @@
         placeholder: admin_keys_search(),
         onChange: (value: string) => setQuery({ q: value, page: "" }),
       }}
-      clearFiltersHref={search || statusFilter ? "/admin/api-keys" : undefined}
+      clearFiltersHref={search || statusFilter ? localizeHref("/admin/api-keys") : undefined}
     >
       {#snippet filters()}
         <TabStrip

@@ -69,11 +69,11 @@ const SENDS: Send[] = [
     "/confirm?token=abc",
   ],
   ["sendWelcome", (to) => service.sendWelcome(to, "Alice"), "Welcome to Vibekit!", "Alice"],
-  ["sendPaymentFailed", (to) => service.sendPaymentFailed(to, person), "Payment failed — action required", "Alice"],
+  ["sendPaymentFailed", (to) => service.sendPaymentFailed(to, person), "Payment failed: action required", "Alice"],
   [
     "sendPaymentSucceeded",
     (to) => service.sendPaymentSucceeded(to, { ...person, amount: "$9.99", periodEnd: "2025-07-01" }),
-    "Payment receipt — $9.99",
+    "Payment receipt: $9.99",
     "$9.99",
   ],
   [
@@ -97,7 +97,7 @@ const SENDS: Send[] = [
         oldPlanName: "Free",
         userName: "Alice",
       }),
-    "Subscription updated — Pro",
+    "Subscription updated: Pro",
     "Free",
   ],
   [
@@ -155,6 +155,13 @@ describe("every mail is queued", () => {
   it("covers each send method of the service", () => {
     const methods = Object.getOwnPropertyNames(EmailService.prototype).filter((name) => name.startsWith("send"));
     expect(new Set(SENDS.map(([method]) => method))).toEqual(new Set(methods));
+  });
+
+  it.each(SENDS)("%s links to the site by its full address: %s", async (_method, send) => {
+    await send("reader@example.test");
+    const { html, text } = queued();
+    expect(html).not.toContain('href="/');
+    expect(text).not.toMatch(/\s\/app\//);
   });
 
   it.each(SENDS)("%s inserts one email.send job: %s", async (_method, send, subject, contains) => {

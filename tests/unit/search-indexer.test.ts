@@ -140,6 +140,7 @@ describe("reindexing", () => {
 
     expect(await reindexAllUsers(db)).toBe(2);
     expect(indexed("user")).toHaveLength(2);
+    expect(JSON.stringify(indexed("user"))).not.toContain("@example.com");
   });
 });
 

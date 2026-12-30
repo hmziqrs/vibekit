@@ -22,7 +22,7 @@
   $effect(() => {
     const user = $session.data?.user ?? page.data.user;
     if (user) {
-      goto("/app", { replaceState: true });
+      goto(localizeHref("/app"), { replaceState: true });
     }
   });
 

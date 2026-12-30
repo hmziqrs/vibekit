@@ -21,6 +21,7 @@ ignorePatterns = [
   "**/.svelte-kit/**",
   "build/**",
   "drizzle/meta/**",
+  "patches/**",
   "src/lib/paraglide/**",
   "src/lib/server/vendor/hyper/**",
 ]

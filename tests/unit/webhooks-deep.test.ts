@@ -23,7 +23,7 @@ const {
   retryWebhookDelivery,
   sendTestWebhook,
   updateWebhookEndpoint,
-} = await import("#lib/server/webhooks.ts");
+} = await import("#lib/domains/webhooks/delivery.server.ts");
 
 const database = temporaryDatabase();
 const { db } = database;

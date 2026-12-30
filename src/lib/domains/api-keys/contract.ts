@@ -1,1 +1,1 @@
-export { API_KEY_SCOPES, createApiKeySchema, updateApiKeySchema, type ApiKeyScope } from "#lib/validators/api-key.ts";
+export { createApiKeySchema, updateApiKeySchema } from "#lib/validators/api-key.ts";

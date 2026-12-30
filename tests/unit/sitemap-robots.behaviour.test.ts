@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import site from "#lib/site.ts";
+import { GET as llms } from "#src/routes/llms.txt/+server.ts";
 import { GET as robots } from "#src/routes/robots.txt/+server.ts";
 import { GET as staticSitemap } from "#src/routes/sitemap-0.xml/+server.ts";
 import { GET as blogSitemap } from "#src/routes/sitemap-blog.xml/+server.ts";
@@ -60,11 +61,42 @@ describe("sitemap xml escaping", () => {
   });
 });
 
+const locales = (xml: string, path: string) =>
+  [...entryOf(xml, path).matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(([, lang, href]) => `${lang} ${href}`);
+
+const bothLanguages = (path: string) => [
+  `en ${site.url}${path}`,
+  `ur ${site.url}/ur${path}`,
+  `x-default ${site.url}${path}`,
+];
+
 describe("robots.txt", () => {
-  it("allows every crawler and names the sitemap index", async () => {
-    expect(await text(robots as never)).toBe(
-      "User-agent: *\nAllow: /\n\nSitemap: https://vibekit.link/sitemap-index.xml\n",
-    );
+  it("allows every crawler, AI crawlers included, and names the sitemap index", async () => {
+    const body = await text(robots);
+
+    expect(body).toStartWith("User-agent: *\nAllow: /\n");
+    for (const bot of ["OAI-SearchBot", "Claude-SearchBot", "GPTBot", "ClaudeBot"]) {
+      expect(body).toContain(`User-agent: ${bot}\n`);
+    }
+    expect(body).not.toContain("Disallow: /\n");
+    expect(body).toEndWith(`Sitemap: ${site.url}/sitemap-index.xml\n`);
+  });
+
+  it.each(["/app", "/admin", "/api", "/ur/app", "/ur/admin", "/ur/api"])("keeps crawlers out of %s", async (root) => {
+    const body = await text(robots);
+
+    expect(body).toContain(`Disallow: ${root}$\n`);
+    expect(body).toContain(`Disallow: ${root}/\n`);
+  });
+
+  it("does not block public addresses that only start like a private one", async () => {
+    const body = await text(robots);
+
+    expect(body).not.toContain("Disallow: /app\n");
+  });
+
+  it("lists no address it blocks", () => {
+    expect(`${pages}${blog}`).not.toMatch(/<loc>[^<]*\.link(\/ur)?\/(app|admin|api)[/<]/);
   });
 
   it("is indexed by a sitemap that names both sitemaps", async () => {
@@ -83,7 +115,7 @@ describe("static sitemap", () => {
   });
 
   it("gives the home page the highest priority", () => {
-    expect(entryOf(pages, "/")).toContain("<priority>1.0</priority>");
+    expect(entryOf(pages, "/")).toContain("<priority>1</priority>");
   });
 
   it("gives the blog listing the second highest priority", () => {
@@ -107,7 +139,38 @@ describe("static sitemap", () => {
   it("wraps entries in a namespaced urlset", () => {
     for (const xml of [pages, blog]) {
       expect(xml).toStartWith('<?xml version="1.0" encoding="UTF-8"?>');
-      expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+      expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ');
     }
+  });
+
+  it("lists every page in both languages with alternates", () => {
+    expect(locales(pages, "/about")).toEqual(bothLanguages("/about"));
+    expect(locales(pages, "/ur/about")).toEqual(bothLanguages("/about"));
+  });
+
+  it("offers a post in the language it is written in only", () => {
+    expect(locales(blog, "/blog/hello-world_123")).toEqual([
+      `en ${site.url}/blog/hello-world_123`,
+      `x-default ${site.url}/blog/hello-world_123`,
+    ]);
+    expect(blog).not.toContain("/ur/blog/hello-world_123");
+  });
+
+  it("lists a tag at its own page, not at the filtered listing", () => {
+    expect(locales(blog, "/blog/tag/dev")).toEqual(bothLanguages("/blog/tag/dev"));
+    expect(blog).not.toContain("?tag=");
+  });
+});
+
+describe("llms.txt", () => {
+  it("links every page in the sitemap with its title and description", async () => {
+    const body = await text(llms);
+    const listed = [...body.matchAll(/^- \[[^\]]+\]\(([^)]+)\): .+$/gm)].map(([, url]) => url);
+    const english = [...pages.matchAll(/<loc>([^<]+)<\/loc>/g)]
+      .map(([, url]) => url)
+      .filter((url) => !url?.startsWith(`${site.url}/ur`));
+
+    expect(body).toStartWith(`# ${site.name}\n`);
+    expect(listed).toEqual(english);
   });
 });

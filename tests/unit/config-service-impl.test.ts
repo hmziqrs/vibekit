@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 
-import { getConfigHistory, getConfigValue, resolveConfig, setConfigValue } from "#lib/server/config-service.ts";
+import { getConfigHistory, getConfigValue, resolveConfig, setConfigValue } from "#lib/domains/config/values.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { configVersion, systemConfig } from "#lib/server/db/tables/index.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";

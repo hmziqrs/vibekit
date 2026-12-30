@@ -5,8 +5,8 @@ import type { Database } from "bun:sqlite";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
-import { processStripeEvent } from "#lib/server/billing/stripe-events.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
+import { processStripeEvent } from "#lib/domains/billing/stripe-events.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import type { MailMessage } from "#lib/server/services/types.ts";

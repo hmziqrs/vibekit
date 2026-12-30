@@ -6,6 +6,7 @@
   import { error_503_description } from "#lib/paraglide/messages/error_503_description.js";
   import { error_503_title } from "#lib/paraglide/messages/error_503_title.js";
   import { shell_back_to_dashboard } from "#lib/paraglide/messages/shell_back_to_dashboard.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import ErrorState from "@hmziqrs/brand-svelte/blocks/app/states/error-state.svelte";
   import { page } from "$app/state";
@@ -13,7 +14,7 @@
 </script>
 
 {#snippet actions()}
-  <Button href="/app/dashboard">{shell_back_to_dashboard()}</Button>
+  <Button href={localizeHref("/app/dashboard")}>{shell_back_to_dashboard()}</Button>
 {/snippet}
 
 <ErrorState

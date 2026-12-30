@@ -1,23 +1,17 @@
-import {
-  getAllPlans,
-  getBillingOverview,
-  getFailedStripeWebhooks,
-  listCoupons,
-} from "#lib/server/billing/subscription-service.ts";
-import { invoice } from "#lib/server/db/tables/index.ts";
+import { getAllPlans, getBillingOverview, getFailedStripeWebhooks, listCoupons } from "./subscriptions.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
-import { validated } from "#lib/server/integrations/validated.server.ts";
-import { desc } from "drizzle-orm";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import {
   addCoupon,
   addPlan,
   editCoupon,
   editPlan,
+  listInvoices,
   refundInvoice,
   removeCoupon,
   removePlan,
@@ -54,10 +48,9 @@ export function mount(app: ApiApp, deps: Deps): ApiApp {
   }));
   route("DELETE", "/plans/:id", "plans.delete", (context) => removePlan(deps, adminOf(context), idOf(context)));
   route("GET", "/overview", "overview", () => getBillingOverview(db));
-  route("GET", "/invoices", "invoices", async ({ query }) => {
+  route("GET", "/invoices", "invoices", ({ query }) => {
     const { limit, page, offset } = parsePagination({ limit: query["limit"] ?? null, page: query["page"] ?? null });
-    const invoices = await db.select().from(invoice).orderBy(desc(invoice.createdAt)).limit(limit).offset(offset);
-    return { invoices, limit, page };
+    return { invoices: listInvoices(db, { limit, offset }), limit, page };
   });
   route("POST", "/refund", "refund", (context) =>
     refundInvoice(deps, adminOf(context), validated(refundSchema, context.body)),

@@ -1,18 +1,11 @@
-import { escapeHtml } from "#lib/utils/escape-html.ts";
+import { sanitizeHtml } from "#lib/sanitize-html.ts";
+import { documentHtml } from "#lib/post-body.ts";
+import { escapeHtml, unescapeHtml } from "#lib/utils/escape-html.ts";
 import hljs from "highlight.js";
-import { sanitize } from "isomorphic-dompurify";
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 
 const CODE_BLOCK_RE = /<pre><code(?:\s+class="language-(\w+)")?>([\s\S]*?)<\/code><\/pre>/g;
-
-function unescapeHtml(str: string): string {
-  return str
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&");
-}
 
 function highlightCodeBlocks(html: string): string {
   return html.replace(CODE_BLOCK_RE, (_match, lang: string | undefined, code: string) => {
@@ -38,19 +31,13 @@ function renderMarkdown(raw: string): string {
   });
 }
 
-function sanitizeHtml(html: string): string {
-  return sanitize(html, {
-    ADD_ATTR: ["target"],
-    ALLOW_DATA_ATTR: false,
-    FORBID_ATTR: ["style", "formaction", "xlink:href", "data", "dynsrc", "lowsrc"],
-    FORBID_TAGS: ["style", "form", "input", "textarea", "select", "button"],
-  });
-}
-
-export function renderAndSanitize(raw: string): string {
-  const html = renderMarkdown(raw);
+function finish(html: string): string {
   const highlighted = highlightCodeBlocks(html);
-  return sanitizeHtml(highlighted);
+  return sanitizeHtml(highlighted.replaceAll("<img ", '<img loading="lazy" decoding="async" '));
 }
 
-export { escapeHtml, highlightCodeBlocks, sanitizeHtml };
+export const renderAndSanitize = (raw: string): string => finish(renderMarkdown(raw));
+
+export const renderPost = (body: string): string => finish(documentHtml(body) ?? renderMarkdown(body));
+
+export { escapeHtml, highlightCodeBlocks };

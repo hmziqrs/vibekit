@@ -47,6 +47,15 @@ describe("XSS protection in search highlight", () => {
     expect(result).toContain("<mark");
   });
 
+  it("matches the text itself, not the letters of an escape", () => {
+    expect(highlightMatch("Tom & Jerry", "amp")).toBe("Tom &amp; Jerry");
+    expect(highlightMatch("a < b", "lt")).toBe("a &lt; b");
+  });
+
+  it("marks every match in any letter case and reads the term literally", () => {
+    expect(highlightMatch("C++ and c++", "c++").match(/<mark/g)).toHaveLength(2);
+  });
+
   it("escapes double quotes in text", () => {
     const result = highlightMatch('say "hello"', '"hello"');
     expect(result).toContain("&quot;");

@@ -12,12 +12,7 @@ import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
 import { parseTransformQuery, transformUrl, variantSrcset } from "#lib/server/image-variants.server.ts";
-import {
-  cleanupChunks,
-  deleteUploadSession,
-  getUploadProgress,
-  listUploadSessions,
-} from "#lib/server/upload-session.ts";
+import { cleanupChunks, deleteUploadSession, getUploadProgress, listUploadSessions } from "./upload-session.server.ts";
 
 const access = "session-or-key";
 const IMAGE_CACHE = { "Cache-Control": "public, max-age=86400, stale-while-revalidate=3600" };

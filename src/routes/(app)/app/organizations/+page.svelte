@@ -16,6 +16,7 @@
   import { orgs_load_failed } from "#lib/paraglide/messages/orgs_load_failed.js";
   import { orgs_name_placeholder } from "#lib/paraglide/messages/orgs_name_placeholder.js";
   import { orgs_new } from "#lib/paraglide/messages/orgs_new.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -139,7 +140,7 @@
             {#each orgsQuery.data ?? [] as org (org.id)}
               <Table.Row>
                 <Table.Cell>
-                  <a href="/app/organizations/{org.id}" class="block font-medium">{org.name}</a>
+                  <a href={localizeHref(`/app/organizations/${org.id}`)} class="block font-medium">{org.name}</a>
                   {#if org.description}
                     <span class="block text-sm text-muted-foreground">{org.description}</span>
                   {/if}

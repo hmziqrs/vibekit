@@ -1,14 +1,17 @@
 <script lang="ts">
   import { account_log_out } from "#lib/paraglide/messages/account_log_out.js";
   import { account_signing_out } from "#lib/paraglide/messages/account_signing_out.js";
+  import { home_meta_description } from "#lib/paraglide/messages/home_meta_description.js";
   import { shell_accept_terms } from "#lib/paraglide/messages/shell_accept_terms.js";
   import { shell_accepting } from "#lib/paraglide/messages/shell_accepting.js";
   import { shell_impersonating } from "#lib/paraglide/messages/shell_impersonating.js";
   import { shell_search_open } from "#lib/paraglide/messages/shell_search_open.js";
   import { shell_stop_impersonating } from "#lib/paraglide/messages/shell_stop_impersonating.js";
+  import { shell_stop_failed } from "#lib/paraglide/messages/shell_stop_failed.js";
   import { shell_stopping } from "#lib/paraglide/messages/shell_stopping.js";
   import { shell_terms_updated } from "#lib/paraglide/messages/shell_terms_updated.js";
   import { site_footer_terms } from "#lib/paraglide/messages/site_footer_terms.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import { Kbd } from "@hmziqrs/brand-svelte/ui/kbd";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
@@ -16,23 +19,26 @@
   import SiteFooter from "@hmziqrs/brand-svelte/components/site-footer.svelte";
   import LocaleSwitcher from "@hmziqrs/brand-svelte/components/locale-switcher.svelte";
   import AppShell from "@hmziqrs/brand-svelte/blocks/app/shell/app-shell.svelte";
+  import SiteHead from "@hmziqrs/brand-svelte/blocks/site/site-head.svelte";
   import Search from "@lucide/svelte/icons/search";
   import { getContext } from "svelte";
 
   import { dev } from "$app/env";
   import { page } from "$app/state";
   import AnnouncementBanner from "#lib/app/announcement-banner.svelte";
-  import { workspaceNav } from "#lib/app/nav.ts";
+  import { localizedNav, workspaceNav } from "#lib/app/nav.ts";
+  import { pageTitle } from "#lib/app/page-title.ts";
   import NotificationBell from "#lib/app/notification-bell.svelte";
   import SearchDialog from "#lib/app/search-dialog.svelte";
   import ShortcutsHelp from "#lib/app/shortcuts-help.svelte";
-  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { createSignOut, type AuthContext } from "#lib/auth.svelte.ts";
   import { initWebVitals, markWebVitals } from "#lib/performance.svelte.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
+  import site from "#lib/site.ts";
 
   const { children, data } = $props();
   const auth = getContext<AuthContext>("auth");
-  let signingOut = $state(false);
+  const signOut = createSignOut(auth);
   let searchOpen = $state(false);
   let shortcutsOpen = $state(false);
   let stoppingImpersonation = $state(false);
@@ -72,16 +78,24 @@
     }
   });
 
+  let stopFailed = $state(false);
+
   async function stopImpersonation() {
     if (!impersonationInfo) return;
     stoppingImpersonation = true;
-    await fetch(`/api/admin/users/${impersonationInfo.sessionToken}/stop-impersonate`, {
+    stopFailed = false;
+    const response = await fetch(`/api/admin/users/${impersonationInfo.sessionToken}/stop-impersonate`, {
       body: JSON.stringify({ sessionToken: impersonationInfo.sessionToken }),
       headers: { "Content-Type": "application/json" },
       method: "POST",
-    }).catch(() => {});
+    }).catch(() => undefined);
+    if (!response || response.status >= 500) {
+      stoppingImpersonation = false;
+      stopFailed = true;
+      return;
+    }
     sessionStorage.removeItem("impersonation");
-    window.location.assign("/admin/users");
+    window.location.assign(localizeHref("/admin/users"));
   }
 
   function handleShortcuts(event: KeyboardEvent) {
@@ -95,21 +109,18 @@
     }
   }
 
-  async function handleSignOut() {
-    signingOut = true;
-    await auth.logout("/");
-    signingOut = false;
-  }
-
   $effect(() => {
+    if (!dev) return;
     initWebVitals();
-    return dev ? markWebVitals() : undefined;
+    return markWebVitals();
   });
   const chrome = $derived(siteChrome());
+  const nav = $derived(workspaceNav(auth.user));
 </script>
 
+<SiteHead description={home_meta_description()} theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" · ")} />
+
 <svelte:head>
-  <meta name="robots" content="noindex,nofollow" />
   {#if data.vapidPublicKey}
     <meta name="vapid-key" content={data.vapidPublicKey} />
   {/if}
@@ -138,13 +149,13 @@
         <p class="truncate text-xs text-muted-foreground"><bdi>{auth.user.email}</bdi></p>
       </div>
     {/if}
-    <Button variant="ghost" size="sm" onclick={handleSignOut} disabled={signingOut}>
-      {signingOut ? account_signing_out() : account_log_out()}
+    <Button variant="ghost" size="sm" onclick={signOut.run} disabled={signOut.pending}>
+      {signOut.pending ? account_signing_out() : account_log_out()}
     </Button>
     <LocaleSwitcher path={page.url.pathname} />
   {/snippet}
 
-  <AppShell nav={workspaceNav(auth.user)} currentPath={page.url.pathname} {topbar} {account}>
+  <AppShell nav={localizedNav(nav)} currentPath={page.url.pathname} {topbar} {account}>
     {#if impersonationInfo}
       <div class="px-4 pt-4 md:px-8">
         <Notice
@@ -157,13 +168,14 @@
             </Button>
           {/snippet}
         </Notice>
+        <p role="alert" class="mt-2 text-sm text-destructive empty:hidden">{stopFailed ? shell_stop_failed() : ""}</p>
       </div>
     {/if}
     {#if needsTermsAcceptance}
       <div class="px-4 pt-4 md:px-8">
         <Notice tone="info" title={shell_terms_updated()}>
           {#snippet actions()}
-            <Button size="sm" variant="link" href="/terms" target="_blank">{site_footer_terms()}</Button>
+            <Button size="sm" variant="link" href={localizeHref("/terms")} target="_blank">{site_footer_terms()}</Button>
             <Button size="sm" onclick={acceptTerms} disabled={acceptingTerms}>
               {acceptingTerms ? shell_accepting() : shell_accept_terms()}
             </Button>

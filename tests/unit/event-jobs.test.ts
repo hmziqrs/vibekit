@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { jobs as integrationJobs } from "#lib/domains/integrations/jobs.server.ts";
 import { deliverJob, jobs as webhookJobs } from "#lib/domains/webhooks/jobs.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
-import { emitEvent } from "#lib/server/events.ts";
+import { emitEvent } from "#lib/domains/webhooks/events.server.ts";
 
 const addEndpoint = (userId: string, events: string[], active = true) => {
   const id = Bun.randomUUIDv7();

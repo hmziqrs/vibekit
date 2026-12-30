@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 
+import { storeSubmission } from "#lib/domains/contact/service.server.ts";
 import type { CreateReportInput, UpdateReportInput } from "#lib/domains/moderation/contract.ts";
 import { REPORT_ENTITY_TYPES, REPORT_STATUSES } from "#lib/domains/moderation/contract.ts";
 import { writeAuditLog } from "#lib/server/audit.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { dbCount, findByIdOrThrow } from "#lib/server/db/helpers.server.ts";
-import { contactSubmission, contentReport, user } from "#lib/server/db/tables/index.ts";
+import { contentReport, user } from "#lib/server/db/tables/index.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
 import type { EmailClient } from "#lib/server/services/types.ts";
@@ -130,7 +131,7 @@ export async function submitAppeal(
   appeal: { email: string; message: string; name: string },
 ): Promise<void> {
   const subject = "Ban Appeal";
-  await db.insert(contactSubmission).values({ ...appeal, id: uuid(), subject, type: "ban_appeal" });
+  storeSubmission(db, { ...appeal, subject, type: "ban_appeal" });
   if (!mailing.inbox) return;
   const service = createEmailService(mailing.email, mailing.origin);
   await service.sendContactNotification({ ...appeal, subject }, mailing.inbox);

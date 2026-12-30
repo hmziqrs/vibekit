@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 
 import * as tables from "#lib/server/db/tables/index.ts";
-import { detectBanEvasion } from "#lib/server/security/ban-evasion.ts";
+import { detectBanEvasion } from "#lib/domains/auth/ban-evasion.server.ts";
 
 function suspend(email: string, banExpiresAt: Date | null = null): void {
   const id = createUser({ status: "suspended" });

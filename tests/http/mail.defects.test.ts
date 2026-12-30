@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { announcement, auditLog, blogPost, notification, pushSubscription, user } from "#lib/server/db/tables/index.ts";
-import { createNotification } from "#lib/server/notifications.ts";
+import { createNotification } from "#lib/domains/notifications/notify.server.ts";
 
 const emailOf = (id: string) => deps.db.select().from(user).where(eq(user.id, id)).get()?.email ?? "";
 const notificationsOf = (id: string) => deps.db.select().from(notification).where(eq(notification.userId, id)).all();

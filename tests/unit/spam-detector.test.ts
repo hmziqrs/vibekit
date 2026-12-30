@@ -29,7 +29,7 @@ afterAll(() => {
 
 describe("spam-detector module", () => {
   it("exports detectSpam function", async () => {
-    const mod = await import("#lib/server/spam-detector.ts");
+    const mod = await import("#lib/domains/comments/spam-detector.server.ts");
     expect(typeof mod.detectSpam).toBe("function");
   });
 });
@@ -42,7 +42,7 @@ describe("blocked keywords", () => {
     ["crypto giveaway", "blocked_keyword:crypto giveaway"],
     ["double your bitcoin", "blocked_keyword:double your bitcoin"],
   ])('detects "%s" as blocked keyword', async (keyword, reason) => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: `Hey check this out: ${keyword}!!!`,
       db,
@@ -54,7 +54,7 @@ describe("blocked keywords", () => {
   });
 
   it("does not flag clean content", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "This is a perfectly normal comment about the article.",
       db,
@@ -68,7 +68,7 @@ describe("blocked keywords", () => {
 
 describe("excessive links", () => {
   it("flags content with more than 3 links", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Check out http://a.com http://b.com http://c.com http://d.com",
       db,
@@ -79,7 +79,7 @@ describe("excessive links", () => {
   });
 
   it("does not flag content with 3 or fewer links", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Check out http://a.com http://b.com http://c.com",
       db,
@@ -92,7 +92,7 @@ describe("excessive links", () => {
 
 describe("repeated characters", () => {
   it("flags content with 6+ repeated characters", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Wowwwwwww this is amazing",
       db,
@@ -103,7 +103,7 @@ describe("repeated characters", () => {
   });
 
   it("does not flag content with 5 or fewer repeated characters", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Wowwwww this is amazing",
       db,
@@ -116,7 +116,7 @@ describe("repeated characters", () => {
 
 describe("excessive caps", () => {
   it("flags content with >70% uppercase letters (10+ letters)", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "THIS IS ABSOLUTELY INCREDIBLE AND AMAZING",
       db,
@@ -127,7 +127,7 @@ describe("excessive caps", () => {
   });
 
   it("does not flag short content even if all caps", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "OK",
       db,
@@ -138,7 +138,7 @@ describe("excessive caps", () => {
   });
 
   it("does not flag mixed case content", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "This is a normal comment with some Words capitalized",
       db,
@@ -151,7 +151,7 @@ describe("excessive caps", () => {
 
 describe("too short content", () => {
   it("flags content shorter than 3 characters", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "hi",
       db,
@@ -163,7 +163,7 @@ describe("too short content", () => {
   });
 
   it("does not flag content 3+ characters", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "hey",
       db,
@@ -176,7 +176,7 @@ describe("too short content", () => {
 
 describe("duplicate content", () => {
   it("flags duplicate content from same user within 1 hour", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     addComments(["Same comment again"]);
     const result = await detectSpam({
       content: "Same comment again",
@@ -190,7 +190,7 @@ describe("duplicate content", () => {
 
 describe("rate exceeded", () => {
   it("flags when user has >10 comments in last hour", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     addEarlierComments(12);
     const result = await detectSpam({
       content: "Normal content",
@@ -202,7 +202,7 @@ describe("rate exceeded", () => {
   });
 
   it("does not flag when user has 10 or fewer comments", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     addEarlierComments(10);
     const result = await detectSpam({
       content: "Normal content",
@@ -216,7 +216,7 @@ describe("rate exceeded", () => {
 
 describe("spam threshold", () => {
   it("isSpam is true when score >= 50", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Click here now http://a.com http://b.com http://c.com http://d.com",
       db,
@@ -228,7 +228,7 @@ describe("spam threshold", () => {
   });
 
   it("isSpam is false when score < 50", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     const result = await detectSpam({
       content: "Great article, thanks for sharing!",
       db,
@@ -242,7 +242,7 @@ describe("spam threshold", () => {
 
 describe("multiple signals compound", () => {
   it("compound score from multiple signals reaches threshold", async () => {
-    const { detectSpam } = await import("#lib/server/spam-detector.ts");
+    const { detectSpam } = await import("#lib/domains/comments/spam-detector.server.ts");
     addComments(["FREE MONEY wwwwww"]);
     const result = await detectSpam({
       content: "FREE MONEY wwwwww",

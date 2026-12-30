@@ -1,7 +1,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 
-import { checkPasswordBreach } from "#lib/server/security/hibp.ts";
+import { checkPasswordBreach } from "./hibp.server.ts";
 
 const PASSWORD_FIELDS: Record<string, "password" | "newPassword"> = {
   "/change-password": "newPassword",

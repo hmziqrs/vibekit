@@ -2,7 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 
 import { user, webhookDelivery, webhookEndpoint } from "#lib/server/db/tables/index.ts";
 import * as safeFetchModule from "#lib/server/http/safe-fetch.server.ts";
-import { processRetryableDeliveries, retryWebhookDelivery } from "#lib/server/webhooks.ts";
+import { processRetryableDeliveries, retryWebhookDelivery } from "#lib/domains/webhooks/delivery.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const posted = spyOn(safeFetchModule, "safeFetch").mockImplementation(() =>

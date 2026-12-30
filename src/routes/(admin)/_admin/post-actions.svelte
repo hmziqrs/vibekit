@@ -22,6 +22,7 @@
   import { admin_posts_archive } from "#lib/paraglide/messages/admin_posts_archive.js";
   import { admin_posts_delete_failed } from "#lib/paraglide/messages/admin_posts_delete_failed.js";
   import { admin_posts_delete_title } from "#lib/paraglide/messages/admin_posts_delete_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import * as Dialog from "@hmziqrs/brand-svelte/ui/dialog";
@@ -43,7 +44,7 @@
 
   async function leaveAfter(action: () => Promise<boolean>) {
     if (!(await action())) return { message: form.error };
-    await goto("/admin/blog");
+    await goto(localizeHref("/admin/blog"));
     return undefined;
   }
 </script>
@@ -52,7 +53,7 @@
   <Button type="submit" disabled={form.saving}>
     {form.saving ? admin_common_saving() : admin_post_save_changes()}
   </Button>
-  <Button variant="outline" href="/admin/blog/{form.id}/preview" target="_blank" rel="noopener">
+  <Button variant="outline" href={localizeHref(`/admin/blog/${form.id}/preview`)} target="_blank" rel="noopener">
     {admin_post_preview()}
   </Button>
   {#if status === "draft" || status === "archived"}

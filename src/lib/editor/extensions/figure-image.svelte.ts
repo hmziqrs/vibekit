@@ -2,7 +2,7 @@ import FigureImageView from "#lib/editor/nodeviews/figure-image-view.svelte";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { mount, unmount } from "svelte";
 
-export interface FigureImageOptions {
+interface FigureImageOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 

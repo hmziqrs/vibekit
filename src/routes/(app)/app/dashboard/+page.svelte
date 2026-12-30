@@ -21,6 +21,7 @@
   import { items_empty } from "#lib/paraglide/messages/items_empty.js";
   import { items_load_failed } from "#lib/paraglide/messages/items_load_failed.js";
   import { role_user } from "#lib/paraglide/messages/role_user.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -96,8 +97,8 @@
 <AppPage>
   <div class="flex flex-col gap-6">
     {#snippet headerActions()}
-      <Button href="/app/items/new"><Plus class="lucide" aria-hidden="true" />{dashboard_new_item()}</Button>
-      <Button href="/app/profile" variant="outline">{dashboard_edit_profile()}</Button>
+      <Button href={localizeHref("/app/items/new")}><Plus class="lucide" aria-hidden="true" />{dashboard_new_item()}</Button>
+      <Button href={localizeHref("/app/profile")} variant="outline">{dashboard_edit_profile()}</Button>
     {/snippet}
     <AppPageHeader
       title={dashboard_welcome({ name: userName })}
@@ -137,14 +138,14 @@
         {:else if !itemsQuery.data?.length}
           <EmptyState title={items_empty()}>
             {#snippet actions()}
-              <Button href="/app/items/new">{items_create_first()}</Button>
+              <Button href={localizeHref("/app/items/new")}>{items_create_first()}</Button>
             {/snippet}
           </EmptyState>
         {:else}
           <ul class="flex flex-col divide-y divide-border">
             {#each itemsQuery.data.slice(0, 5) as item (item.id)}
               <li>
-                <a href="/app/items/{item.id}/edit" class="flex items-center justify-between gap-3 py-3">
+                <a href={localizeHref(`/app/items/${item.id}/edit`)} class="flex items-center justify-between gap-3 py-3">
                   <span class="min-w-0">
                     <span class="block truncate text-sm font-medium">{item.name}</span>
                     <span class="block text-xs text-muted-foreground">

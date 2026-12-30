@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { organization, organizationMember, team, teamMember } from "#lib/server/db/tables/index.ts";
 import { ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
-import { hasPermission, hasTeamPermission, type OrgAction, type TeamAction } from "#lib/server/permissions.ts";
+import { hasPermission, hasTeamPermission, type OrgAction, type TeamAction } from "#lib/permissions.ts";
 
 type Organization = typeof organization.$inferSelect;
 type Membership = typeof organizationMember.$inferSelect;

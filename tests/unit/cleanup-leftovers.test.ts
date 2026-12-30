@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { loginAttempt, uploadSession, user } from "#lib/server/db/tables/index.ts";
-import { runCleanup } from "#lib/server/maintenance/cleanup.server.ts";
+import { runCleanup } from "#lib/domains/system/cleanup.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();
@@ -47,6 +47,19 @@ describe("runCleanup leftovers", () => {
       expect(left.map(({ id }) => id).toSorted()).toEqual(["finished", "just-expired", "live"]);
       expect(existsSync(join(chunks, "abandoned"))).toBe(false);
       expect(existsSync(join(chunks, "live", "0.chunk"))).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env["CHUNK_TEMP_DIR"];
+      else process.env["CHUNK_TEMP_DIR"] = previous;
+    }
+  });
+
+  it("keeps the row of an upload whose chunks could not be removed", async () => {
+    const previous = process.env["CHUNK_TEMP_DIR"];
+    process.env["CHUNK_TEMP_DIR"] = "\0";
+    try {
+      const before = db.select().from(uploadSession).all().length;
+      expect((await runCleanup(db, new Date(Date.now() + 2 * DAY_MS))).purged.uploads).toBe(0);
+      expect(db.select().from(uploadSession).all()).toHaveLength(before);
     } finally {
       if (previous === undefined) delete process.env["CHUNK_TEMP_DIR"];
       else process.env["CHUNK_TEMP_DIR"] = previous;

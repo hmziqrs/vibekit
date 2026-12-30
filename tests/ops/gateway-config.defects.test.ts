@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { parseSize } from "#lib/server/env.server.ts";
-import { FRAME_OPTIONS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
+import { PAGE_HEADERS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
 
 const RUNTIME_NAMES = ["BODY_SIZE_LIMIT", "CONNECTION_IDLE_TIMEOUT", "SHUTDOWN_TIMEOUT"];
 const SERVE = "bun ./build/index.js";
@@ -37,7 +37,11 @@ describe("security headers behind Caddy", () => {
   it("are filled in by Caddy only where the app set none, with the app's values", async () => {
     const caddyfile = await Bun.file("deploy/Caddyfile").text();
     expect(caddyfile).toContain(`?Strict-Transport-Security "${STRICT_TRANSPORT_SECURITY}"`);
-    expect(caddyfile).toContain(`?X-Frame-Options "${FRAME_OPTIONS}"`);
-    expect(caddyfile).not.toMatch(/>(Strict-Transport-Security|X-Frame-Options)/);
+    const { "Cross-Origin-Resource-Policy": _pagesOnly, ...everywhere } = PAGE_HEADERS;
+    for (const [name, value] of Object.entries(everywhere)) {
+      expect(caddyfile).toContain(`?${name} "${value}"`);
+      expect(caddyfile).not.toContain(`>${name}`);
+    }
+    expect(caddyfile).not.toContain(">Strict-Transport-Security");
   });
 });

@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const origin = "http://127.0.0.1:4173";
+import { ORIGIN as origin, PORT } from "./tests/e2e/helpers/accounts.ts";
+
 const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"];
 
 export default defineConfig({
@@ -22,7 +23,7 @@ export default defineConfig({
     command: "bun --preload ./tests/e2e/helpers/offline-preview.ts ./build/index.js",
     env: {
       HOST: "127.0.0.1",
-      PORT: "4173",
+      PORT,
       ORIGIN: origin,
       BETTER_AUTH_SECRET: "vibekit-e2e-secret-0123456789abcdef",
       DATABASE_PATH: "e2e-data/e2e.db",

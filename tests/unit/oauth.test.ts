@@ -18,7 +18,7 @@ afterAll(() => {
 
 describe("oauth module", () => {
   it("exports all required functions", async () => {
-    const mod = await import("#lib/server/integrations/oauth.ts");
+    const mod = await import("#lib/domains/integrations/oauth.server.ts");
     expect(typeof mod.generateOAuthState).toBe("function");
     expect(typeof mod.consumeOAuthState).toBe("function");
     expect(typeof mod.getAuthorizationUrl).toBe("function");
@@ -30,7 +30,7 @@ describe("oauth module", () => {
 
 describe("generateOAuthState", () => {
   it("stores state data and returns state string", async () => {
-    const { consumeOAuthState, generateOAuthState } = await import("#lib/server/integrations/oauth.ts");
+    const { consumeOAuthState, generateOAuthState } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const state = await generateOAuthState(database.db, {
       codeVerifier: "verifier-123",
@@ -52,7 +52,7 @@ describe("generateOAuthState", () => {
 
 describe("consumeOAuthState", () => {
   it("returns null for unknown state", async () => {
-    const { consumeOAuthState } = await import("#lib/server/integrations/oauth.ts");
+    const { consumeOAuthState } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const data = await consumeOAuthState(database.db, "nonexistent-state");
     expect(data).toBeNull();
@@ -61,7 +61,7 @@ describe("consumeOAuthState", () => {
 
 describe("getAuthorizationUrl", () => {
   it("throws for unknown provider", async () => {
-    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
+    const { getAuthorizationUrl } = await import("#lib/domains/integrations/oauth.server.ts");
 
     expect(() => getAuthorizationUrl("unknown-provider", "state-123", "verifier", {}, "https://app.com")).toThrow(
       "Unknown provider",
@@ -69,7 +69,7 @@ describe("getAuthorizationUrl", () => {
   });
 
   it("throws for missing client ID", async () => {
-    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
+    const { getAuthorizationUrl } = await import("#lib/domains/integrations/oauth.server.ts");
 
     expect(() => getAuthorizationUrl("github", "state-123", "verifier", {}, "https://app.com")).toThrow(
       "Missing client ID",
@@ -77,7 +77,7 @@ describe("getAuthorizationUrl", () => {
   });
 
   it("builds correct authorization URL", async () => {
-    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
+    const { getAuthorizationUrl } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const url = getAuthorizationUrl(
       "github",
@@ -98,7 +98,7 @@ describe("getAuthorizationUrl", () => {
   });
 
   it("includes scopes from provider", async () => {
-    const { getAuthorizationUrl } = await import("#lib/server/integrations/oauth.ts");
+    const { getAuthorizationUrl } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const url = getAuthorizationUrl(
       "github",
@@ -121,7 +121,7 @@ describe("exchangeCodeForTokens", () => {
   });
 
   it("throws for unknown provider", async () => {
-    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const { exchangeCodeForTokens } = await import("#lib/domains/integrations/oauth.server.ts");
 
     await expect(exchangeCodeForTokens("unknown", "code", "verifier", {}, "https://app.com")).rejects.toThrow(
       "Unknown provider",
@@ -129,7 +129,7 @@ describe("exchangeCodeForTokens", () => {
   });
 
   it("throws for missing credentials", async () => {
-    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const { exchangeCodeForTokens } = await import("#lib/domains/integrations/oauth.server.ts");
 
     await expect(exchangeCodeForTokens("github", "code", "verifier", {}, "https://app.com")).rejects.toThrow(
       "Missing credentials",
@@ -137,7 +137,7 @@ describe("exchangeCodeForTokens", () => {
   });
 
   it("throws on non-ok response from token endpoint", async () => {
-    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const { exchangeCodeForTokens } = await import("#lib/domains/integrations/oauth.server.ts");
 
     stubGlobal(
       "fetch",
@@ -160,7 +160,7 @@ describe("exchangeCodeForTokens", () => {
   });
 
   it("returns tokens on success", async () => {
-    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const { exchangeCodeForTokens } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const mockTokens = {
       access_token: "ghu_123",
@@ -193,7 +193,7 @@ describe("exchangeCodeForTokens", () => {
   });
 
   it("sends correct request body", async () => {
-    const { exchangeCodeForTokens } = await import("#lib/server/integrations/oauth.ts");
+    const { exchangeCodeForTokens } = await import("#lib/domains/integrations/oauth.server.ts");
     const mockFetch = mock().mockResolvedValue({
       json: () => Promise.resolve({ access_token: "token" }),
       ok: true,
@@ -222,7 +222,7 @@ describe("exchangeCodeForTokens", () => {
 
 describe("generateOAuthParams", () => {
   it("returns codeVerifier and state", async () => {
-    const { generateOAuthParams } = await import("#lib/server/integrations/oauth.ts");
+    const { generateOAuthParams } = await import("#lib/domains/integrations/oauth.server.ts");
 
     const params = generateOAuthParams();
     expect(params.codeVerifier).toBe("mock-code-verifier");

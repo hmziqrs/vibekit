@@ -3,7 +3,7 @@ import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/de
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
-import { validated } from "#lib/server/integrations/validated.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import { createWebhookEndpointSchema, updateWebhookEndpointSchema } from "./contract.ts";
 import {

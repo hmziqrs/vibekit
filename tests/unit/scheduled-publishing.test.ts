@@ -1,4 +1,4 @@
-import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { publishDue } from "#lib/domains/blog/publish-due.server.ts";
 import { blogPost, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 import { createPostSchema, updatePostSchema } from "#lib/validators/blog.ts";

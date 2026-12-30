@@ -164,7 +164,7 @@ export async function errorOf(response: Response) {
   return error;
 }
 
-export interface UserFixture {
+interface UserFixture {
   role?: "user" | "admin";
   status?: "active" | "suspended" | "deactivated";
   twoFactorEnabled?: boolean;

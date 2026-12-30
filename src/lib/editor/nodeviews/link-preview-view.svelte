@@ -56,7 +56,7 @@
         fetching: false,
         image: data.image ?? "",
         siteName: data.siteName ?? "",
-        title: data.title ?? "",
+        title: data.title || domain,
       });
     } catch {
       onUpdateAttrs({ fetchError: true, fetching: false });

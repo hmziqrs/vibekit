@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { generateSecret, hmacSign } from "#lib/server/webhooks.ts";
+import { generateSecret, hmacSign } from "#lib/domains/webhooks/delivery.server.ts";
 import {
   WEBHOOK_EVENT_TYPES,
   createWebhookEndpointSchema,

@@ -1,5 +1,3 @@
-import type { z } from "zod/v4";
-
 import { appealSchema, createReportSchema } from "#lib/domains/moderation/contract.ts";
 import { createReport, submitAppeal } from "#lib/domains/moderation/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
@@ -7,13 +5,7 @@ import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.t
 import { ApiError } from "#lib/server/http/errors.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
-
-function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
+import { validated } from "#lib/server/http/validated.server.ts";
 
 export function mount(app: ApiApp, { db, email, env }: Deps): ApiApp {
   defineRoute(
@@ -41,7 +33,7 @@ export function mount(app: ApiApp, { db, email, env }: Deps): ApiApp {
       security: routeSecurity("POST", { access: "session-or-key", rateLimit: rateLimitRule("report", 10) }),
     },
     async ({ req, body }) => {
-      const input = parseBody(createReportSchema, body);
+      const input = validated(createReportSchema, body);
       const created = await createReport(db, requirePrincipal(req).userId, input);
       return Response.json(created, { status: 201 });
     },

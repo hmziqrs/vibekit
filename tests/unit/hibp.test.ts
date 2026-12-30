@@ -1,4 +1,4 @@
-import { checkPasswordBreach } from "#lib/server/security/hibp.ts";
+import { checkPasswordBreach } from "#lib/domains/auth/hibp.server.ts";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 describe("checkPasswordBreach", () => {

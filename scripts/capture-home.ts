@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 
-import { login, USER } from "../tests/e2e/helpers/auth.ts";
+import { ORIGIN } from "#root/tests/e2e/helpers/accounts.ts";
+import { login, USER } from "#root/tests/e2e/helpers/auth.ts";
 
-const ORIGIN = "http://127.0.0.1:4173";
 const output = join(import.meta.dir, "../src/lib/assets/home");
 
 async function dismiss(page: Page, name: string): Promise<void> {

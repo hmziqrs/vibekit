@@ -25,15 +25,11 @@
   import { api_keys_scope_admin } from "#lib/paraglide/messages/api_keys_scope_admin.js";
   import { api_keys_scope_delete_items } from "#lib/paraglide/messages/api_keys_scope_delete_items.js";
   import { api_keys_scope_read_billing } from "#lib/paraglide/messages/api_keys_scope_read_billing.js";
-  import { api_keys_scope_read_blog } from "#lib/paraglide/messages/api_keys_scope_read_blog.js";
   import { api_keys_scope_read_items } from "#lib/paraglide/messages/api_keys_scope_read_items.js";
   import { api_keys_scope_read_orgs } from "#lib/paraglide/messages/api_keys_scope_read_orgs.js";
-  import { api_keys_scope_read_teams } from "#lib/paraglide/messages/api_keys_scope_read_teams.js";
   import { api_keys_scope_write_billing } from "#lib/paraglide/messages/api_keys_scope_write_billing.js";
-  import { api_keys_scope_write_blog } from "#lib/paraglide/messages/api_keys_scope_write_blog.js";
   import { api_keys_scope_write_items } from "#lib/paraglide/messages/api_keys_scope_write_items.js";
   import { api_keys_scope_write_orgs } from "#lib/paraglide/messages/api_keys_scope_write_orgs.js";
-  import { api_keys_scope_write_teams } from "#lib/paraglide/messages/api_keys_scope_write_teams.js";
   import { api_keys_scopes } from "#lib/paraglide/messages/api_keys_scopes.js";
   import { api_keys_usage } from "#lib/paraglide/messages/api_keys_usage.js";
   import { common_actions } from "#lib/paraglide/messages/common_actions.js";
@@ -92,10 +88,6 @@
     { label: api_keys_scope_write_billing(), value: "write:billing" },
     { label: api_keys_scope_read_orgs(), value: "read:organizations" },
     { label: api_keys_scope_write_orgs(), value: "write:organizations" },
-    { label: api_keys_scope_read_teams(), value: "read:teams" },
-    { label: api_keys_scope_write_teams(), value: "write:teams" },
-    { label: api_keys_scope_read_blog(), value: "read:blog" },
-    { label: api_keys_scope_write_blog(), value: "write:blog" },
     { label: api_keys_scope_admin(), value: "admin" },
   ]);
 

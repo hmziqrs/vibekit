@@ -3,9 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun
 import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
-import { getStripeClient } from "#lib/server/billing/stripe.ts";
+import { getStripeClient } from "#lib/domains/billing/stripe.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
-import { processStripeEvent } from "#lib/server/billing/stripe-events.ts";
+import { processStripeEvent } from "#lib/domains/billing/stripe-events.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import type { DomainJobModule } from "#lib/server/http/route-modules.server.ts";
 import { call, createOrg, person } from "#root/tests/http/orgs-client.ts";

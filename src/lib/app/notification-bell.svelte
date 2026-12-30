@@ -16,6 +16,7 @@
   import { notification_bell_label } from "#lib/paraglide/messages/notification_bell_label.js";
   import { notification_bell_loading } from "#lib/paraglide/messages/notification_bell_loading.js";
   import { notification_bell_today } from "#lib/paraglide/messages/notification_bell_today.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   interface NotificationData {
     body: string | null;
@@ -107,7 +108,7 @@
     const link = linkOf(target);
     if (!link) return;
     open = false;
-    await goto(link);
+    await goto(localizeHref(link));
   }
 </script>
 

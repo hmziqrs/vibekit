@@ -1,36 +1,49 @@
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 
+import { deLocalizeUrl, extractLocaleFromUrl, localizeHref } from "#lib/paraglide/runtime.js";
+
 type User = App.Locals["user"];
+type PageEvent = Pick<RequestEvent, "locals" | "route" | "url">;
 
-const AUTH_PAGES = new Set(["/login", "/register", "/forgot-password"]);
+const AUTH_PAGES = new Set(["/login", "/register", "/forgot-password", "/reset-password"]);
 
-function loginPath(pathname: string): string {
-  return `/login?next=${encodeURIComponent(pathname)}`;
-}
+const pathOf = (url: URL) => deLocalizeUrl(url).pathname;
+
+const routeIn = ({ route }: PageEvent, group: string) => route.id?.startsWith(`/(${group})/`) ?? false;
 
 function isWithin(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
-function requireUser({ locals, url }: Pick<RequestEvent, "locals" | "url">): NonNullable<User> {
+function redirectTo(url: URL, path: string): never {
+  redirect(302, localizeHref(path, { locale: extractLocaleFromUrl(url) }));
+}
+
+function toLogin(url: URL): never {
+  return redirectTo(url, `/login?next=${encodeURIComponent(url.pathname)}`);
+}
+
+export function requireUser({ locals, url }: PageEvent): NonNullable<User> {
+  return locals.user ?? toLogin(url);
+}
+
+export function requireAdmin({ locals, url }: PageEvent): NonNullable<User> {
   const { user } = locals;
-  if (!user) redirect(302, loginPath(url.pathname));
-  const onboarded = Boolean(user.onboardingCompleted) || user.role === "admin" || url.pathname === "/app/onboarding";
-  if (!onboarded && isWithin(url.pathname, "/app")) redirect(302, "/app/onboarding");
+  if (!user) return toLogin(url);
+  if (user.role !== "admin") error(403, "Admin access required");
+  if (!user.twoFactorEnabled) redirectTo(url, "/app/settings?require2fa=1");
   return user;
 }
 
-export function requireAdmin({ locals, url }: Pick<RequestEvent, "locals" | "url">): NonNullable<User> {
-  const { user } = locals;
-  if (!user) redirect(302, loginPath(url.pathname));
-  if (user.role !== "admin") error(403, { message: "Admin access required" });
-  if (!user.twoFactorEnabled) redirect(302, "/app/settings?require2fa=1");
-  return user;
+function requireOnboarded(event: PageEvent): void {
+  const user = requireUser(event);
+  const onboarded = Boolean(user.onboardingCompleted) || user.role === "admin";
+  if (!onboarded && event.route.id !== "/(app)/app/onboarding") redirectTo(event.url, "/app/onboarding");
 }
 
-export function guardPage(event: Pick<RequestEvent, "locals" | "url">): void {
-  const { pathname } = event.url;
-  if (event.locals.user && (AUTH_PAGES.has(pathname) || pathname.startsWith("/reset-password"))) redirect(302, "/app");
-  if (isWithin(pathname, "/admin")) requireAdmin(event);
-  else if (isWithin(pathname, "/app")) requireUser(event);
+export function guardPage(event: PageEvent): void {
+  const path = pathOf(event.url);
+  if (event.locals.user && AUTH_PAGES.has(path)) redirectTo(event.url, "/app");
+  if (routeIn(event, "admin") || isWithin(path, "/admin")) requireAdmin(event);
+  else if (routeIn(event, "app") || isWithin(path, "/app")) requireOnboarded(event);
 }

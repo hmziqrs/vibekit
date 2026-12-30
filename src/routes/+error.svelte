@@ -6,6 +6,7 @@
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
+  import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import { notFoundPage } from "#lib/pages.ts";
   import { admin_access_required } from "#lib/paraglide/messages/admin_access_required.js";
   import { error_400_description } from "#lib/paraglide/messages/error_400_description.js";
@@ -29,8 +30,8 @@
   import { error_badge } from "#lib/paraglide/messages/error_badge.js";
   import { error_other_description } from "#lib/paraglide/messages/error_other_description.js";
   import { error_other_title } from "#lib/paraglide/messages/error_other_title.js";
-  import { deLocalizeUrl } from "#lib/paraglide/runtime.js";
-  import { siteChrome } from "#lib/site-chrome.ts";
+  import { deLocalizeUrl, localizeHref } from "#lib/paraglide/runtime.js";
+  import { homeHref, siteChrome } from "#lib/site-chrome.ts";
 
   const reload = () => location.reload();
   const back = () => history.back();
@@ -53,11 +54,12 @@
 </script>
 
 {#snippet navEnd()}<SiteNavEnd />{/snippet}
+{#snippet navMenu()}<SiteNavMenu />{/snippet}
 
 <SiteLayout
-  head={{ theme: false, pathname: page.url.pathname, title: `${status} — ${config.title()}`, description: config.description(), noindex: true }}
+  head={{ theme: false, pathname: page.url.pathname, title: `${status} · ${config.title()}`, description: config.description(), noindex: true }}
   path={page.url.pathname}
-  nav={chrome.nav}
+  nav={{ ...chrome.nav, menu: navMenu }}
   footer={chrome.footer}
   nav-end={navEnd}
 >
@@ -70,9 +72,9 @@
         {#snippet actions()}
           {#if retryable}
             <Button onclick={reload}>{error_action_retry()}</Button>
-            <Button href="/" variant="outline">{error_action_home()}</Button>
+            <Button href={homeHref()} variant="outline">{error_action_home()}</Button>
           {:else}
-            <Button href={status === 401 ? "/login" : "/"}>
+            <Button href={status === 401 ? localizeHref("/login") : homeHref()}>
               {status === 401 ? error_action_sign_in() : error_action_home()}
             </Button>
             <Button variant="outline" onclick={back}>{error_action_back()}</Button>

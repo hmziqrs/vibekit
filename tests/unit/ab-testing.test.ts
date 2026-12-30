@@ -11,7 +11,7 @@ import {
   getExperimentVariants,
   recordEvent,
   updateExperiment,
-} from "#lib/server/ab-testing.ts";
+} from "#lib/domains/experiments/ab-testing.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import {
   assignVariantSchema,

@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod/v4";
 
-import { createStripeCoupon, getStripeClient, verifyWebhookSignature } from "#lib/server/billing/stripe.ts";
-import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "#lib/server/billing/stripe-events.ts";
+import { createStripeCoupon, getStripeClient, verifyWebhookSignature } from "./stripe.server.ts";
+import { MAX_STRIPE_RETRIES, processStripeEvent, recordStripeFailure } from "./stripe-events.server.ts";
 import {
   createCoupon,
   createPlan,
@@ -14,13 +14,12 @@ import {
   getStripeEvent,
   updateCoupon,
   updatePlan,
-} from "#lib/server/billing/subscription-service.ts";
+} from "./subscriptions.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { auditLog, invoice } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
-import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError, errorResponse } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
 import type {
@@ -78,7 +77,7 @@ export async function addCoupon(deps: BillingDeps, adminId: string, input: z.inf
       ({ stripeCouponId } = await createStripeCoupon(stripe, input));
     } catch (error) {
       logger.error("Stripe coupon creation failed", { error });
-      throw new ApiError(500, "internal", "Failed to create Stripe coupon");
+      throw new AppError(500, "internal", "Failed to create Stripe coupon");
     }
   }
   const coupon = await createCoupon(db, { ...input, stripeCouponId });
@@ -110,9 +109,9 @@ function refundable(deps: BillingDeps, input: z.infer<typeof refundSchema>) {
   const row = deps.db.select().from(invoice).where(eq(invoice.id, input.invoiceId)).get();
   if (!row) throw new NotFoundError();
   const { stripeInvoiceId } = row;
-  if (!stripeInvoiceId) throw new BadRequestError("Invoice has no Stripe ID — cannot refund");
+  if (!stripeInvoiceId) throw new BadRequestError("Invoice has no Stripe ID, so it cannot be refunded");
   if (row.status === "void") throw new BadRequestError("Invoice already refunded");
-  if (row.status === "draft") throw new BadRequestError("Invoice is a draft — cannot refund");
+  if (row.status === "draft") throw new BadRequestError("Invoice is a draft, so it cannot be refunded");
   if (input.amountInCents && input.amountInCents > row.amountInCents) {
     throw new BadRequestError("Refund amount exceeds invoice total");
   }
@@ -167,7 +166,7 @@ export async function refundInvoice(deps: BillingDeps, adminId: string, input: z
     logger.error("Refund failed", { error });
     const type = (error as { type?: string } | null)?.type ?? "";
     if (!UNKNOWN_OUTCOME.has(type)) leaveRefunding(deps.db, row.id, before);
-    throw new ApiError(500, "internal", "Refund failed");
+    throw new AppError(500, "internal", "Refund failed");
   }
   const full = !amount || amount >= row.amountInCents;
   leaveRefunding(deps.db, row.id, full ? "void" : "paid");
@@ -191,7 +190,7 @@ export async function retryStripeEvent(deps: BillingDeps, adminId: string, id: s
     event = await context.stripe.events.retrieve(record.eventId);
   } catch (error) {
     logger.error("Stripe event retrieval failed", { error });
-    throw new ApiError(502, "upstream_failed", "Stripe did not return the event");
+    throw new AppError(502, "upstream_failed", "Stripe did not return the event");
   }
   try {
     await processStripeEvent(context, event);
@@ -203,22 +202,30 @@ export async function retryStripeEvent(deps: BillingDeps, adminId: string, id: s
   return { message: "Event processed", success: true };
 }
 
-export async function handleStripeWebhook(deps: BillingDeps, request: Request): Promise<Response> {
+export function listInvoices(db: Deps["db"], { limit, offset }: { limit: number; offset: number }): Invoice[] {
+  return db.select().from(invoice).orderBy(desc(invoice.createdAt)).limit(limit).offset(offset).all();
+}
+
+interface SignedEvent {
+  signature: string | null;
+  readBody: () => Promise<string>;
+}
+
+export async function receiveStripeEvent(deps: BillingDeps, { signature, readBody }: SignedEvent) {
   const stripe = getStripeClient(deps.env.STRIPE_SECRET_KEY);
   const webhookSecret = deps.env.stripeWebhookSecret;
-  if (!stripe || !webhookSecret) return errorResponse(503, "unavailable", "Billing not configured");
-  const signature = request.headers.get("stripe-signature");
-  if (!signature) return errorResponse(400, "bad_request", "Missing signature");
-  const body = await request.text();
+  if (!stripe || !webhookSecret) throw new AppError(503, "unavailable", "Billing not configured");
+  if (!signature) throw new BadRequestError("Missing signature");
+  const body = await readBody();
   let event: Awaited<ReturnType<typeof verifyWebhookSignature>>;
   try {
     event = await verifyWebhookSignature(stripe, { body, signature, webhookSecret });
   } catch {
-    return errorResponse(400, "bad_request", "Invalid signature");
+    throw new BadRequestError("Invalid signature");
   }
   try {
     const outcome = await processStripeEvent(eventDeps(deps), event);
-    return Response.json(outcome === "duplicate" ? { duplicate: true, received: true } : { received: true });
+    return outcome === "duplicate" ? { duplicate: true, received: true } : { received: true };
   } catch (error) {
     logger.error("Webhook processing failed", { error });
     try {
@@ -226,6 +233,6 @@ export async function handleStripeWebhook(deps: BillingDeps, request: Request): 
     } catch (recordError) {
       logger.error("Failed to record webhook failure", { error: recordError });
     }
-    return errorResponse(500, "internal", "Webhook processing failed");
+    throw new AppError(500, "internal", "Webhook processing failed");
   }
 }

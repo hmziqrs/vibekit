@@ -1,4 +1,4 @@
-import { publishDue } from "#lib/server/blog/publish-due.server.ts";
+import { publishDue } from "./publish-due.server.ts";
 import type { JobModule } from "#lib/server/jobs/job-module.ts";
 
 const PUBLISH_DUE_JOB = "blog.publish-due";

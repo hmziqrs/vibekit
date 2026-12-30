@@ -43,6 +43,7 @@
 
   import { goto } from "$app/navigation";
   import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import {
     bio as bioValidator,
     displayName as displayNameValidator,
@@ -105,7 +106,7 @@
   function finish(target: string) {
     return run(async () => {
       await post("/api/user/onboarding", onboardingSchema.parse({ completed: true }));
-      await goto(target);
+      await goto(localizeHref(target));
     });
   }
 

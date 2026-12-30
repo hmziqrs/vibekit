@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { user } from "#lib/server/db/tables/index.ts";
-import { detectBanEvasion } from "#lib/server/security/ban-evasion.ts";
+import { detectBanEvasion } from "#lib/domains/auth/ban-evasion.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 function banned(email: string) {

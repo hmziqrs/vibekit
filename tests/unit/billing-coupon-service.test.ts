@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
-import { createStripeCoupon, StripeApiError } from "#lib/server/billing/stripe.ts";
+import { createStripeCoupon, StripeApiError } from "#lib/domains/billing/stripe.server.ts";
 import {
   createCoupon,
   getCouponByCode,
@@ -11,7 +11,7 @@ import {
   redeemCoupon,
   updateCoupon,
   validateCouponForRedemption,
-} from "#lib/server/billing/subscription-service.ts";
+} from "#lib/domains/billing/subscriptions.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { coupon, couponRedemption, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";

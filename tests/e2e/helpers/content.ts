@@ -1,11 +1,11 @@
-import type { APIRequestContext } from "../html-capture";
+import type { APIRequestContext } from "#root/tests/e2e/html-capture.ts";
 import { forwardedAddress } from "./address";
 
-export const CODE_POST = { slug: "code-test", title: "Code Highlighting Test" };
-export const RELATED_POST = { slug: "lifecycle-related", title: "Lifecycle Related" };
-export const UNTAGGED_POST = { slug: "lifecycle-untagged", title: "Lifecycle Untagged" };
+const CODE_POST = { slug: "code-test", title: "Code Highlighting Test" };
+const RELATED_POST = { slug: "lifecycle-related", title: "Lifecycle Related" };
+const UNTAGGED_POST = { slug: "lifecycle-untagged", title: "Lifecycle Untagged" };
 export const DRAG_POST = { slug: "drag-test-post", title: "Drag Reorder Test" };
-export const SERIES = { name: "E2E Series", slug: "e2e-series" };
+const SERIES = { name: "E2E Series", slug: "e2e-series" };
 
 const figureDocument = JSON.stringify({
   type: "doc",

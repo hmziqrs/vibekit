@@ -8,7 +8,7 @@ const sendNotification = mock<(subscription: unknown, payload: string) => Promis
 await mock.module("web-push", () => ({ default: { sendNotification, setVapidDetails: mock() } }));
 
 const { createBroadcast, createNotification, getNotificationPreferences, isEmailEnabled, setNotificationPreference } =
-  await import("#lib/server/notifications.ts");
+  await import("#lib/domains/notifications/notify.server.ts");
 const { configureWebPush } = await import("#lib/server/push.ts");
 
 const database = temporaryDatabase();

@@ -1,7 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
 
 import { notification, user } from "#lib/server/db/tables/index.ts";
-import { createBroadcast, createNotification, getNotificationPreferences } from "#lib/server/notifications.ts";
+import {
+  createBroadcast,
+  createNotification,
+  getNotificationPreferences,
+} from "#lib/domains/notifications/notify.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const database = temporaryDatabase();

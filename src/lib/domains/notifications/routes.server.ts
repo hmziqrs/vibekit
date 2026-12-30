@@ -1,11 +1,10 @@
-import type { z } from "zod/v4";
-
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { ApiError } from "#lib/server/http/errors.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import { notificationPreferenceSchema, pushSubscribeSchema, pushUnsubscribeSchema, readAllSchema } from "./contract.ts";
 import {
@@ -46,13 +45,6 @@ function route(app: ApiApp, { method, path, name, rateLimit }: Definition, handl
 const userOf = ({ req }: RouteContext) => requirePrincipal(req).userId;
 const targetOf = (context: RouteContext) => ({ userId: userOf(context), id: context.params["id"] ?? "" });
 
-function parse<T>(schema: z.ZodType<T>, body: unknown, message = "Validation failed"): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (parsed.success) return parsed.data;
-  const details = parsed.error.issues.map((issue) => ({ message: issue.message, path: issue.path.join(".") }));
-  throw new ApiError(400, "bad_request", message, details);
-}
-
 function mountInbox(app: ApiApp, { db }: Deps): void {
   const rateLimit = rateLimitRule("notifications-list", 60, 60_000);
   route(app, { method: "GET", path: ROOT, name: "notifications.list", rateLimit }, async (context) => {
@@ -87,7 +79,7 @@ function mountChanges(app: ApiApp, { db }: Deps): void {
     app,
     { method: "PATCH", path: `${ROOT}/read-all`, name: "notifications.readAll", rateLimit: mutate },
     (context) => {
-      markAllRead(db, userOf(context), parse(readAllSchema, context.body));
+      markAllRead(db, userOf(context), validated(readAllSchema, context.body));
       return success;
     },
   );
@@ -119,7 +111,7 @@ function mountPreferences(app: ApiApp, { db }: Deps): void {
   }));
   const rateLimit = rateLimitRule("notification-prefs", 10, 60_000);
   route(app, { method: "PATCH", path, name: "notifications.preferences.set", rateLimit }, async (context) => {
-    const input = parse(notificationPreferenceSchema, context.body, "channel, type, and enabled are required");
+    const input = validated(notificationPreferenceSchema, context.body, "channel, type, and enabled are required");
     await setNotificationPreference(db, { ...input, userId: userOf(context) });
     return success;
   });
@@ -131,7 +123,7 @@ function mountSubscriptions(app: ApiApp, { db }: Deps): void {
     app,
     { method: "POST", path: "/api/push/subscribe", name: "push.subscribe", rateLimit: subscribeLimit },
     async (context) => {
-      const input = parse(pushSubscribeSchema, context.body);
+      const input = validated(pushSubscribeSchema, context.body);
       const userAgent = context.req.headers.get("user-agent");
       await subscribeToPush(db, { ...input, userId: userOf(context), ...(userAgent ? { userAgent } : {}) });
       return Response.json(success, { status: 201 });
@@ -142,7 +134,7 @@ function mountSubscriptions(app: ApiApp, { db }: Deps): void {
     app,
     { method: "POST", path: "/api/push/unsubscribe", name: "push.unsubscribe", rateLimit: unsubscribeLimit },
     async (context) => {
-      const { endpoint } = parse(pushUnsubscribeSchema, context.body);
+      const { endpoint } = validated(pushUnsubscribeSchema, context.body);
       await removeOwnSubscription(db, userOf(context), endpoint);
       return success;
     },

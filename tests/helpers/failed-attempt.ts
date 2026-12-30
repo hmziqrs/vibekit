@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { reserveAttempt } from "#lib/server/auth-lockout.ts";
+import { reserveAttempt } from "#lib/domains/auth/lockout.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { loginAttempt } from "#lib/server/db/tables/index.ts";
 

@@ -1,4 +1,4 @@
-import { hasScope, hashKey } from "#lib/server/api-keys.ts";
+import { hasScope, hashKey } from "#lib/domains/api-keys/keys.server.ts";
 import { createApiKeySchema, updateApiKeySchema, API_KEY_SCOPES } from "#lib/validators/api-key.ts";
 import { describe, expect, it } from "bun:test";
 

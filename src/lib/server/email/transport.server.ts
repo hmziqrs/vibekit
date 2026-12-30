@@ -4,18 +4,18 @@ import nodemailer from "nodemailer";
 
 const DEFAULT_FROM_NAME = "Vibekit";
 
-export type SendResult = { ok: true } | { ok: false; responseCode: number };
+type SendResult = { ok: true } | { ok: false; responseCode: number };
 
 export interface MailTransport {
   send(message: MailMessage, signal: AbortSignal): Promise<SendResult>;
 }
 
-export type CreateSmtpConnection = (options: ReturnType<typeof smtpOptions>) => {
+type CreateSmtpConnection = (options: ReturnType<typeof smtpOptions>) => {
   sendMail(mail: object): Promise<unknown>;
   close(): void;
 };
 
-export type MailSettings = Pick<Env, "emailFrom" | "emailReplyTo" | "smtpUrl">;
+type MailSettings = Pick<Env, "emailFrom" | "emailReplyTo" | "smtpUrl">;
 
 export function smtpOptions(smtpUrl: string) {
   const url = new URL(smtpUrl);

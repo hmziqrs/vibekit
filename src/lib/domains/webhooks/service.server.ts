@@ -4,7 +4,7 @@ import type { z } from "zod/v4";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { auditLog, job, webhookEndpoint } from "#lib/server/db/tables/index.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
-import { emitEvent } from "#lib/server/events.ts";
+import { emitEvent } from "./events.server.ts";
 import { enqueue } from "#lib/server/queue/queue.server.ts";
 import {
   createWebhookEndpoint,
@@ -15,16 +15,17 @@ import {
   listWebhookDeliveries,
   sendTestWebhook,
   updateWebhookEndpoint,
-} from "#lib/server/webhooks.ts";
+} from "./delivery.server.ts";
 
 import { WEBHOOK_EVENT_TYPES, type createWebhookEndpointSchema, type updateWebhookEndpointSchema } from "./contract.ts";
 
+export { emitEvent } from "./events.server.ts";
 export {
   listAllDeliveries,
   listWebhookEndpoints,
   processRetryableDeliveries,
   retryWebhookDelivery,
-} from "#lib/server/webhooks.ts";
+} from "./delivery.server.ts";
 
 const RELAY_WINDOW_MS = 86_400_000;
 const RELAY_BATCH = 200;

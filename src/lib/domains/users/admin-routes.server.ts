@@ -1,23 +1,15 @@
-import type { z } from "zod/v4";
-
 import { banUserSchema, updateUserSchema } from "#lib/domains/users/contract.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
+import { validated } from "#lib/server/http/validated.server.ts";
 
 import { banUser, deleteUser, listUsers, unbanUser, updateUser, userDetail } from "./admin-service.server.ts";
 
 const access = "admin";
-
-function validated<Schema extends z.ZodType>(schema: Schema, body: unknown): z.infer<Schema> {
-  const result = schema.safeParse(typeof body === "object" && body !== null ? body : {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
+const fieldsOf = (body: unknown) => (typeof body === "object" && body !== null ? body : {});
 
 function mutation(method: RouteMethod) {
   return routeSecurity(method, { access, rateLimit: rateLimitRule("users-mutate") });
@@ -61,13 +53,13 @@ function mountMutations(app: ApiApp, deps: Deps): void {
   defineRoute(
     app,
     { method: "PATCH", path: "/api/admin/users/:id", name: "users.admin.update", security: mutation("PATCH") },
-    ({ req, params, body }) => updateUser(deps, actionOf(req, params), validated(updateUserSchema, body)),
+    ({ req, params, body }) => updateUser(deps, actionOf(req, params), validated(updateUserSchema, fieldsOf(body))),
   );
   defineRoute(
     app,
     { method: "POST", path: "/api/admin/users/:id/ban", name: "users.admin.ban", security: mutation("POST") },
     async ({ req, params, body }) => {
-      await banUser(deps, actionOf(req, params), validated(banUserSchema, body));
+      await banUser(deps, actionOf(req, params), validated(banUserSchema, fieldsOf(body)));
       return { success: true };
     },
   );

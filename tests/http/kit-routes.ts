@@ -23,7 +23,7 @@ const endpoints = {
   ...(await loadModules<{ POST: Handler }>("src/routes/billing/webhooks/stripe/+server.ts")),
 };
 
-export const actionModules = await loadModules<{ actions?: { default: Handler } }>("src/routes/**/+page.server.ts");
+const actionModules = await loadModules<{ actions?: { default: Handler } }>("src/routes/**/+page.server.ts");
 
 export const ACTION_PATHS = Object.entries(actionModules)
   .filter(([, module]) => module.actions)
@@ -39,7 +39,7 @@ export const ENDPOINT_PATHS = SVELTEKIT_ROUTES.map((route) => ({
   pattern: new RegExp(`^${route.path.replace(":id", "([^/]+)")}$`),
 }));
 
-export interface KitCall {
+interface KitCall {
   response: Response;
   reached: boolean;
 }

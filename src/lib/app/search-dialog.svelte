@@ -57,6 +57,7 @@
     if (trimmed.length < 2) {
       hits = [];
       total = 0;
+      loading = false;
       return;
     }
     loading = true;

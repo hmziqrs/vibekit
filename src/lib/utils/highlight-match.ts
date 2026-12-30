@@ -1,9 +1,12 @@
 import { escapeHtml } from "./escape-html";
 
+const MARK = '<mark class="bg-brand/20 text-foreground rounded-chip px-1">';
+
 export function highlightMatch(text: string, term: string): string {
-  const escaped = escapeHtml(text);
-  if (!term) return escaped;
-  const escapedTerm = escapeHtml(term);
-  const regex = new RegExp(`(${escapedTerm.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)})`, "gi");
-  return escaped.replace(regex, '<mark class="bg-brand/20 text-foreground rounded-chip px-1">$1</mark>');
+  if (!term) return escapeHtml(text);
+  const pattern = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)})`, "gi");
+  return text
+    .split(pattern)
+    .map((part, index) => (index % 2 === 1 ? `${MARK}${escapeHtml(part)}</mark>` : escapeHtml(part)))
+    .join("");
 }

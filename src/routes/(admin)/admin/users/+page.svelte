@@ -24,6 +24,7 @@
   import { admin_users_suspend } from "#lib/paraglide/messages/admin_users_suspend.js";
   import { admin_users_suspended } from "#lib/paraglide/messages/admin_users_suspended.js";
   import { admin_users_title } from "#lib/paraglide/messages/admin_users_title.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import CollectionToolbar from "@hmziqrs/brand-svelte/blocks/app/collection/collection-toolbar.svelte";
   import ConfirmAction from "@hmziqrs/brand-svelte/blocks/app/actions/confirm-action.svelte";
   import RowActions from "@hmziqrs/brand-svelte/blocks/app/table/row-actions.svelte";
@@ -134,7 +135,7 @@
 
 {#snippet cell(user: UserRow, key: string)}
   {#if key === "user"}
-    <a href="/admin/users/{user.id}" class="hover:text-brand-ink block">
+    <a href={localizeHref(`/admin/users/${user.id}`)} class="hover:text-brand-ink block">
       <span class="block font-medium">{user.name || "—"}</span>
       <span class="text-muted-foreground block text-sm">{user.email}</span>
     </a>

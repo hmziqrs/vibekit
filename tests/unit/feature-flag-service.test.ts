@@ -10,7 +10,7 @@ import {
   getFeatureFlag,
   toggleFeatureFlag,
   updateFeatureFlag,
-} from "#lib/server/feature-flags.ts";
+} from "#lib/domains/feature-flags/flags.server.ts";
 import {
   createFeatureFlagSchema,
   evaluateFlagSchema,

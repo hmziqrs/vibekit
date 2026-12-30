@@ -9,6 +9,8 @@ import { VARIANT_WIDTHS, variantObjectKey } from "#lib/server/image-variants.ser
 import type { ListObjectSummary, ListResult, StorageClient } from "#lib/server/services/types.ts";
 import { parseBlobKey } from "#lib/server/storage/blob-key.ts";
 
+export { purgeAbandonedUploads } from "./upload-session.server.ts";
+
 const PRESIGN_SECONDS = 3600;
 const VARIANT_PREFIX = "variants/";
 

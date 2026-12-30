@@ -98,9 +98,18 @@ describe("SQLite search adapter", () => {
   });
 
   it("indexes a batch", async () => {
-    await adapter.indexBatch([document("1", "Doc one"), document("2", "Doc two")]);
+    await adapter.replaceType("blog_post", [document("1", "Doc one"), document("2", "Doc two")]);
 
     expect(rows()).toHaveLength(2);
+  });
+
+  it("keeps the old documents when a batch fails", async () => {
+    await adapter.index(document("old", "kept"));
+    const broken = { ...document("new", "broken"), title: null as unknown as string };
+
+    expect(() => adapter.replaceType("blog_post", [broken])).toThrow();
+
+    expect(await ids("kept")).toEqual(["old"]);
   });
 
   it("deletes a document", async () => {
@@ -112,7 +121,10 @@ describe("SQLite search adapter", () => {
   });
 
   it("applies limit and offset while the total counts every match", async () => {
-    await adapter.indexBatch(["1", "2", "3"].map((id) => document(id, `page ${id}`)));
+    await adapter.replaceType(
+      "blog_post",
+      ["1", "2", "3"].map((id) => document(id, `page ${id}`)),
+    );
 
     const first = await adapter.search("page", { limit: 2 });
     const second = await adapter.search("page", { limit: 2, offset: 2 });

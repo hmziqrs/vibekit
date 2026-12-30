@@ -13,6 +13,7 @@ export default defineSite({
   url: "https://vibekit.link",
   trailingSlash: "never",
   name: "Vibekit",
+  description: "Open-source SvelteKit SaaS starter on Bun.",
   wordmark: "vk",
   theme: { default: "dark" },
   firebase: false,

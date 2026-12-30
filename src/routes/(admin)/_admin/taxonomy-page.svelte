@@ -23,7 +23,7 @@
   import { createQuery } from "@tanstack/svelte-query";
   import type { ZodType } from "zod";
 
-  import { getLocale } from "#lib/paraglide/runtime.js";
+  import { getLocale, localizeHref } from "#lib/paraglide/runtime.js";
 
   import { attempt, confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
   import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
@@ -202,7 +202,7 @@
       title={copy.title} 
       actions={headerActions}
     />
-    <PageTrail crumbs={[{ label: nav_admin_blog(), href: "/admin/blog" }, { label: copy.title }]} />
+    <PageTrail crumbs={[{ label: nav_admin_blog(), href: localizeHref("/admin/blog") }, { label: copy.title }]} />
     {#if formOpen}
       <Card.Root>
         <Card.Header>

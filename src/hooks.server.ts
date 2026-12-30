@@ -20,20 +20,11 @@ import {
 import { authFor } from "#lib/server/http/auth-instance.server.ts";
 import { exceededBodyLimit } from "#lib/server/http/body-limit.server.ts";
 import { allowKitSources, allowKitSourcesInPage } from "#lib/server/http/page-csp.server.ts";
-import { FRAME_OPTIONS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
+import { PAGE_HEADERS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/security-headers.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { startRuntime } from "#src/jobs.server.ts";
 
 const logger = createLogger("server");
-
-const PAGE_HEADERS: Record<string, string> = {
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Resource-Policy": "same-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": FRAME_OPTIONS,
-};
 
 const handleParaglide: Handle = ({ event, resolve }) =>
   paraglideMiddleware(event.request, ({ request, locale }) => {

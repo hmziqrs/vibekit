@@ -31,6 +31,7 @@
   import { highlightMatch } from "#lib/utils/highlight-match.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
   import { pageParam, withParams } from "#src/routes/(app)/url-state.ts";
+  import site from "#lib/site.ts";
 
   const PAGE_SIZE = 20;
   const OWN_ITEMS_IN_ALL = 5;
@@ -116,7 +117,7 @@
 </script>
 
 <svelte:head>
-  <title>{query ? search_page_title_query({ query }) : search_page_title()}</title>
+  <title>{query ? search_page_title_query({ query }) : search_page_title()} · {site.name}</title>
 </svelte:head>
 
 <AppPage>

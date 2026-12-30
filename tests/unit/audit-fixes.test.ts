@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 
 import { createComment } from "#lib/domains/comments/service.server.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
-import { createWebhookEndpoint, listWebhookEndpoints } from "#lib/server/webhooks.ts";
+import { createWebhookEndpoint, listWebhookEndpoints } from "#lib/domains/webhooks/delivery.server.ts";
 import { load } from "#src/routes/(admin)/admin/audit/+page.server.ts";
 
 async function webhook() {

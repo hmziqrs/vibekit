@@ -34,6 +34,7 @@
   import { orgs_leave_failed } from "#lib/paraglide/messages/orgs_leave_failed.js";
   import { orgs_leave_title } from "#lib/paraglide/messages/orgs_leave_title.js";
   import { orgs_load_one_failed } from "#lib/paraglide/messages/orgs_load_one_failed.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Skeleton } from "@hmziqrs/brand-svelte/ui/skeleton";
@@ -180,7 +181,7 @@
     return attempt(async () => {
       await request(`/api/orgs/${orgId}/leave`, orgs_leave_failed(), "POST");
       await queryClient.invalidateQueries({ queryKey: ["organization", orgId] });
-      await goto("/app/organizations");
+      await goto(localizeHref("/app/organizations"));
     }, orgs_leave_failed());
   }
 </script>
@@ -212,7 +213,7 @@
       {#snippet actions()}
         <Tag>{roleLabel(membership.role)}</Tag>
         {#if hasPermission(membership.role as OrgRole, "org.settings.read")}
-          <Button href="/app/organizations/{org.id}/settings" variant="outline">{nav_app_settings()}</Button>
+          <Button href={localizeHref(`/app/organizations/${org.id}/settings`)} variant="outline">{nav_app_settings()}</Button>
         {/if}
         {#if membership.role !== "owner"}
           <Button variant="destructive" onclick={() => (leaveOpen = true)}>{orgs_leave()}</Button>
@@ -223,7 +224,7 @@
         description={org.description || undefined} 
         {actions}
       />
-      <PageTrail crumbs={[{ label: nav_app_organizations(), href: "/app/organizations" }, { label: org.name }]} />
+      <PageTrail crumbs={[{ label: nav_app_organizations(), href: localizeHref("/app/organizations") }, { label: org.name }]} />
       <p class="text-sm text-muted-foreground">
         <bdi dir="ltr">/{org.slug}</bdi> · {orgs_created_on({ date: formatDate(org.createdAt) })}
       </p>

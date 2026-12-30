@@ -1,49 +1,35 @@
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { page } from '$app/state'
-  import { useSession } from '#lib/auth-client.ts'
+  import type { Snippet } from "svelte";
+  import type { HTMLAnchorAttributes } from "svelte/elements";
 
-  interface Props {
-    href: string
-    fallback?: string
-    class?: string
-    children?: import('svelte').Snippet
-    [key: string]: unknown
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { useSession } from "#lib/auth-client.ts";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
+
+  interface Props extends HTMLAnchorAttributes {
+    href: string;
+    fallback?: string;
+    children: Snippet;
   }
 
-  const { href, fallback, class: className, children, ...rest }: Props = $props()
+  const { href, fallback, children, ...rest }: Props = $props();
 
-  const session = useSession()
+  const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
-  const user = $derived(page.data.user ?? $session.data?.user ?? null)
+  const session = useSession();
+  const user = $derived(page.data.user ?? $session.data?.user ?? null);
 
-  function isAuthPage(path: string) {
-    return path === '/login' || path === '/register' || path === '/forgot-password' || path.startsWith('/reset-password')
+  function target(): string {
+    if (user) return AUTH_PAGES.includes(href) ? (fallback ?? "/app") : href;
+    return href.startsWith("/app") || href.startsWith("/admin") ? (fallback ?? "/login") : href;
   }
 
-  function isProtectedPage(path: string) {
-    return path.startsWith('/app') || path.startsWith('/admin')
-  }
-
-  function resolveTarget(): string {
-    if (user) {
-      if (isAuthPage(href)) {
-        return fallback || '/app'
-      }
-    } else {
-      if (isProtectedPage(href)) {
-        return fallback || '/login'
-      }
-    }
-    return href
-  }
-
-  function handleClick(e: MouseEvent) {
-    e.preventDefault()
-    goto(resolveTarget())
+  function open(event: MouseEvent) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    void goto(localizeHref(target()));
   }
 </script>
 
-<a {href} class={className} onclick={handleClick} {...rest}>
-  {@render children?.()}
-</a>
+<a {...rest} href={localizeHref(href)} onclick={open}>{@render children()}</a>

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, spyOn } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 
 import { auditLog, job, user, webhookEndpoint } from "#lib/server/db/tables/index.ts";
-import { emitEvent } from "#lib/server/events.ts";
+import { emitEvent } from "#lib/domains/webhooks/events.server.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();

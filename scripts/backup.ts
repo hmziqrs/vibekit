@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-export const KEPT_BACKUPS = 7;
+const KEPT_BACKUPS = 7;
 
 function prune(backupDir: string): void {
   const backups = readdirSync(backupDir)

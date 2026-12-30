@@ -47,7 +47,7 @@ restore_release() {
 		as_app git reset --keep "$previous_commit"
 		as_app bun install --frozen-lockfile
 	else
-		say "no git checkout: restoring the previous build only"
+		say "no earlier commit on record: restoring the previous build only, source files stay as they are"
 	fi
 	as_app rm -rf build
 	as_app cp -a "$release/build" build
@@ -131,6 +131,7 @@ as_app bun run build
 if [[ -f "$database" ]]; then
 	snapshot="$(as_app env DATABASE_PATH="$database" BACKUP_DIR="$backups/$(date -u +%Y%m%dT%H%M%SZ)-$$" bun --no-env-file scripts/backup.ts)"
 	say "database backed up to $snapshot"
+	prune_deploy_backups || say "old backups were not pruned"
 fi
 
 migrating=1
@@ -139,7 +140,7 @@ as_app env DATABASE_PATH="$database" bun run db:migrate
 systemctl start "$SERVICE"
 healthy
 
-trap - EXIT
+trap 'say "the new release is running, but its copy was not saved"' EXIT
 save_release
-prune_deploy_backups
+trap - EXIT
 say "done"

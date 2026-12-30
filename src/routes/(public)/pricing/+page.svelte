@@ -10,7 +10,6 @@
   import { home_cta_start } from "#lib/paraglide/messages/home_cta_start.js";
   import { pricing_billed_monthly } from "#lib/paraglide/messages/pricing_billed_monthly.js";
   import { pricing_billed_yearly } from "#lib/paraglide/messages/pricing_billed_yearly.js";
-  import { pricing_db_label } from "#lib/paraglide/messages/pricing_db_label.js";
   import { pricing_empty_body } from "#lib/paraglide/messages/pricing_empty_body.js";
   import { pricing_empty_contact } from "#lib/paraglide/messages/pricing_empty_contact.js";
   import { pricing_empty_title } from "#lib/paraglide/messages/pricing_empty_title.js";
@@ -18,6 +17,7 @@
   import { pricing_title } from "#lib/paraglide/messages/pricing_title.js";
   import { pricing_trial_note } from "#lib/paraglide/messages/pricing_trial_note.js";
   import { pricing_year } from "#lib/paraglide/messages/pricing_year.js";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
 
   const { data } = $props();
 
@@ -43,7 +43,7 @@
           note: [plan.trialDays > 0 ? pricing_trial_note({ days: plan.trialDays }) : billed],
           cta: plan.priceInCents === 0 ? home_cta_start() : billing_pricing_get_started(),
           act: billing_pricing_get_started(),
-          href: "/register",
+          href: localizeHref("/register"),
           items: plan.features,
         },
       };
@@ -51,7 +51,7 @@
   );
 </script>
 
-<SitePage title={pricing_title()} note={pricing_db_label()}>
+<SitePage title={pricing_title()}>
   {#if tiers.length > 0}
     <h2 class="sr-only">{pricing_plans_title()}</h2>
     <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -62,7 +62,7 @@
   {:else}
     <StatusPanel as="h2" title={pricing_empty_title()} lede={pricing_empty_body()}>
       {#snippet actions()}
-        <Button href="/contact">{pricing_empty_contact()}</Button>
+        <Button href={localizeHref("/contact")}>{pricing_empty_contact()}</Button>
       {/snippet}
     </StatusPanel>
   {/if}

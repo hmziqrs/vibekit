@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { jobs } from "#lib/domains/webhooks/jobs.server.ts";
 import { API_KEY_SCOPES } from "#lib/validators/api-key.ts";
 import { webhookDelivery, webhookEndpoint } from "#lib/server/db/tables/index.ts";
-import { processRetryableDeliveries } from "#lib/server/webhooks.ts";
+import { processRetryableDeliveries } from "#lib/domains/webhooks/delivery.server.ts";
 
 const owner = createUser();
 const PAST = () => new Date(Date.now() - 1000);

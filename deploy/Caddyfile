@@ -11,6 +11,10 @@ vibekit.link {
 		-Server
 		?Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		?X-Frame-Options "DENY"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		?Cross-Origin-Opener-Policy "same-origin"
 	}
 
 	@unsubscribe {
@@ -19,18 +23,18 @@ vibekit.link {
 	}
 	request_header @unsubscribe Origin https://vibekit.link
 
-	@immutable path /_app/immutable/* *.woff2
-	header @immutable >Cache-Control "public, max-age=31536000, immutable"
+	header /_brand/textures/* ?Cache-Control "public, max-age=31536000, immutable"
 	header *.woff2 >Access-Control-Allow-Origin "*"
 	@images {
-		path *.png *.jpg *.webp *.svg
-		not path /api/* /cdn/*
+		path *.png *.jpg *.webp *.svg *.ico
+		not path /api/* /cdn/* /_app/* /_brand/*
 	}
-	header @images ?Cache-Control "public, max-age=86400, stale-while-revalidate=3600"
+	header @images ?Cache-Control "public, max-age=86400, stale-while-revalidate=604800, stale-if-error=604800"
+	@metadata path /sitemap*.xml /robots.txt /llms.txt /site.webmanifest /openapi.yaml
+	header @metadata ?Cache-Control "public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400"
 	header /blog/feed.xml ?Cache-Control "public, max-age=300, stale-while-revalidate=60"
-	@sitemaps path /sitemap-index.xml /sitemap-0.xml /sitemap-blog.xml
-	header @sitemaps ?Cache-Control "public, max-age=3600"
-	header /openapi.yaml ?Cache-Control "public, max-age=3600"
+	@pages not path /api/* /cdn/* /_app/immutable/* /_brand/* /blog/feed.xml /sitemap*.xml /robots.txt /llms.txt /site.webmanifest /openapi.yaml *.png *.jpg *.webp *.svg *.ico *.woff2
+	header @pages ?Cache-Control "no-cache"
 	header /sw.js >Cache-Control "no-cache"
 
 	reverse_proxy 127.0.0.1:3000 {

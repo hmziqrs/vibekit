@@ -40,6 +40,7 @@
   import { page } from "$app/state";
   import { MAX_READ_IDS } from "#lib/domains/notifications/contract.ts";
   import { formatTimeAgo } from "#lib/notification-utils.ts";
+  import { localizeHref } from "#lib/paraglide/runtime.js";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import { pageParam, setParams, withParams } from "#src/routes/(app)/url-state.ts";
 
@@ -155,7 +156,7 @@
     if (!n.readAt) void markAsRead(n.id);
     const link =
       n.link ?? (n.entityType && n.entityId ? `/${n.entityType.replace("_", "-")}/${n.entityId}` : null);
-    if (link) void goto(link);
+    if (link) void goto(localizeHref(link));
   }
 </script>
 

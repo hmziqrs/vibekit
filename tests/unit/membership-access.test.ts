@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { requireOrg, requireTeam } from "#lib/domains/orgs/access.server.ts";
 import { organization, organizationMember, team, teamMember, user } from "#lib/server/db/tables/index.ts";
 import { ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
-import type { OrgRole, TeamRole } from "#lib/server/permissions.ts";
+import type { OrgRole, TeamRole } from "#lib/permissions.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();

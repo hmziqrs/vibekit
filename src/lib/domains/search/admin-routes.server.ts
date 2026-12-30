@@ -1,18 +1,9 @@
-import type { z } from "zod/v4";
-
 import { deleteSearchIndexSchema, indexDocumentSchema, reindexSchema } from "#lib/domains/search/contract.ts";
 import { reindex } from "#lib/domains/search/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const details = result.error.issues.map(({ message, path }) => ({ message, path: path.map(String).join(".") }));
-  throw new ApiError(400, "bad_request", "Validation failed", details);
-}
+import { validated } from "#lib/server/http/validated.server.ts";
 
 export function mount(app: ApiApp, { db, search }: Deps): ApiApp {
   const route = (method: RouteMethod, path: string, name: string, handler: (context: RouteContext) => unknown) => {
@@ -22,14 +13,14 @@ export function mount(app: ApiApp, { db, search }: Deps): ApiApp {
   };
 
   route("POST", "/index", "index", async ({ body }) => {
-    await search.index(parse(indexDocumentSchema, body));
+    await search.index(validated(indexDocumentSchema, body));
     return { indexed: true };
   });
   route("DELETE", "/index", "remove", async ({ body }) => {
-    const { entityId, entityType } = parse(deleteSearchIndexSchema, body);
+    const { entityId, entityType } = validated(deleteSearchIndexSchema, body);
     await search.delete(entityId, entityType);
     return { deleted: true };
   });
-  route("POST", "/reindex", "reindex", ({ body }) => reindex(db, parse(reindexSchema, body).entityType));
+  route("POST", "/reindex", "reindex", ({ body }) => reindex(db, validated(reindexSchema, body).entityType));
   return app;
 }

@@ -16,6 +16,5 @@
     "**/build": true,
     "**/node_modules": true,
     "**/.claude": true
-  },
-  "typescript.tsdk": "node_modules/typescript/lib"
+  }
 }

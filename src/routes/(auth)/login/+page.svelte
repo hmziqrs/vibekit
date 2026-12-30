@@ -25,7 +25,7 @@
   let { data }: PageProps = $props();
 
   const session = useSession();
-  const callbackURL = $derived(safeNext(page.url.searchParams.get("next")));
+  const callbackURL = $derived(localizeHref(safeNext(page.url.searchParams.get("next"))));
 
   let result = $state<FormResult>();
   let pending = $state(false);

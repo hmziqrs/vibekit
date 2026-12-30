@@ -1,13 +1,13 @@
-import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, isNotNull, lt, notInArray } from "drizzle-orm";
 
 import { writeAuditLog } from "#lib/server/audit.ts";
-import { blocksOrganizationRemoval } from "#lib/server/billing/subscription-service.ts";
+import { blocksOrganizationRemoval } from "#lib/domains/billing/service.server.ts";
 import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { organization, organizationMember, subscription, team, teamMember, user } from "#lib/server/db/tables/index.ts";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
-import { createNotification } from "#lib/server/notifications.ts";
-import { getRoleLevel } from "#lib/server/permissions.ts";
+import { createNotification } from "#lib/domains/notifications/service.server.ts";
+import { getRoleLevel } from "#lib/permissions.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
 import type { OrgContext } from "./access.server.ts";
@@ -306,4 +306,24 @@ export async function transferOwnership(db: Db, { org, userId }: OrgContext, new
     type: "success",
     userId: newOwnerId,
   });
+}
+
+export function purgeDeletedOrganizations(db: Db, cutoff: Date): number {
+  return transact(db, (tx) => {
+    const subscribed = tx
+      .select({ id: subscription.organizationId })
+      .from(subscription)
+      .where(and(isNotNull(subscription.organizationId), blocksOrganizationRemoval()));
+    return tx
+      .delete(organization)
+      .where(
+        and(
+          isNotNull(organization.deletedAt),
+          lt(organization.deletedAt, cutoff),
+          notInArray(organization.id, subscribed),
+        ),
+      )
+      .returning({ id: organization.id })
+      .all();
+  }).length;
 }

@@ -9,10 +9,28 @@ Notable changes to this project. Format: Keep a Changelog.
 - Page views are counted with Firebase Analytics once a visitor accepts. Set `PUBLIC_FIREBASE_CONFIG` to turn it on.
 - The daily cleanup deletes abandoned uploads, and sign-in attempts older than 30 days.
 - MIT licence. The brand kit packages keep their own licence.
+- `/llms.txt`, and links between the English and Urdu versions of each page for search engines.
+- Page titles in the app and the admin area.
 
 ### Changed
 
-- Brand kit 0.5.4.
+- Brand kit 0.7.0, and type checks on TypeScript 7.1.
+- The API reference loads only when its tab opens, from a pinned version.
+- `robots.txt` blocks `/app`, `/admin` and `/api`. The sitemaps list Urdu pages and tag pages, and leave out posts that set a canonical address.
+
+### Fixed
+
+- A missing script file is no longer cached for a year.
+- The page header fits on phones. The phone menu has the log-in link.
+- Search finds the sample post after `bun run db:seed`.
+- Link previews show `&` and quotes as written, and load images with a query string.
+- Posts written in the editor show as formatted text on the blog, in the preview and in search. Before, readers saw the saved JSON.
+- Admin and app pages under `/ur`, and addresses with encoded letters, are checked for sign-in and role like the plain ones. Before, their data could be read without signing in.
+- Links, redirects and the app menus keep the visitor in Urdu.
+- The API key form and the docs list only the scopes that open a route. The API still accepts the blog and teams scopes.
+- Buttons in billing and welcome emails link to the full address.
+- Settings pages say when accounts, passkeys, sessions or activity fail to load.
+- The API reference lists the query parameters the server reads.
 
 ### Removed
 

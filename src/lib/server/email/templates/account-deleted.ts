@@ -47,7 +47,7 @@ After the 30-day retention period, your account and all associated data will be 
     html: renderEmail(
       "Your Account Has Been Deleted",
       bodyHtml,
-      "Your Vibekit account has been deleted — reactivate within 30 days",
+      "Your Vibekit account has been deleted. Reactivate within 30 days",
     ),
     text: bodyText,
   };

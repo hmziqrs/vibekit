@@ -1,7 +1,7 @@
-import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql, lt } from "drizzle-orm";
 
-import { endRotationGrace, hashKey, liveKeyMatching } from "#lib/server/api-keys.ts";
-import { transact, type Db } from "#lib/server/db/client.server.ts";
+import { endRotationGrace, hashKey, liveKeyMatching } from "./keys.server.ts";
+import { transact, type Db, type Transaction } from "#lib/server/db/client.server.ts";
 import { apiKey, apiKeyUsageLog, user } from "#lib/server/db/tables/index.ts";
 import { likeContains } from "#lib/server/escape-like.ts";
 import { uuid } from "#lib/server/uuid.ts";
@@ -15,7 +15,7 @@ export {
   revokeApiKey,
   rotateApiKey,
   updateApiKey,
-} from "#lib/server/api-keys.ts";
+} from "./keys.server.ts";
 
 interface ActiveApiKey {
   id: string;
@@ -126,4 +126,18 @@ export function revokeAnyApiKey(db: Db, id: string): void {
 
 export function deleteAnyApiKey(db: Db, id: string): void {
   db.delete(apiKey).where(eq(apiKey.id, id)).run();
+}
+
+export function deleteUserKeys(tx: Transaction, userId: string): void {
+  tx.delete(apiKey).where(eq(apiKey.userId, userId)).run();
+}
+
+export function purgeExpiredKeys(db: Db, now: Date): number {
+  return transact(db, (tx) =>
+    tx
+      .delete(apiKey)
+      .where(and(isNotNull(apiKey.expiresAt), lt(apiKey.expiresAt, now)))
+      .returning({ id: apiKey.id })
+      .all(),
+  ).length;
 }

@@ -2,7 +2,7 @@ import { createKey, createUser, deps, ORIGIN, send, sessionCookie } from "#root/
 import { describe, expect, it } from "bun:test";
 
 import { uploadAvatar } from "#lib/domains/media/uploads.server.ts";
-import { resolveRedirectUrl } from "#lib/server/billing/stripe.ts";
+import { resolveRedirectUrl } from "#lib/domains/billing/stripe.server.ts";
 import { pushSubscription } from "#lib/server/db/tables/index.ts";
 import { getUserPushSubscriptions } from "#lib/server/push.ts";
 

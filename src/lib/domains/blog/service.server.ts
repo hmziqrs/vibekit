@@ -1,10 +1,12 @@
-import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql, type SQL, isNotNull, lt } from "drizzle-orm";
 
 import { dbCount } from "#lib/server/db/helpers.server.ts";
-import type { Db } from "#lib/server/db/client.server.ts";
+import { type Db, type Transaction, transact } from "#lib/server/db/client.server.ts";
 import { blogPost, blogPostTag, blogTag } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import type { SearchAdapter } from "#lib/server/search/types.ts";
+
+export { publishDue } from "./publish-due.server.ts";
 
 const PAGE_SIZE = 10;
 const SNIPPET_LENGTH = 150;
@@ -74,4 +76,21 @@ export async function searchBlog(search: SearchAdapter, q: string) {
     slug: typeof hit.metadata?.["slug"] === "string" ? hit.metadata["slug"] : "",
     title: hit.title,
   }));
+}
+
+export function countPostView(tx: Transaction, postId: string): void {
+  tx.update(blogPost)
+    .set({ viewCount: sql`${blogPost.viewCount} + 1` })
+    .where(eq(blogPost.id, postId))
+    .run();
+}
+
+export function purgeDeletedPosts(db: Db, cutoff: Date): number {
+  return transact(db, (tx) =>
+    tx
+      .delete(blogPost)
+      .where(and(isNotNull(blogPost.deletedAt), lt(blogPost.deletedAt, cutoff)))
+      .returning({ id: blogPost.id })
+      .all(),
+  ).length;
 }

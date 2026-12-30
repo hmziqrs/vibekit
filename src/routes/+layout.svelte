@@ -15,7 +15,7 @@
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { CHOICES_KEY, acceptConsent, declineConsent, initConsent, onConsentChange } from "#lib/consent.svelte.ts";
   import { pageViewOf } from "#lib/page-view.ts";
-  import { locales } from "#lib/paraglide/runtime.js";
+  import { locales, localizeHref } from "#lib/paraglide/runtime.js";
   import { createQueryClient } from "#lib/query-client.ts";
   import { localeHref } from "#lib/site-chrome.ts";
   import site from "#lib/site.ts";
@@ -41,7 +41,7 @@
   const isPending = $derived(browser && $session.isPending && !page.data.user);
   const isAdmin = $derived(user?.role === "admin");
 
-  async function logout(redirectTo = "/") {
+  async function logout(redirectTo: string) {
     await signOut();
     await invalidate("app:auth");
     await goto(redirectTo);
@@ -71,7 +71,7 @@
   {@render children()}
 </QueryClientProvider>
 {#if PUBLIC_FIREBASE_CONFIG}
-  <ConsentBanner policy="/privacy" storageKey={CHOICES_KEY} onsave={saveConsent} />
+  <ConsentBanner policy={localizeHref("/privacy")} storageKey={CHOICES_KEY} onsave={saveConsent} />
 {/if}
 <Toaster />
 

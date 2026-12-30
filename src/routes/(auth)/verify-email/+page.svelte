@@ -69,7 +69,7 @@
     pending = true;
     try {
       const response = await authClient.sendVerificationEmail({
-        callbackURL: "/verify-email",
+        callbackURL: localizeHref("/verify-email"),
         email: parsed.data.email,
       });
       if (response.error) {
