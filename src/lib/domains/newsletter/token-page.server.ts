@@ -1,4 +1,4 @@
-import { escapeHtml } from "#lib/server/email/templates/base.ts";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 
 export function tokenFormPage(options: { action: string; token: string; title: string; button: string }): Response {
   const action = `${options.action}?token=${encodeURIComponent(options.token)}`;

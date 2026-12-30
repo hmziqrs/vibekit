@@ -1,4 +1,5 @@
-import { escapeHtml, renderEmail, textStyles } from "./base";
+import { renderEmail, textStyles } from "./base";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 
 export interface CommentNotificationData {
   commentAuthorName: string;

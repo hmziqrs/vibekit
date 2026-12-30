@@ -1,4 +1,4 @@
-import { cleanPastedHtml, sanitizeHtml } from "#lib/editor/utils/clean-paste.ts";
+import { cleanPastedHtml, filterPastedTags } from "#lib/editor/utils/clean-paste.ts";
 import { describe, expect, it } from "bun:test";
 
 describe(cleanPastedHtml, () => {
@@ -58,28 +58,28 @@ describe(cleanPastedHtml, () => {
   });
 });
 
-describe(sanitizeHtml, () => {
+describe(filterPastedTags, () => {
   it("strips script tags", () => {
-    expect(sanitizeHtml("<p>Hello</p><script>alert(1)</script>")).toBe("<p>Hello</p>alert(1)");
+    expect(filterPastedTags("<p>Hello</p><script>alert(1)</script>")).toBe("<p>Hello</p>alert(1)");
   });
 
   it("preserves allowed tags", () => {
-    expect(sanitizeHtml("<p><strong>Bold</strong></p>")).toBe("<p><strong>Bold</strong></p>");
+    expect(filterPastedTags("<p><strong>Bold</strong></p>")).toBe("<p><strong>Bold</strong></p>");
   });
 
   it("strips disallowed attributes from links", () => {
-    expect(sanitizeHtml('<a href="https://example.com" onclick="evil()">link</a>')).toBe(
+    expect(filterPastedTags('<a href="https://example.com" onclick="evil()">link</a>')).toBe(
       '<a href="https://example.com">link</a>',
     );
   });
 
   it("preserves allowed attributes on links", () => {
-    expect(sanitizeHtml('<a href="https://example.com" target="_blank" rel="noopener">link</a>')).toBe(
+    expect(filterPastedTags('<a href="https://example.com" target="_blank" rel="noopener">link</a>')).toBe(
       '<a href="https://example.com" target="_blank" rel="noopener">link</a>',
     );
   });
 
   it("strips unknown tags", () => {
-    expect(sanitizeHtml("<p>Hello</p><custom>world</custom>")).toBe("<p>Hello</p>world");
+    expect(filterPastedTags("<p>Hello</p><custom>world</custom>")).toBe("<p>Hello</p>world");
   });
 });

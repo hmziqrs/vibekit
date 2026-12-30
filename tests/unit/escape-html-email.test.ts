@@ -1,4 +1,4 @@
-import { escapeHtml } from "#lib/server/email/templates/base.ts";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("escapeHtml", () => {

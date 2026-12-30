@@ -1,6 +1,6 @@
 import { sanitizeHtml } from "#lib/sanitize-html.ts";
 import { documentHtml } from "#lib/post-body.ts";
-import { escapeHtml, unescapeHtml } from "#lib/utils/escape-html.ts";
+import { unescapeHtml } from "#lib/utils/escape-html.ts";
 import hljs from "highlight.js";
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
@@ -40,4 +40,4 @@ export const renderAndSanitize = (raw: string): string => finish(renderMarkdown(
 
 export const renderPost = (body: string): string => finish(documentHtml(body) ?? renderMarkdown(body));
 
-export { escapeHtml, highlightCodeBlocks };
+export { highlightCodeBlocks };

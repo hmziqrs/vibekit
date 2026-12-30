@@ -1,4 +1,5 @@
-import { escapeHtml, renderEmail, textStyles } from "./base";
+import { renderEmail, textStyles } from "./base";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 
 export function renderEmailVerification(verifyUrl: string, userName?: string): { html: string; text: string } {
   const greeting = userName ? escapeHtml(userName) : "there";
