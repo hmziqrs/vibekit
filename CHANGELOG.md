@@ -26,6 +26,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
 - Link previews show `&` and quotes as written, and load images with a query string.
+- `deploy/deploy.sh` keeps the live database when the backup cannot be copied back.
 - Form errors and refused sign-ins under `/ur` are in Urdu.
 - The two-factor settings say when the status fails to load. Before, they offered to turn it on again.
 - Posts written in the editor show as formatted text on the blog, in the preview and in search. Before, readers saw the saved JSON.
