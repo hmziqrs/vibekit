@@ -24,13 +24,14 @@ import { terms_title_accent } from "#lib/paraglide/messages/terms_title_accent.j
 import { terms_title_start } from "#lib/paraglide/messages/terms_title_start.js";
 import { waitlist_description } from "#lib/paraglide/messages/waitlist_description.js";
 import { waitlist_title } from "#lib/paraglide/messages/waitlist_title.js";
-import type { Locale } from "#lib/paraglide/runtime.js";
+import { baseLocale, locales, type Locale } from "#lib/paraglide/runtime.js";
 
 interface PublicPage {
   path: string;
   changefreq: "weekly" | "monthly" | "yearly";
   priority: number;
   meta: (options?: { locale: Locale }) => [title: string, description: string];
+  twin?: readonly Locale[];
 }
 
 export const PUBLIC_PAGES: PublicPage[] = [
@@ -66,18 +67,21 @@ export const PUBLIC_PAGES: PublicPage[] = [
   },
   {
     path: "/docs/automation",
+    twin: locales,
     changefreq: "monthly",
     priority: 0.5,
     meta: (options) => [automation_meta_title({}, options), automation_meta_description({}, options)],
   },
   {
     path: "/about",
+    twin: locales,
     changefreq: "monthly",
     priority: 0.5,
     meta: (options) => [about_meta_title({}, options), about_meta_description({}, options)],
   },
   {
     path: "/changelog",
+    twin: [baseLocale],
     changefreq: "monthly",
     priority: 0.4,
     meta: (options) => [changelog_title({}, options), changelog_meta_description({}, options)],
@@ -96,6 +100,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   },
   {
     path: "/privacy",
+    twin: locales,
     changefreq: "yearly",
     priority: 0.2,
     meta: (options) => [
@@ -105,6 +110,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   },
   {
     path: "/terms",
+    twin: locales,
     changefreq: "yearly",
     priority: 0.2,
     meta: (options) => [

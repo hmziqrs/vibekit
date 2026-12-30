@@ -11,6 +11,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - MIT licence. The brand kit packages keep their own licence.
 - `/llms.txt`, and links between the English and Urdu versions of each page for search engines.
 - Page titles in the app and the admin area.
+- Markdown and plain-text copies of blog posts and of the terms, privacy, about, changelog and automation pages. Add `.md` or `.txt` to the address.
 
 ### Changed
 

@@ -10,6 +10,19 @@ const PAGE_SIZE = 10;
 
 export const published = and(eq(blogPost.status, "published"), isNull(blogPost.deletedAt));
 
+export function publishedPost(db: Db, slug: string) {
+  return db
+    .select({
+      contentBody: blogPost.contentBody,
+      excerpt: blogPost.excerpt,
+      slug: blogPost.slug,
+      title: blogPost.title,
+    })
+    .from(blogPost)
+    .where(and(eq(blogPost.slug, slug), published))
+    .get();
+}
+
 export function pageNumber(url: URL): number {
   const page = Number(url.searchParams.get("page") ?? "1");
   return Number.isInteger(page) && page > 0 ? page : 1;

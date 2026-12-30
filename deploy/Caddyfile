@@ -17,6 +17,11 @@ vibekit.link {
 		?Cross-Origin-Opener-Policy "same-origin"
 	}
 
+	header {
+		match header Content-Type text/markdown
+		Content-Type "text/markdown; charset=utf-8"
+	}
+
 	@unsubscribe {
 		method POST
 		path /api/newsletter/unsubscribe
