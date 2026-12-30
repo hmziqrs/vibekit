@@ -39,6 +39,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { MAX_READ_IDS } from "#lib/domains/notifications/contract.ts";
+  import { notificationText } from "#lib/domains/notifications/notification-text.ts";
   import { formatTimeAgo } from "#lib/notification-utils.ts";
   import { localizeHref } from "#lib/paraglide/runtime.js";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
@@ -51,6 +52,7 @@
     entityType: string | null;
     id: string;
     link: string | null;
+    metadata: string | null;
     readAt: string | null;
     title: string;
     type: "error" | "info" | "success" | "warning";
@@ -225,6 +227,7 @@
     {:else}
       <ul class="flex flex-col divide-y divide-border rounded-card border border-border">
         {#each filtered as n (n.id)}
+          {const text = $derived(notificationText(n))}
           <li class="flex items-start gap-3 p-4">
             <Checkbox
               checked={selectedIds.includes(n.id)}
@@ -233,11 +236,11 @@
             />
             <button type="button" class="min-w-0 flex-1 text-start" onclick={() => open(n)}>
               <span class="flex flex-wrap items-center gap-2">
-                <span class={n.readAt ? "text-sm text-muted-foreground" : "text-sm font-medium"}>{n.title}</span>
+                <span class={n.readAt ? "text-sm text-muted-foreground" : "text-sm font-medium"}><bdi>{text.title}</bdi></span>
                 <Tag tone={typeTone(n.type)}>{typeLabel(n.type)}</Tag>
               </span>
-              {#if n.body}
-                <span class="mt-1 block text-sm text-muted-foreground">{n.body}</span>
+              {#if text.body}
+                <span class="mt-1 block text-sm text-muted-foreground"><bdi>{text.body}</bdi></span>
               {/if}
               <span class="mt-1 block text-xs text-muted-foreground">{formatTimeAgo(n.createdAt)}</span>
             </button>

@@ -40,3 +40,17 @@ export const readAllSchema = z.object({
 export const NOTIFICATION_TYPES = ["info", "success", "warning", "error"] as const;
 
 export const MAX_BULK_DELETE = 100;
+
+const role = z.enum(["owner", "admin", "member", "viewer"]);
+const inOrganization = z.object({ organization: z.string() });
+
+export const notificationContentSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("org_role_changed"), params: inOrganization.extend({ from: role, to: role }) }),
+  z.object({ kind: z.literal("org_member_removed"), params: inOrganization }),
+  z.object({ kind: z.literal("org_ownership_transferred"), params: inOrganization }),
+  z.object({ kind: z.literal("org_invitation_accepted"), params: inOrganization.extend({ name: z.string() }) }),
+  z.object({ kind: z.literal("comment_new"), params: z.object({ post: z.string() }) }),
+  z.object({ kind: z.literal("comment_approved") }),
+]);
+
+export type NotificationContent = z.infer<typeof notificationContentSchema>;

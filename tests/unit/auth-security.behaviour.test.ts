@@ -213,7 +213,7 @@ describe("security alert emails", () => {
 
   it.each([
     ["account_locked", "Your account was locked"],
-    ["new_device", "A new device signed in"],
+    ["new_device", "A new device logged in"],
     ["password_change", "Your password was changed"],
     ["two_factor_change", "Two-factor authentication settings were changed"],
   ] satisfies [SecurityAlertData["eventType"], string][])("renders the %s alert", (eventType, sentence) => {

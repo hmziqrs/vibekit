@@ -1,4 +1,9 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "brandkit_kit_footer_follow_rss": "Follow the {#rss}RSS feed{/rss}"
+  "brandkit_kit_footer_follow_rss": "Follow the {#rss}RSS feed{/rss}",
+  "brandkit_auth_already_account": "Already have an account? {#signIn}Log in{/signIn}",
+  "brandkit_auth_password_changed_line": "Use the new one next time you log in.",
+  "brandkit_auth_remembered_password": "Remembered your password? {#signIn}Log in{/signIn}",
+  "brandkit_auth_sign_in": "Log in",
+  "brandkit_auth_signing_in": "Logging in…"
 }

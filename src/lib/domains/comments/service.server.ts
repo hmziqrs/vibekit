@@ -14,6 +14,7 @@ import { blogPost, comment, user } from "#lib/server/db/tables/index.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
 import { BadRequestError, ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
+import type { NotificationContent } from "#lib/domains/notifications/contract.ts";
 import { createNotification, isEmailEnabled } from "#lib/domains/notifications/service.server.ts";
 import { deindexEntity, indexComment } from "#lib/server/search/indexer.ts";
 import type { EmailClient } from "#lib/server/services/types.ts";
@@ -118,6 +119,7 @@ async function notifyPostAuthor(
       body: `New comment on "${post.title}"`,
       entityId: note.commentId,
       entityType: "comment",
+      metadata: { kind: "comment_new", params: { post: post.title } } satisfies NotificationContent,
       title: "New comment on your post",
       type: "info",
       userId: post.authorId,
@@ -331,6 +333,7 @@ export async function moderateComment(
       body: "Your comment has been approved",
       entityId: id,
       entityType: "comment",
+      metadata: { kind: "comment_approved" } satisfies NotificationContent,
       title: "Comment approved",
       type: "success",
       userId: existing.authorId,

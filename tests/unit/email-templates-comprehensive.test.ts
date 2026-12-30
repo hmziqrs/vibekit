@@ -80,7 +80,7 @@ describe("renderEmail", () => {
   it("includes the Vibekit brand footer", () => {
     const html = renderEmail("Title", "<p>X</p>");
     expect(html).toContain("Vibekit");
-    expect(html).toContain("SvelteKit SaaS Boilerplate");
+    expect(html).toContain("SvelteKit SaaS starter");
   });
 
   it("includes responsive viewport meta tag", () => {

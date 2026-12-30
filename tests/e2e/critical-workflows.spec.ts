@@ -290,7 +290,7 @@ test.describe("settings page", () => {
   });
 
   test("shows security activity entries", async () => {
-    await expect(authedPage.getByText("Sign In").first()).toBeVisible();
+    await expect(authedPage.getByText("Login").first()).toBeVisible();
   });
 
   test("passkey section has add button", async () => {

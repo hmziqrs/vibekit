@@ -214,7 +214,7 @@ describe("oauth error page", () => {
     unmount = mountError({});
 
     expect(pageText()).toContain("Authentication Error");
-    expect(pageText()).toContain("Sign-in failed");
+    expect(pageText()).toContain("Login failed");
   });
 
   it("links back to the login page", () => {

@@ -20,7 +20,7 @@ export async function login(page: Page, credentials: Credentials, next = "/app/d
 export async function submitLoginForm(page: Page, { email, password }: Credentials): Promise<void> {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { exact: true, name: "Sign in" }).click();
+  await page.getByRole("button", { exact: true, name: "Log in" }).click();
 }
 
 export async function loginThroughForm(page: Page, credentials: Credentials): Promise<void> {

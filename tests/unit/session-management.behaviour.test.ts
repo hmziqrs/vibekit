@@ -108,7 +108,7 @@ describe("sessions in settings", () => {
     const account = await accountOnTwoDevices();
     await openSettings(account.browser);
 
-    click("Sign out all others");
+    click("Log out all others");
     await until(() => sessionsOf(account.id).length === 1, "the other sessions to go");
 
     expect(await account.browser.sessionUser()).not.toBeNull();
@@ -128,7 +128,7 @@ describe("sessions in settings", () => {
 
     await openSettings(account.browser);
 
-    expect(buttons("Sign out all others")).toHaveLength(0);
+    expect(buttons("Log out all others")).toHaveLength(0);
   });
 
   it("offers a sign out button on every session but the current one", async () => {

@@ -15,7 +15,7 @@ describe("renderSecurityAlert", () => {
 
   it("includes event description in html for new_device", () => {
     const result = renderSecurityAlert(baseData);
-    expect(result.html).toContain("A new device signed in to your account.");
+    expect(result.html).toContain("A new device logged in to your account.");
   });
 
   it("includes event description in html for account_locked", () => {
@@ -99,7 +99,7 @@ describe("renderSecurityAlert", () => {
 
   it("uses correct subject for each event type", () => {
     const newDevice = renderSecurityAlert({ ...baseData, eventType: "new_device" });
-    expect(newDevice.html).toContain("Security alert: New device sign-in");
+    expect(newDevice.html).toContain("Security alert: New device login");
 
     const locked = renderSecurityAlert({ ...baseData, eventType: "account_locked" });
     expect(locked.html).toContain("Security alert: Account locked");

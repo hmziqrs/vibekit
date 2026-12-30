@@ -12,15 +12,15 @@ export interface SecurityAlertData {
 type EventType = SecurityAlertData["eventType"];
 
 const DESCRIPTIONS: Record<EventType, string> = {
-  account_locked: "Your account was locked due to multiple failed sign-in attempts.",
-  new_device: "A new device signed in to your account.",
+  account_locked: "Your account was locked due to multiple failed login attempts.",
+  new_device: "A new device logged in to your account.",
   password_change: "Your password was changed.",
   two_factor_change: "Two-factor authentication settings were changed on your account.",
 };
 
 const SUBJECTS: Record<EventType, string> = {
   account_locked: "Security alert: Account locked",
-  new_device: "Security alert: New device sign-in",
+  new_device: "Security alert: New device login",
   password_change: "Security alert: Password changed",
   two_factor_change: "Security alert: 2FA settings changed",
 };
