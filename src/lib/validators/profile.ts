@@ -1,12 +1,16 @@
 import { z } from "zod/v4";
 
+import { validation_bio_long } from "#lib/paraglide/messages/validation_bio_long.js";
+import { validation_password_required } from "#lib/paraglide/messages/validation_password_required.js";
+import { validation_timezone_invalid } from "#lib/paraglide/messages/validation_timezone_invalid.js";
+
 import { displayName, email, name } from "./common";
 
 export { displayName };
 
-export const bio = z.string().max(500, "Bio must be at most 500 characters").optional().nullable();
+export const bio = z.string().max(500, { error: validation_bio_long }).optional().nullable();
 
-export const timezone = z.string().max(50, "Invalid timezone").optional().nullable();
+export const timezone = z.string().max(50, { error: validation_timezone_invalid }).optional().nullable();
 
 export const updateProfileSchema = z.object({
   bio,
@@ -26,7 +30,7 @@ export const onboardingSchema = z.object({
 
 export const reactivateAccountSchema = z.object({
   email,
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, { error: validation_password_required }),
 });
 
 export const notificationPreferenceSchema = z.object({

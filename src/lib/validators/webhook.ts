@@ -1,5 +1,8 @@
 import { z } from "zod/v4";
 
+import { validation_event_required } from "#lib/paraglide/messages/validation_event_required.js";
+import { validation_webhook_url } from "#lib/paraglide/messages/validation_webhook_url.js";
+
 export const WEBHOOK_EVENT_TYPES = [
   "*",
   "account.export",
@@ -98,22 +101,13 @@ function isValidWebhookUrl(val: string): boolean {
 
 export const createWebhookEndpointSchema = z.object({
   description: z.string().trim().max(200).optional(),
-  events: z.array(z.enum(WEBHOOK_EVENT_TYPES)).min(1, "Select at least one event").max(50),
-  url: z
-    .string()
-    .trim()
-    .url()
-    .refine(isValidWebhookUrl, "URL must use HTTPS and not target private/internal addresses"),
+  events: z.array(z.enum(WEBHOOK_EVENT_TYPES)).min(1, { error: validation_event_required }).max(50),
+  url: z.string().trim().url().refine(isValidWebhookUrl, { error: validation_webhook_url }),
 });
 
 export const updateWebhookEndpointSchema = z.object({
   active: z.boolean().optional(),
   description: z.string().trim().max(200).optional(),
   events: z.array(z.enum(WEBHOOK_EVENT_TYPES)).min(1).max(50).optional(),
-  url: z
-    .string()
-    .trim()
-    .url()
-    .refine(isValidWebhookUrl, "URL must use HTTPS and not target private/internal addresses")
-    .optional(),
+  url: z.string().trim().url().refine(isValidWebhookUrl, { error: validation_webhook_url }).optional(),
 });

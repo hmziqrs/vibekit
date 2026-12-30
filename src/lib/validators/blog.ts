@@ -1,5 +1,13 @@
 import { z } from "zod/v4";
 
+import { validation_content_long } from "#lib/paraglide/messages/validation_content_long.js";
+import { validation_excerpt_long } from "#lib/paraglide/messages/validation_excerpt_long.js";
+import { validation_name_required } from "#lib/paraglide/messages/validation_name_required.js";
+import { validation_tag_name_required } from "#lib/paraglide/messages/validation_tag_name_required.js";
+import { validation_title_long } from "#lib/paraglide/messages/validation_title_long.js";
+import { validation_title_required } from "#lib/paraglide/messages/validation_title_required.js";
+import { validation_url_invalid } from "#lib/paraglide/messages/validation_url_invalid.js";
+
 import { slug } from "./common";
 
 const urlOrPath = z
@@ -9,16 +17,16 @@ const urlOrPath = z
       if (v.startsWith("/")) return true;
       return URL.canParse(v);
     },
-    { message: "Invalid URL" },
+    { error: validation_url_invalid },
   )
   .optional()
   .nullable();
 
 export const createPostSchema = z.object({
-  canonicalUrl: z.string().url("Invalid URL").optional().nullable(),
-  contentBody: z.string().max(100_000, "Content is too long").optional().nullable(),
+  canonicalUrl: z.string().url({ error: validation_url_invalid }).optional().nullable(),
+  contentBody: z.string().max(100_000, { error: validation_content_long }).optional().nullable(),
   coverImageUrl: urlOrPath,
-  excerpt: z.string().max(500, "Excerpt is too long").trim().optional().nullable(),
+  excerpt: z.string().max(500, { error: validation_excerpt_long }).trim().optional().nullable(),
   ogImageUrl: urlOrPath,
   sectionId: z.string().min(1).max(200).optional().nullable(),
   seoDescription: z.string().max(500).trim().optional().nullable(),
@@ -27,7 +35,7 @@ export const createPostSchema = z.object({
   slug,
   status: z.enum(["draft", "published", "archived", "scheduled"]).default("draft"),
   tagIds: z.array(z.string().min(1).max(200)).optional(),
-  title: z.string().trim().min(1, "Title is required").max(200, "Title is too long"),
+  title: z.string().trim().min(1, { error: validation_title_required }).max(200, { error: validation_title_long }),
 });
 
 export const updatePostSchema = z.object({
@@ -60,7 +68,7 @@ export const updatePostSchema = z.object({
 export const createSeriesSchema = z.object({
   coverImageUrl: z.string().url().optional().nullable(),
   description: z.string().max(1000).trim().optional().nullable(),
-  name: z.string().trim().min(1, "Name is required").max(200),
+  name: z.string().trim().min(1, { error: validation_name_required }).max(200),
   slug,
 });
 
@@ -73,24 +81,24 @@ export const updateSeriesSchema = z.object({
 
 export const createSectionSchema = z.object({
   description: z.string().max(1000).trim().optional().nullable(),
-  name: z.string().trim().min(1, "Name is required").max(200),
+  name: z.string().trim().min(1, { error: validation_name_required }).max(200),
   slug,
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
 export const updateSectionSchema = z.object({
   description: z.string().max(1000).trim().optional().nullable(),
-  name: z.string().trim().min(1, "Name is required").max(200).optional(),
+  name: z.string().trim().min(1, { error: validation_name_required }).max(200).optional(),
   slug: slug.optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
 export const createTagSchema = z.object({
-  name: z.string().trim().min(1, "Tag name is required").max(100),
+  name: z.string().trim().min(1, { error: validation_tag_name_required }).max(100),
 });
 
 export const updateTagSchema = z.object({
-  name: z.string().trim().min(1, "Tag name is required").max(100),
+  name: z.string().trim().min(1, { error: validation_tag_name_required }).max(100),
 });
 
 export const bulkActionSchema = z.object({

@@ -9,6 +9,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - Page views are counted with Firebase Analytics once a visitor accepts. Set `PUBLIC_FIREBASE_CONFIG` to turn it on.
 - The daily cleanup deletes abandoned uploads, and sign-in attempts older than 30 days.
 - MIT licence. The brand kit packages keep their own licence.
+- `/feed.xml` leads to the blog feed.
 - `/llms.txt`, and links between the English and Urdu versions of each page for search engines.
 - Page titles in the app and the admin area.
 
@@ -24,6 +25,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
 - Link previews show `&` and quotes as written, and load images with a query string.
+- Form errors under `/ur` are in Urdu.
 - Posts written in the editor show as formatted text on the blog, in the preview and in search. Before, readers saw the saved JSON.
 - Admin and app pages under `/ur`, and addresses with encoded letters, are checked for sign-in and role like the plain ones. Before, their data could be read without signing in.
 - Links, redirects and the app menus keep the visitor in Urdu.

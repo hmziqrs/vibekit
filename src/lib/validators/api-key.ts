@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
 
+import { validation_scope_required } from "#lib/paraglide/messages/validation_scope_required.js";
+
 export const API_KEY_SCOPES = [
   "admin",
   "delete:items",
@@ -21,7 +23,7 @@ export const createApiKeySchema = z.object({
   expiresAt: z.number().int().positive().optional(),
   name: z.string().trim().min(1).max(100),
   rateLimit: z.number().int().min(1).max(10_000).optional(),
-  scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, "At least one scope is required").max(20),
+  scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, { error: validation_scope_required }).max(20),
 });
 
 export const updateApiKeySchema = z.object({
