@@ -1,31 +1,24 @@
 import { buildIco, webManifest } from "@hmziqrs/brand-core/icon-pack";
-import { color, readTheme, svgPaint, toHex } from "@hmziqrs/brand-core/color";
+import { color, svgPaint, toHex } from "@hmziqrs/brand-core/color";
 import { logoDefaults } from "@hmziqrs/brand-core/logo";
-import { ogCardFor, ogPathFor, renderOgPng, signedSiteFor } from "@hmziqrs/brand-core/og";
+import { ogPathFor } from "@hmziqrs/brand-core/og";
 import { Resvg } from "@resvg/resvg-js";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import opentype from "opentype.js";
 
+import { fontPath, OG_SYMBOL, ogTheme, renderCard } from "#lib/domains/site-index/og.server.ts";
 import site from "#lib/site.ts";
 
-const require = createRequire(import.meta.url);
 const root = join(import.meta.dir, "..");
 const output = join(root, "static");
 const TILE = 512;
-const SYMBOL = "vk";
-
-const corePath = (path: string): string => require.resolve(`@hmziqrs/brand-core/${path}`);
-const fontPath = (weight: number): string => corePath(`assets/fonts/onest-latin-${weight}-normal.ttf`);
-
-const css = await Promise.all(["palette.css", "system.css"].map((name) => Bun.file(corePath(name)).text()));
-const theme = readTheme(css.join("\n")).dark;
+const theme = await ogTheme();
 const paint = (token: string): string => svgPaint(color(theme, token === "current" ? "foreground" : token));
 const hex = (token: string): string => toHex(color(theme, token).rgb);
 const font = opentype.parse(await Bun.file(fontPath(logoDefaults.weight)).arrayBuffer());
 
 function monogram(fontSize: number): { width: number; top: number; bottom: number; svg: string } {
-  const run = font.getPath(SYMBOL, 0, 0, fontSize, {
+  const run = font.getPath(OG_SYMBOL, 0, 0, fontSize, {
     kerning: true,
     letterSpacing: logoDefaults.tracking,
   });
@@ -105,15 +98,7 @@ const pages = [
   { path: "/changelog", title: "Changelog" },
 ];
 
-const renderer = {
-  Resvg,
-  fontFiles: [400, 500, 600].map(fontPath),
-  color,
-  svgPaint,
-};
-const signed = { ...signedSiteFor(site), symbol: SYMBOL };
-
 for (const page of pages) {
   const target = join(output, ogPathFor(page.path));
-  await Bun.write(target, renderOgPng(renderer, theme, signed, ogCardFor(page, site)));
+  await Bun.write(target, await renderCard(page));
 }

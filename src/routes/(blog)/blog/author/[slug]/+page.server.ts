@@ -31,10 +31,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   if (slug === author.id && !author.profileSlug && list.total === 0) error(404);
 
   const name = author.displayName ?? author.userName;
+  const handle = author.profileSlug ?? author.id;
+  const title = blog_author_meta_title({ name });
   return {
     ...list,
     page,
-    author: { bio: author.bio, image: author.image, name, handle: author.profileSlug ?? author.id },
-    head: pageHead(blog_author_meta_title({ name }), blog_author_meta_description({ name }), "/blog"),
+    author: { bio: author.bio, image: author.image, name, handle },
+    head: pageHead(title, blog_author_meta_description({ name }), `/blog/author/${handle}`),
   };
 };
