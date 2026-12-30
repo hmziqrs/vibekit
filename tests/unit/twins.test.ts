@@ -65,6 +65,7 @@ describe("blog post twins", () => {
         "**Bold**",
         "---",
         "More from Vibekit",
+        "- [Vibekit](https://vibekit.link/)",
       ),
     );
   });
@@ -78,6 +79,7 @@ describe("blog post twins", () => {
         "**a \\* b \\* c**",
         "---",
         "More from Vibekit",
+        "- [Vibekit](https://vibekit.link/)",
       ),
     );
   });
@@ -85,9 +87,11 @@ describe("blog post twins", () => {
   it("serves plain text with the punctuation the author typed", async () => {
     const response = await post(postText, "edited");
     expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await response.text()).toBe("Tides\nTide_table\n\na * b * c\n\nMore from Vibekit\n");
+    expect(await response.text()).toBe(
+      "Tides\nTide_table\n\na * b * c\n\nMore from Vibekit\nVibekit (https://vibekit.link/)\n",
+    );
     expect(await (await post(postText, "written")).text()).toBe(
-      "Harbour *lights*\n\n- At night\n\nBold\n\nMore from Vibekit\n",
+      "Harbour *lights*\n\n- At night\n\nBold\n\nMore from Vibekit\nVibekit (https://vibekit.link/)\n",
     );
   });
 
@@ -150,6 +154,7 @@ describe("text page twins", () => {
         terms_contact_body(),
         "---",
         "More from Vibekit",
+        "- [Vibekit](https://vibekit.link/)",
       ),
     );
   });
@@ -176,6 +181,7 @@ describe("text page twins", () => {
         changelog.slice(changelog.indexOf("## [0.")).trim(),
         "---",
         "More from Vibekit",
+        "- [Vibekit](https://vibekit.link/)",
       ),
     );
   });

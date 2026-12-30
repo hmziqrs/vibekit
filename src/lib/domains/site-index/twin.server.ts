@@ -18,7 +18,8 @@ interface Delivery {
 }
 
 export function twinResponse(format: TwinFormat, entry: SiteEntry, { locale, headers }: Delivery = {}): Response {
-  const input = { site: { ...site, baseLocale }, entry, ...(locale ? { locale } : {}) };
+  const more = [{ title: site.name, path: "/" }];
+  const input = { site: { ...site, baseLocale }, entry, more, ...(locale ? { locale } : {}) };
   const body = format === "md" ? pageMarkdown(input) : unmaskText(pageText(input));
   return new Response(body, { headers: { ...headers, "Content-Type": TYPES[format] } });
 }
