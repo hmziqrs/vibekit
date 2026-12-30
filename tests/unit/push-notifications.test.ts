@@ -8,8 +8,8 @@ const setVapidDetails = mock<(subject: string, publicKey: string, privateKey: st
 
 await mock.module("web-push", () => ({ default: { sendNotification: mock(), setVapidDetails } }));
 
-const { configureWebPush, isWebPushConfigured, subscribeToPush, unsubscribeFromPush } =
-  await import("#lib/server/push.ts");
+const { configureWebPush, isWebPushConfigured } = await import("#lib/server/push.ts");
+const { subscribeToPush, unsubscribeFromPush } = await import("#lib/domains/notifications/push.server.ts");
 
 const database = temporaryDatabase();
 const { db } = database;

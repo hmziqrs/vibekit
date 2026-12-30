@@ -17,7 +17,7 @@ import {
 } from "./upload-session.server.ts";
 import { generateStorageKey, matchesMagicBytes, validateFileSignature } from "./upload-rules.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
-import { scanBuffer, scanUploadedFile } from "#lib/server/virus-scan.ts";
+import { scanBuffer, scanUploadedFile } from "./virus-scan.server.ts";
 
 const AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;

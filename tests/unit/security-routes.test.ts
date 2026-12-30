@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { uploadAvatar } from "#lib/domains/media/uploads.server.ts";
 import { resolveRedirectUrl } from "#lib/domains/billing/stripe.server.ts";
 import { pushSubscription } from "#lib/server/db/tables/index.ts";
-import { getUserPushSubscriptions } from "#lib/server/push.ts";
+import { getUserPushSubscriptions } from "#lib/domains/notifications/push.server.ts";
 
 async function call(userId: string, path: string, method = "GET", body?: unknown) {
   const text = body === undefined ? "" : JSON.stringify(body);

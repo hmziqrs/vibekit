@@ -1,4 +1,4 @@
-import { scanBuffer } from "#lib/server/virus-scan.ts";
+import { scanBuffer } from "#lib/domains/media/virus-scan.server.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("scanBuffer - enhanced virus scanner", () => {

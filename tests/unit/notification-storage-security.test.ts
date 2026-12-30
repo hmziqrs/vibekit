@@ -146,7 +146,7 @@ describe("Magic bytes validation for chunked upload", () => {
 
 describe("Chunked upload virus scanning", () => {
   it("blocks assembled chunk with PE executable header", async () => {
-    const { scanBuffer } = await import("#lib/server/virus-scan.ts");
+    const { scanBuffer } = await import("#lib/domains/media/virus-scan.server.ts");
     const { matchesMagicBytes } = await import("#lib/domains/media/upload-rules.server.ts");
 
     const assembled = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
@@ -159,7 +159,7 @@ describe("Chunked upload virus scanning", () => {
   });
 
   it("blocks assembled chunk with ELF executable header", async () => {
-    const { scanBuffer } = await import("#lib/server/virus-scan.ts");
+    const { scanBuffer } = await import("#lib/domains/media/virus-scan.server.ts");
     const assembled = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01]);
     const result = await scanBuffer(assembled);
     expect(result.clean).toBe(false);
@@ -167,7 +167,7 @@ describe("Chunked upload virus scanning", () => {
   });
 
   it("blocks assembled chunk with EICAR test signature", async () => {
-    const { scanBuffer } = await import("#lib/server/virus-scan.ts");
+    const { scanBuffer } = await import("#lib/domains/media/virus-scan.server.ts");
     const assembled = new Uint8Array([0x58, 0x35, 0x4f, 0x21, 0x50, 0x25, 0x40, 0x41, 0x50, 0x5b]);
     const result = await scanBuffer(assembled);
     expect(result.clean).toBe(false);
@@ -175,7 +175,7 @@ describe("Chunked upload virus scanning", () => {
   });
 
   it("passes assembled chunk with valid JPEG data", async () => {
-    const { scanBuffer } = await import("#lib/server/virus-scan.ts");
+    const { scanBuffer } = await import("#lib/domains/media/virus-scan.server.ts");
     const assembled = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
     const result = await scanBuffer(assembled);
     expect(result.clean).toBe(true);
@@ -183,7 +183,7 @@ describe("Chunked upload virus scanning", () => {
   });
 
   it("detects embedded PE header within first 1KB of large assembled chunk", async () => {
-    const { scanBuffer } = await import("#lib/server/virus-scan.ts");
+    const { scanBuffer } = await import("#lib/domains/media/virus-scan.server.ts");
     const assembled = new Uint8Array(2048);
     assembled[200] = 0x50;
     assembled[201] = 0x45;
