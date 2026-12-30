@@ -5,7 +5,9 @@ import { isHttpError } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "bun:test";
 
+import { blogCard } from "#lib/domains/site-index/blog-cards.server.ts";
 import { createCardCache } from "#lib/domains/site-index/og.server.ts";
+import { getLocale, overwriteGetLocale } from "#lib/paraglide/runtime.js";
 import {
   blogPost,
   blogPostSeries,
@@ -122,6 +124,20 @@ describe("blog social cards", () => {
     expect(await cardStatus(`author/${suspended}`)).toBe(404);
     const live = await createPost(admin(), { status: "published" });
     await expect(serveCard({ locals, params: { card: live.slug } } as never)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("draws an Urdu listing card for an Urdu address", async () => {
+    const made = await taxonomy("published");
+    const path = `tag/${made.tag}`;
+    const listing = blogCard(deps.db, path, "ur");
+    expect(listing?.path).toBe(`/ur/blog/${path}`);
+    expect(listing?.description).toMatch(/\p{Script=Arabic}/u);
+    const drawn = async () => (await serveCard({ locals, params: { card: `${path}.png` } } as never)).bytes();
+    const english = await drawn();
+    const original = getLocale;
+    overwriteGetLocale(() => "ur");
+    const urdu = await drawn().finally(() => overwriteGetLocale(original));
+    expect(urdu).not.toEqual(english);
   });
 
   it("shares one render between concurrent requests and forgets the oldest card", async () => {

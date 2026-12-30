@@ -1,3 +1,4 @@
+import { ogPathFor } from "@hmziqrs/brand-core/og";
 import { error, redirect } from "@sveltejs/kit";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
@@ -124,7 +125,7 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
     post.title,
     post.seoDescription ?? post.excerpt ?? "",
     `/blog/${post.slug}`,
-    [post.ogImageUrl, post.coverImageUrl].find(Boolean),
+    [post.ogImageUrl, post.coverImageUrl].find(Boolean) ?? ogPathFor(`/blog/${post.slug}`),
   );
   const publishedAt = post.publishedAt ?? post.createdAt;
   const authorHandle = row.authorHandle ?? row.authorId;

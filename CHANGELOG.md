@@ -14,6 +14,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - Page titles in the app and the admin area.
 - Markdown and plain-text copies of blog posts and of the terms, privacy, about, changelog and automation pages. Add `.md` or `.txt` to the address.
 - A social card for each post, tag, section, series and author page.
+- Urdu social cards for Urdu pages. A blog post keeps its own card, in the language it is written in.
 - Structured data on the home page and on posts.
 - `/llms.txt` lists published posts. The blog sitemap lists sections, series and authors, and leaves out tags with no published post.
 

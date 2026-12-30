@@ -7,6 +7,8 @@ import { join } from "node:path";
 import opentype from "opentype.js";
 
 import { fontPath, OG_SYMBOL, ogTheme, renderCard } from "#lib/domains/site-index/og.server.ts";
+import { PUBLIC_PAGES } from "#lib/domains/site-index/pages.ts";
+import { baseLocale, locales, localizeHref } from "#lib/paraglide/runtime.js";
 import site from "#lib/site.ts";
 
 const root = join(import.meta.dir, "..");
@@ -101,4 +103,16 @@ const pages = [
 for (const page of pages) {
   const target = join(output, ogPathFor(page.path));
   await Bun.write(target, await renderCard(page));
+}
+
+for (const locale of locales.filter((each) => each !== baseLocale)) {
+  for (const page of PUBLIC_PAGES) {
+    const [title, description] = page.meta({ locale });
+    const card = {
+      path: localizeHref(page.path, { locale }),
+      title: page.path === "/" ? site.name : title,
+      description,
+    };
+    await Bun.write(join(output, locale, ogPathFor(page.path)), await renderCard(card));
+  }
 }

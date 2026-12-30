@@ -20,7 +20,8 @@
 
   const { children } = $props();
 
-  setBrandSite(site);
+  const image = site.og?.image;
+  setBrandSite({ ...site, og: { ...site.og, image: image && { ...image, src: localizeHref(image.src) } } });
   if (browser) {
     initConsent();
     onConsentChange(() => void startAnalytics(PUBLIC_FIREBASE_CONFIG));

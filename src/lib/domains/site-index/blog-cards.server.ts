@@ -8,13 +8,13 @@ import { blog_series_meta_description } from "#lib/paraglide/messages/blog_serie
 import { blog_series_meta_title } from "#lib/paraglide/messages/blog_series_meta_title.js";
 import { blog_tag_meta_description } from "#lib/paraglide/messages/blog_tag_meta_description.js";
 import { blog_tag_meta_title } from "#lib/paraglide/messages/blog_tag_meta_title.js";
-import { baseLocale } from "#lib/paraglide/runtime.js";
+import { baseLocale, localizeHref, type Locale } from "#lib/paraglide/runtime.js";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { blogPost, blogSection, blogSeries, blogTag, user } from "#lib/server/db/tables/index.ts";
 
 type Card = Pick<OgEntryLike, "title" | "description" | "date">;
+type Options = { locale: Locale };
 
-const options = { locale: baseLocale };
 const published = and(eq(blogPost.status, "published"), isNull(blogPost.deletedAt));
 
 function postCard(db: Db, slug: string): Card | null {
@@ -36,25 +36,25 @@ function postCard(db: Db, slug: string): Card | null {
   };
 }
 
-function tagCard(db: Db, slug: string): Card | null {
+function tagCard(db: Db, slug: string, options: Options): Card | null {
   const tag = db.select({ name: blogTag.name }).from(blogTag).where(eq(blogTag.slug, slug)).get();
   if (!tag) return null;
   return { title: blog_tag_meta_title(tag, options), description: blog_tag_meta_description(tag, options) };
 }
 
-function sectionCard(db: Db, slug: string): Card | null {
+function sectionCard(db: Db, slug: string, options: Options): Card | null {
   const section = db.select({ name: blogSection.name }).from(blogSection).where(eq(blogSection.slug, slug)).get();
   if (!section) return null;
   return { title: section.name, description: blog_section_meta_description(section, options) };
 }
 
-function seriesCard(db: Db, slug: string): Card | null {
+function seriesCard(db: Db, slug: string, options: Options): Card | null {
   const series = db.select({ name: blogSeries.name }).from(blogSeries).where(eq(blogSeries.slug, slug)).get();
   if (!series) return null;
   return { title: blog_series_meta_title(series, options), description: blog_series_meta_description(series, options) };
 }
 
-function authorCard(db: Db, handle: string): Card | null {
+function authorCard(db: Db, handle: string, options: Options): Card | null {
   const author = db
     .select({ displayName: user.displayName, id: user.id, profileSlug: user.profileSlug, userName: user.name })
     .from(user)
@@ -82,9 +82,9 @@ const LISTINGS = new Map([
   ["author", authorCard],
 ]);
 
-export function blogCard(db: Db, path: string): OgEntryLike | null {
+export function blogCard(db: Db, path: string, locale: Locale = baseLocale): OgEntryLike | null {
   const [first = "", second, ...rest] = path.split("/");
   if (rest.length > 0) return null;
-  const card = second === undefined ? postCard(db, first) : LISTINGS.get(first)?.(db, second);
-  return card ? { ...card, path: `/blog/${path}` } : null;
+  const card = second === undefined ? postCard(db, first) : LISTINGS.get(first)?.(db, second, { locale });
+  return card ? { ...card, path: localizeHref(`/blog/${path}`, { locale }) } : null;
 }

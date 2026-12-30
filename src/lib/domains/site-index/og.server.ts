@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 
 import site from "#lib/site.ts";
 
+import { hasArabic, renderRtlCard } from "./og-rtl.server.ts";
+
 const MAX_CARDS = 100;
 
 export const OG_SYMBOL = "vk";
@@ -26,7 +28,10 @@ export function ogTheme(): Promise<Record<string, string>> {
 export async function renderCard(entry: OgEntryLike): Promise<Buffer> {
   const renderer = { Resvg, renderAsync, fontFiles: [400, 500, 600].map(fontPath), color, svgPaint };
   const signed = { ...signedSiteFor(site), symbol: OG_SYMBOL };
-  return renderOgPngAsync(renderer, await ogTheme(), signed, ogCardFor(entry, site));
+  const card = ogCardFor(entry, site);
+  const { title = site.name, description = "" } = entry;
+  if (!hasArabic(`${title} ${description}`)) return renderOgPngAsync(renderer, await ogTheme(), signed, card);
+  return renderRtlCard({ ctx: renderer, theme: await ogTheme(), site: signed, card, title, lede: description });
 }
 
 export function createCardCache(render: (entry: OgEntryLike) => Promise<Buffer>, limit: number) {

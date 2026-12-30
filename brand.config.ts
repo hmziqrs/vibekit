@@ -13,7 +13,7 @@ export default defineConfig({
       exempt: {
         "*": ["src/lib/paraglide/**", "src/lib/server/vendor/hyper/**"],
         colors: ["src/lib/server/email/**"],
-        scale: ["src/lib/server/email/**"],
+        scale: ["src/lib/server/email/**", "src/lib/domains/site-index/og-rtl.server.ts"],
       },
     },
     {
