@@ -10,3 +10,10 @@ export function formatDate(date: Date | string | number, options?: Intl.DateTime
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
   return number(getLocale(), value, options);
 }
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return formatNumber(bytes, { style: "unit", unit: "byte" });
+  if (bytes < 1024 * 1024)
+    return formatNumber(bytes / 1024, { style: "unit", unit: "kilobyte", maximumFractionDigits: 1 });
+  return formatNumber(bytes / (1024 * 1024), { style: "unit", unit: "megabyte", maximumFractionDigits: 1 });
+}
