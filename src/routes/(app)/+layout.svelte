@@ -1,6 +1,7 @@
 <script lang="ts">
   import { account_log_out } from "#lib/paraglide/messages/account_log_out.js";
   import { account_signing_out } from "#lib/paraglide/messages/account_signing_out.js";
+  import { home_meta_description } from "#lib/paraglide/messages/home_meta_description.js";
   import { shell_accept_terms } from "#lib/paraglide/messages/shell_accept_terms.js";
   import { shell_accepting } from "#lib/paraglide/messages/shell_accepting.js";
   import { shell_impersonating } from "#lib/paraglide/messages/shell_impersonating.js";
@@ -117,7 +118,7 @@
   const nav = $derived(workspaceNav(auth.user));
 </script>
 
-<SiteHead theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" · ")} />
+<SiteHead description={home_meta_description()} theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" · ")} />
 
 <svelte:head>
   {#if data.vapidPublicKey}
