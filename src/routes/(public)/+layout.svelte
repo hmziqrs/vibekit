@@ -7,9 +7,10 @@
   import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import NewsletterSignup from "#lib/app/newsletter-signup.svelte";
   import { PUBLIC_PAGES } from "#lib/domains/site-index/pages.ts";
+  import { getLocale } from "#lib/paraglide/runtime.js";
   import { siteChrome } from "#lib/site-chrome.ts";
 
-  import { pageHead } from "./head.ts";
+  import { pageHead, twinLinks } from "./head.ts";
 
   const { children } = $props();
 
@@ -17,8 +18,11 @@
 
   const route = $derived((page.route.id ?? "").replace("/(public)", "") || "/");
   const head = $derived.by(() => {
-    const meta = PUBLIC_PAGES.find((entry) => entry.path === route)?.meta();
-    return meta ? pageHead(meta[0], meta[1], route) : {};
+    const entry = PUBLIC_PAGES.find((candidate) => candidate.path === route);
+    if (!entry) return {};
+    const [title, description] = entry.meta();
+    const twins = entry.twin?.includes(getLocale()) ? { twins: twinLinks(page.url.pathname) } : {};
+    return { ...pageHead(title, description, route), ...twins };
   });
   const chrome = $derived(siteChrome());
 </script>

@@ -2,12 +2,12 @@ import { escapeHtml, unescapeHtml } from "#lib/utils/escape-html.ts";
 
 type Attributes = Record<string, unknown>;
 
-interface Mark {
+export interface Mark {
   type: string;
   attrs?: Attributes;
 }
 
-interface DocumentNode {
+export interface DocumentNode {
   type: string;
   attrs?: Attributes;
   content?: DocumentNode[];
@@ -135,7 +135,7 @@ function renderNode(node: DocumentNode): string {
   return NODES[node.type]?.(inner, node) ?? inner;
 }
 
-function parseDocument(body: string): DocumentNode | null {
+export function parseDocument(body: string): DocumentNode | null {
   if (!body.trimStart().startsWith("{")) return null;
   try {
     const parsed = JSON.parse(body) as DocumentNode;

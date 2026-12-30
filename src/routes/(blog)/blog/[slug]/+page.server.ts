@@ -15,7 +15,7 @@ import {
   blogTag,
   user,
 } from "#lib/server/db/tables/index.ts";
-import { pageHead } from "#src/routes/(public)/head.ts";
+import { pageHead, twinLinks } from "#src/routes/(public)/head.ts";
 import { published } from "#src/routes/(blog)/blog/queries.server.ts";
 
 import type { PageServerLoad } from "./$types";
@@ -141,6 +141,7 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
     head: {
       ...head,
       type: "article" as const,
+      twins: twinLinks(`/blog/${post.slug}`),
       published: (post.publishedAt ?? post.createdAt).toISOString(),
       ...(post.canonicalUrl ? { canonical: post.canonicalUrl } : {}),
     },
