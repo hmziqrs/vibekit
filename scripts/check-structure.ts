@@ -59,7 +59,9 @@ const DOMAINS = [
 ];
 const DOMAIN_REQUIRED = ["contract.ts", "service.server.ts"];
 const PUBLIC_ENTRY = /\/(contract|service\.server)(\.ts)?$/;
-const OTHER_DOMAIN = /(?:^|\/)lib\/domains\/([^/]+)\//;
+const OTHER_DOMAIN = /(?:^|[/#$])lib\/domains\/([^/]+)\//;
+const OWN_SOURCES = "{src,scripts,tests}/**/*.{ts,svelte}";
+const GENERATED = /^src\/lib\/(?:paraglide|server\/vendor\/hyper)\//;
 const ROUTES_FILE = /routes\.server\.ts$/;
 const SERVICE_FILE = /service\.server\.ts$/;
 const SQL_SPECIFIER = /^drizzle-orm(\/|$)|\/db\/tables\//;
@@ -101,8 +103,18 @@ function specifiers(path: string): string[] {
   return [...text(path).matchAll(IMPORT_SPECIFIER)].flatMap(([, specifier]) => specifier ?? []);
 }
 
+function parentImportFailures(): string[] {
+  return [...new Bun.Glob(OWN_SOURCES).scanSync()]
+    .filter((path) => !GENERATED.test(path))
+    .toSorted()
+    .flatMap((path) =>
+      specifiers(path)
+        .filter((specifier) => /(?:^|\/)\.\.(?:\/|$)/.test(specifier))
+        .map((specifier) => `${path} imports ${specifier}`),
+    );
+}
+
 function forbidden(domain: string, specifier: string): boolean {
-  if (specifier.startsWith("../") || specifier.includes("/../")) return true;
   const other = OTHER_DOMAIN.exec(specifier)?.[1];
   if (other === undefined || other === domain) return false;
   return !(specifier.startsWith("#lib/") && PUBLIC_ENTRY.test(specifier));
@@ -172,6 +184,7 @@ const checks: string[][] = [
     DOMAIN_REQUIRED.map((file) => `${DOMAINS_ROOT}/${name}/${file}`).filter((path) => !isFile(path)),
   ),
   importFailures(),
+  parentImportFailures(),
   layerFailures(),
   ownershipFailures(),
   specFailures(),
