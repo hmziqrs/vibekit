@@ -4,7 +4,7 @@ import {
   updateMemberRoleSchema,
   inviteMemberSchema,
   transferOwnershipSchema,
-} from "#lib/validators/organization.ts";
+} from "#lib/domains/orgs/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createOrganizationSchema", () => {

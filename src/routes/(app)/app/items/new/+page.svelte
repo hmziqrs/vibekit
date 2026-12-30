@@ -18,7 +18,7 @@
   import { goto } from "$app/navigation";
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import { extractFormError } from "#lib/form-utils.ts";
-  import { createItemSchema } from "#lib/validators/item.ts";
+  import { createItemSchema } from "#lib/domains/items/contract.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
 
   const form = createForm(() => ({

@@ -6,7 +6,7 @@ import { contact_rate_limited } from "#lib/paraglide/messages/contact_rate_limit
 import { rateLimitAddress } from "#lib/server/http/client-ip.server.ts";
 import { refusedByMaintenance } from "#lib/server/http/gateway.server.ts";
 import { checkRateLimit } from "#lib/server/http/rate-limit.server.ts";
-import { waitlistSchema } from "#lib/validators/waitlist.ts";
+import { waitlistSchema } from "#lib/domains/waitlist/contract.ts";
 
 import type { Actions } from "./$types";
 

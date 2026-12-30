@@ -16,7 +16,7 @@
   import { auth_reset_missing_token } from "#lib/paraglide/messages/auth_reset_missing_token.js";
   import { auth_reset_title } from "#lib/paraglide/messages/auth_reset_title.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { resetPasswordSchema } from "#lib/validators/auth.ts";
+  import { resetPasswordSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   const session = useSession();

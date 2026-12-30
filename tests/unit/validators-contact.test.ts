@@ -1,4 +1,5 @@
-import { appealSchema, contactSchema } from "#lib/validators/contact.ts";
+import { appealSchema } from "#lib/domains/moderation/contract.ts";
+import { contactSchema } from "#lib/domains/contact/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("contactSchema", () => {

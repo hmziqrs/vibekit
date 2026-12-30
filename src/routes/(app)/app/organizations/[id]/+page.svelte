@@ -54,7 +54,7 @@
   import { page } from "$app/state";
   import { formatDate } from "#lib/i18n.svelte.ts";
   import { hasPermission, type OrgRole } from "#lib/permissions.ts";
-  import { inviteMemberSchema } from "#lib/validators/organization.ts";
+  import { inviteMemberSchema } from "#lib/domains/orgs/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
   import { roleLabel } from "#src/routes/(app)/labels.ts";

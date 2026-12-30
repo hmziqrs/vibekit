@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { createPost, updatePost } from "#lib/domains/blog/posts.server.ts";
 import { blogPost, user } from "#lib/server/db/tables/index.ts";
 import { ConflictError } from "#lib/server/errors.ts";
-import { updatePostSchema } from "#lib/validators/blog.ts";
+import { updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 describe("two editors of one post", () => {

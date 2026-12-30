@@ -54,7 +54,7 @@
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
   import { formatDate, formatNumber } from "#lib/i18n.svelte.ts";
-  import { checkoutSessionSchema } from "#lib/validators/billing.ts";
+  import { checkoutSessionSchema } from "#lib/domains/billing/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
 

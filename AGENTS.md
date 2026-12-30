@@ -31,7 +31,7 @@ A folder in `src/lib/domains/` is named after its feature. The ones that hold mo
 
 ## Domain files
 
-- `contract.ts`: Zod schemas, types and limits both sides share. A file without `.server` in its name is loaded by the browser.
+- `contract.ts`: Zod schemas, types and limits both sides share. Field rules several domains use are in `src/lib/validators.ts`. A file without `.server` in its name is loaded by the browser.
 - `service.server.ts`: reads and writes, no HTTP. A large domain splits them by topic into `<topic>.server.ts` files beside it. Other domains import only `contract.ts` and `service.server.ts`.
 - `routes.server.ts`: Hyper routes, no SQL. `admin-routes.server.ts`: the `/api/admin/**` ones. `org-routes.server.ts`: org and invitation routes.
 - `page-guard.server.ts` (auth only): access checks for page loads.

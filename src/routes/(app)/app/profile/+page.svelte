@@ -51,7 +51,7 @@
   import { extractFormError } from "#lib/form-utils.ts";
   import { formatDate } from "#lib/i18n.svelte.ts";
   import { getFieldError } from "#lib/validation.ts";
-  import { updateProfileSchema } from "#lib/validators/profile.ts";
+  import { updateProfileSchema } from "#lib/domains/users/contract.ts";
   import { readApiError } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
   import { roleLabel } from "#src/routes/(app)/labels.ts";

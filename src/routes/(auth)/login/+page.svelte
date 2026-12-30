@@ -18,7 +18,7 @@
   import { brandkit_auth_or } from "#lib/paraglide/messages/brandkit_auth_or.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
   import { safeNext } from "#lib/safe-next.ts";
-  import { loginSchema } from "#lib/validators/auth.ts";
+  import { loginSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   import type { PageProps } from "./$types";

@@ -1,4 +1,4 @@
-import { createCommentSchema, moderateCommentSchema, updateCommentSchema } from "#lib/validators/comment.ts";
+import { createCommentSchema, moderateCommentSchema, updateCommentSchema } from "#lib/domains/comments/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createCommentSchema", () => {

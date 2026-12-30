@@ -1,4 +1,4 @@
-import { bulkDeleteMediaSchema } from "#lib/validators/upload.ts";
+import { bulkDeleteMediaSchema } from "#lib/domains/media/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("bulkDeleteMediaSchema", () => {

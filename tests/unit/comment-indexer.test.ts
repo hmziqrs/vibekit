@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { blogPost, comment, searchContent, user } from "#lib/server/db/tables/index.ts";
 import { indexComment } from "#lib/server/search/indexer.ts";
-import { reindexSchema } from "#lib/validators/search.ts";
+import { reindexSchema } from "#lib/domains/search/contract.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const temporary = temporaryDatabase();

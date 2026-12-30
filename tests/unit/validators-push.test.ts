@@ -1,4 +1,4 @@
-import { pushSubscribeSchema, pushUnsubscribeSchema } from "#lib/validators/push.ts";
+import { pushSubscribeSchema, pushUnsubscribeSchema } from "#lib/domains/notifications/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("pushSubscribeSchema", () => {

@@ -1,4 +1,4 @@
-import { createCouponSchema, redeemCouponSchema, updateCouponSchema } from "#lib/validators/billing.ts";
+import { createCouponSchema, redeemCouponSchema, updateCouponSchema } from "#lib/domains/billing/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createCouponSchema", () => {

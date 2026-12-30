@@ -6,7 +6,7 @@ import { listRevisions, restoreRevision } from "#lib/domains/blog/revisions.serv
 import { clearBlogCache, serveBlogCached } from "#lib/server/blog-cache.server.ts";
 import { publishDue } from "#lib/domains/blog/publish-due.server.ts";
 import { user } from "#lib/server/db/tables/index.ts";
-import { updatePostSchema } from "#lib/validators/blog.ts";
+import { updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 let renders = 0;

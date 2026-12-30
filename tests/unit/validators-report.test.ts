@@ -1,4 +1,4 @@
-import { createReportSchema } from "#lib/validators/report.ts";
+import { createReportSchema } from "#lib/domains/moderation/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createReportSchema", () => {

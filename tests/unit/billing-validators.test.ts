@@ -10,7 +10,7 @@ import {
   redeemCouponSchema,
   portalSessionSchema,
   paymentMethodIdSchema,
-} from "#lib/validators/billing.ts";
+} from "#lib/domains/billing/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createPlanSchema", () => {

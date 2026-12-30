@@ -19,7 +19,7 @@
   import { password_tip_number } from "#lib/paraglide/messages/password_tip_number.js";
   import { password_tip_uppercase } from "#lib/paraglide/messages/password_tip_uppercase.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { registerSchema } from "#lib/validators/auth.ts";
+  import { registerSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   import type { PageProps } from "./$types";

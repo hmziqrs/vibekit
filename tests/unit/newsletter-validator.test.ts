@@ -1,4 +1,4 @@
-import { subscribeSchema } from "#lib/validators/newsletter.ts";
+import { subscribeSchema } from "#lib/domains/newsletter/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("subscribeSchema", () => {

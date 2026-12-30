@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, mock } from "bun:test";
 
 import { pushSubscription, user } from "#lib/server/db/tables/index.ts";
-import { pushSubscribeSchema } from "#lib/validators/push.ts";
+import { pushSubscribeSchema } from "#lib/domains/notifications/contract.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const setVapidDetails = mock<(subject: string, publicKey: string, privateKey: string) => void>();

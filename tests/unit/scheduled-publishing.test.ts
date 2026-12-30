@@ -1,12 +1,12 @@
 import { publishDue } from "#lib/domains/blog/publish-due.server.ts";
 import { blogPost, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { createPostSchema, updatePostSchema } from "#lib/validators/blog.ts";
+import { postFieldsSchema, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { describe, expect, it } from "bun:test";
 
-describe("createPostSchema", () => {
+describe("postFieldsSchema", () => {
   it("accepts draft status", () => {
-    const result = createPostSchema.safeParse({
+    const result = postFieldsSchema.safeParse({
       slug: "test-post",
       title: "Test Post",
     });
@@ -15,7 +15,7 @@ describe("createPostSchema", () => {
   });
 
   it("accepts scheduled status", () => {
-    const result = createPostSchema.safeParse({
+    const result = postFieldsSchema.safeParse({
       slug: "test-post",
       status: "scheduled",
       title: "Test Post",
@@ -25,7 +25,7 @@ describe("createPostSchema", () => {
   });
 
   it("rejects invalid status", () => {
-    const result = createPostSchema.safeParse({
+    const result = postFieldsSchema.safeParse({
       slug: "test-post",
       status: "invalid",
       title: "Test Post",

@@ -5,7 +5,7 @@ import {
   listFeatureFlagsSchema,
   toggleFeatureFlagSchema,
   updateFeatureFlagSchema,
-} from "#lib/validators/feature-flag.ts";
+} from "#lib/domains/feature-flags/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createFeatureFlagSchema", () => {

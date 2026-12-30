@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import * as tables from "#lib/server/db/tables/index.ts";
-import { createSectionSchema, updatePostSchema } from "#lib/validators/blog.ts";
+import { createSectionSchema, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { load as loadAuthor } from "#src/routes/(blog)/blog/author/[slug]/+page.server.ts";
 import { load as loadSection } from "#src/routes/(blog)/blog/section/[slug]/+page.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";

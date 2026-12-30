@@ -27,7 +27,7 @@
   import { brandkit_auth_verify_email } from "#lib/paraglide/messages/brandkit_auth_verify_email.js";
   import { brandkit_auth_verifying } from "#lib/paraglide/messages/brandkit_auth_verifying.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { email as emailSchema } from "#lib/validators/common.ts";
+  import { email as emailSchema } from "#lib/validators.ts";
 
   const resendSchema = z.object({ email: emailSchema });
 

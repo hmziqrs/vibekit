@@ -52,7 +52,7 @@
   import { page } from "$app/state";
   import { formatTimeAgo } from "#lib/notification-utils.ts";
   import { hasTeamPermission, type OrgRole, type TeamRole } from "#lib/permissions.ts";
-  import { addTeamMemberSchema } from "#lib/validators/team.ts";
+  import { addTeamMemberSchema } from "#lib/domains/orgs/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
   import { roleLabel } from "#src/routes/(app)/labels.ts";

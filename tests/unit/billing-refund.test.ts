@@ -1,4 +1,4 @@
-import { refundSchema } from "#lib/validators/billing.ts";
+import { refundSchema } from "#lib/domains/billing/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("refundSchema", () => {

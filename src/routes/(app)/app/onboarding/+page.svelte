@@ -44,12 +44,8 @@
   import { goto } from "$app/navigation";
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import {
-    bio as bioValidator,
-    displayName as displayNameValidator,
-    onboardingSchema,
-    timezone as timezoneValidator,
-  } from "#lib/validators/profile.ts";
+  import { bio as bioValidator, onboardingSchema, timezone as timezoneValidator } from "#lib/domains/users/contract.ts";
+  import { displayName as displayNameValidator } from "#lib/validators.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
 

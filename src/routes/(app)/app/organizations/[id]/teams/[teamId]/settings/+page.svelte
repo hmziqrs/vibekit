@@ -35,7 +35,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { hasTeamPermission, type OrgRole, type TeamRole } from "#lib/permissions.ts";
-  import { updateTeamSchema } from "#lib/validators/team.ts";
+  import { updateTeamSchema } from "#lib/domains/orgs/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
 
   interface TeamDetail {

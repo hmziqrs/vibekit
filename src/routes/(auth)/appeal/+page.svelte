@@ -23,7 +23,7 @@
   import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
   import { brandkit_auth_email_placeholder } from "#lib/paraglide/messages/brandkit_auth_email_placeholder.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { email } from "#lib/validators/common.ts";
+  import { email } from "#lib/validators.ts";
 
   const MESSAGE_LIMIT = 2000;
 

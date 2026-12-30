@@ -11,7 +11,7 @@
   import { auth_generic_error } from "#lib/paraglide/messages/auth_generic_error.js";
   import { auth_reset_password } from "#lib/paraglide/messages/auth_reset_password.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { forgotPasswordSchema } from "#lib/validators/auth.ts";
+  import { forgotPasswordSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   const session = useSession();

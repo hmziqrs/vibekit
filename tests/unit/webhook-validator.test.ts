@@ -2,7 +2,7 @@ import {
   WEBHOOK_EVENT_TYPES,
   createWebhookEndpointSchema,
   updateWebhookEndpointSchema,
-} from "#lib/validators/webhook.ts";
+} from "#lib/domains/webhooks/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("WEBHOOK_EVENT_TYPES", () => {

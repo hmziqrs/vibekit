@@ -35,7 +35,7 @@
 
   import { page } from "$app/state";
   import { hasTeamPermission, type OrgRole } from "#lib/permissions.ts";
-  import { createTeamSchema } from "#lib/validators/team.ts";
+  import { createTeamSchema } from "#lib/domains/orgs/contract.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
 
   interface Team {

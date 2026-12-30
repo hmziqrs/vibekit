@@ -1,7 +1,7 @@
 import { user } from "#lib/server/db/tables/index.ts";
 import { createUploadSession, getUploadProgress } from "#lib/domains/media/upload-session.server.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { createUploadSessionSchema, listUploadSessionsSchema } from "#lib/validators/upload.ts";
+import { createUploadSessionSchema, listUploadSessionsSchema } from "#lib/domains/media/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("upload Session Validators", () => {

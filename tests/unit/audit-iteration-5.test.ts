@@ -216,7 +216,7 @@ describe("Blog tag filtering at DB level", () => {
 
 describe("Coupon system completeness", () => {
   it("should have coupon validators", async () => {
-    const mod = await import("#lib/validators/billing.ts");
+    const mod = await import("#lib/domains/billing/contract.ts");
     expect(mod.createCouponSchema).toBeDefined();
     expect(mod.redeemCouponSchema).toBeDefined();
     expect(mod.updateCouponSchema).toBeDefined();

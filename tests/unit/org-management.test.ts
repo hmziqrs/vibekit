@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { createOrganization } from "#lib/domains/orgs/service.server.ts";
 import { organization, organizationInvitation, organizationMember } from "#lib/server/db/tables/index.ts";
-import { transferOwnershipSchema } from "#lib/validators/organization.ts";
+import { transferOwnershipSchema } from "#lib/domains/orgs/contract.ts";
 
 function call(userId: string | null, method: string, path: string, body?: unknown) {
   const text = body === undefined ? "" : JSON.stringify(body);

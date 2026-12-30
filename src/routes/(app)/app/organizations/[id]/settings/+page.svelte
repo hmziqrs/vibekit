@@ -46,7 +46,7 @@
 
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { updateOrganizationSchema } from "#lib/validators/organization.ts";
+  import { updateOrganizationSchema } from "#lib/domains/orgs/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
   import { roleLabel } from "#src/routes/(app)/labels.ts";

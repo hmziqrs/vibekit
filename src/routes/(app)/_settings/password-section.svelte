@@ -24,7 +24,7 @@
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import { authClient } from "#lib/auth-client.ts";
   import { extractFormError } from "#lib/form-utils.ts";
-  import { password } from "#lib/validators/common.ts";
+  import { password } from "#lib/validators.ts";
 
   const changePasswordSchema = z
     .object({

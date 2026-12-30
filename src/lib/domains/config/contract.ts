@@ -1,4 +1,12 @@
-export { resolveConfigSchema, updateConfigSchema } from "#lib/validators/config.ts";
+import { z } from "zod/v4";
+
+export const updateConfigSchema = z.object({
+  value: z.string().trim().min(1, "Value is required").max(10_000),
+});
+
+export const resolveConfigSchema = z.object({
+  keys: z.array(z.string()).default([]),
+});
 
 interface ConfigDefinition {
   description: string;

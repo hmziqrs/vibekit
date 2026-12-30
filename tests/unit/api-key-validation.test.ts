@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 describe("api key validators", () => {
   it("createApiKeySchema accepts valid input", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({
       name: "Production Key",
       scopes: ["read:items", "write:items"],
@@ -11,7 +11,7 @@ describe("api key validators", () => {
   });
 
   it("createApiKeySchema accepts with optional fields", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({
       expiresAt: 1735689600,
       name: "Key with Options",
@@ -22,31 +22,31 @@ describe("api key validators", () => {
   });
 
   it("createApiKeySchema rejects empty name", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({ name: "", scopes: ["read:items"] });
     expect(result.success).toBe(false);
   });
 
   it("createApiKeySchema rejects name over 100 chars", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({ name: "k".repeat(101), scopes: ["read:items"] });
     expect(result.success).toBe(false);
   });
 
   it("createApiKeySchema rejects empty scopes", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({ name: "Valid", scopes: [] });
     expect(result.success).toBe(false);
   });
 
   it("createApiKeySchema rejects invalid scope", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({ name: "Valid", scopes: ["superadmin"] });
     expect(result.success).toBe(false);
   });
 
   it("createApiKeySchema rejects rateLimit over 10000", async () => {
-    const { createApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { createApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = createApiKeySchema.safeParse({
       name: "Valid",
       rateLimit: 10_001,
@@ -56,7 +56,7 @@ describe("api key validators", () => {
   });
 
   it("updateApiKeySchema accepts partial input", async () => {
-    const { updateApiKeySchema } = await import("#lib/validators/api-key.ts");
+    const { updateApiKeySchema } = await import("#lib/domains/api-keys/contract.ts");
     const result = updateApiKeySchema.safeParse({ name: "Updated" });
     expect(result.success).toBe(true);
   });
@@ -64,7 +64,7 @@ describe("api key validators", () => {
 
 describe("webhook validators", () => {
   it("createWebhookEndpointSchema accepts valid input", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "https://example.com/webhook",
@@ -73,7 +73,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects http url", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["blog.create"],
       url: "http://localhost:3000/hooks",
@@ -82,7 +82,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema accepts wildcard event", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["*"],
       url: "https://example.com/webhook",
@@ -91,7 +91,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects empty url", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "",
@@ -100,7 +100,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects non-http url", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "ftp://example.com",
@@ -109,7 +109,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects localhost", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "https://localhost/webhook",
@@ -118,7 +118,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects private IP", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "https://10.0.0.1/webhook",
@@ -127,7 +127,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects cloud metadata", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "https://169.254.169.254/webhook",
@@ -136,7 +136,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects .internal TLD", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["item.create"],
       url: "https://something.internal/webhook",
@@ -145,7 +145,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects empty events", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: [],
       url: "https://example.com/webhook",
@@ -154,7 +154,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects invalid event type", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       events: ["invalid.event"],
       url: "https://example.com/webhook",
@@ -163,7 +163,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema accepts with optional description", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       description: "My webhook",
       events: ["item.create"],
@@ -173,7 +173,7 @@ describe("webhook validators", () => {
   });
 
   it("createWebhookEndpointSchema rejects description over 200 chars", async () => {
-    const { createWebhookEndpointSchema } = await import("#lib/validators/webhook.ts");
+    const { createWebhookEndpointSchema } = await import("#lib/domains/webhooks/contract.ts");
     const result = createWebhookEndpointSchema.safeParse({
       description: "d".repeat(201),
       events: ["item.create"],

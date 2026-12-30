@@ -19,7 +19,7 @@ import {
   listExperimentsSchema,
   recordEventSchema,
   updateExperimentSchema,
-} from "#lib/validators/ab-testing.ts";
+} from "#lib/domains/experiments/contract.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const split = () => [

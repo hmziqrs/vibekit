@@ -65,7 +65,7 @@
   import { createQuery } from "@tanstack/svelte-query";
 
   import { formatDate } from "#lib/i18n.svelte.ts";
-  import { createWebhookEndpointSchema } from "#lib/validators/webhook.ts";
+  import { createWebhookEndpointSchema } from "#lib/domains/webhooks/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
   import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
 

@@ -10,7 +10,7 @@ db.insert(user).values({ id: "user-1", name: "U", email: "u@example.test" }).run
 
 describe("Notification preference schema", () => {
   it("accepts push channel", async () => {
-    const { notificationPreferenceSchema } = await import("#lib/validators/profile.ts");
+    const { notificationPreferenceSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = notificationPreferenceSchema.safeParse({
       channel: "push",
       enabled: true,
@@ -20,7 +20,7 @@ describe("Notification preference schema", () => {
   });
 
   it("accepts email channel", async () => {
-    const { notificationPreferenceSchema } = await import("#lib/validators/profile.ts");
+    const { notificationPreferenceSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = notificationPreferenceSchema.safeParse({
       channel: "email",
       enabled: false,
@@ -30,7 +30,7 @@ describe("Notification preference schema", () => {
   });
 
   it("accepts in_app channel", async () => {
-    const { notificationPreferenceSchema } = await import("#lib/validators/profile.ts");
+    const { notificationPreferenceSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = notificationPreferenceSchema.safeParse({
       channel: "in_app",
       enabled: true,
@@ -40,7 +40,7 @@ describe("Notification preference schema", () => {
   });
 
   it("rejects unknown channel", async () => {
-    const { notificationPreferenceSchema } = await import("#lib/validators/profile.ts");
+    const { notificationPreferenceSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = notificationPreferenceSchema.safeParse({
       channel: "sms",
       enabled: true,

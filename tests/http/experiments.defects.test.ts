@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 
 import { createExperiment } from "#lib/domains/experiments/ab-testing.server.ts";
 import { abEvent } from "#lib/server/db/tables/index.ts";
-import { createExperimentSchema } from "#lib/validators/ab-testing.ts";
+import { createExperimentSchema } from "#lib/domains/experiments/contract.ts";
 
 const admin = sessionCookie(createUser({ role: "admin", twoFactorEnabled: true }));
 const userId = createUser();

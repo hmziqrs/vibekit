@@ -1,8 +1,8 @@
 import { afterEach, expect, it } from "bun:test";
 
 import { getLocale, overwriteGetLocale } from "#lib/paraglide/runtime.js";
-import { registerSchema } from "#lib/validators/auth.ts";
-import { contactSchema } from "#lib/validators/contact.ts";
+import { registerSchema } from "#lib/domains/auth/contract.ts";
+import { contactSchema } from "#lib/domains/contact/contract.ts";
 
 const original = getLocale;
 afterEach(() => overwriteGetLocale(original));

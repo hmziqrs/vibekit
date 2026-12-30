@@ -25,7 +25,7 @@
   import { contact_subject_placeholder } from "#lib/paraglide/messages/contact_subject_placeholder.js";
   import { contact_success_body } from "#lib/paraglide/messages/contact_success_body.js";
   import { contact_success_title } from "#lib/paraglide/messages/contact_success_title.js";
-  import { contactSchema } from "#lib/validators/contact.ts";
+  import { contactSchema } from "#lib/domains/contact/contract.ts";
 
   const { form } = $props();
 

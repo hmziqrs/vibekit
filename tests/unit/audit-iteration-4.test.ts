@@ -155,7 +155,7 @@ describe("Integration token encryption", () => {
 
 describe("Coupon system completeness", () => {
   it("should have coupon validators", async () => {
-    const mod = await import("#lib/validators/billing.ts");
+    const mod = await import("#lib/domains/billing/contract.ts");
     expect(mod.createCouponSchema).toBeDefined();
     expect(mod.redeemCouponSchema).toBeDefined();
   });

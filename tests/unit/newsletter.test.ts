@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { newsletterSubscriber } from "#lib/server/db/tables/index.ts";
 import { deps } from "#root/tests/http/gateway-harness.ts";
 import { call, subscribe, subscriberOf } from "#root/tests/http/mail-client.ts";
-import { subscribeSchema } from "#lib/validators/newsletter.ts";
+import { subscribeSchema } from "#lib/domains/newsletter/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("subscribeSchema", () => {

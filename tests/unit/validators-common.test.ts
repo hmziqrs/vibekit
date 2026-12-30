@@ -1,4 +1,4 @@
-import { email, name, password, slug } from "#lib/validators/common.ts";
+import { email, name, password, slug } from "#lib/validators.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("email validator", () => {
