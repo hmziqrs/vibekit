@@ -5,6 +5,7 @@
   import { page } from "$app/state";
   import { authClient, useSession } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_forgot_description } from "#lib/paraglide/messages/auth_forgot_description.js";
   import { auth_forgot_failed } from "#lib/paraglide/messages/auth_forgot_failed.js";
   import { auth_generic_error } from "#lib/paraglide/messages/auth_generic_error.js";
@@ -41,12 +42,12 @@
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (response.error) {
-        result = { message: response.error.message ?? auth_forgot_failed() };
+        result = { message: refusalText(response.error, auth_forgot_failed()) };
         return;
       }
       sentTo = parsed.data.email;
-    } catch (error) {
-      result = { message: error instanceof Error ? error.message : auth_generic_error() };
+    } catch {
+      result = { message: auth_generic_error() };
     } finally {
       pending = false;
     }

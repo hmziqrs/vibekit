@@ -10,6 +10,7 @@
   import { page } from "$app/state";
   import { authClient, useSession } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_twofactor_backup_description } from "#lib/paraglide/messages/auth_twofactor_backup_description.js";
   import { auth_twofactor_backup_invalid } from "#lib/paraglide/messages/auth_twofactor_backup_invalid.js";
   import { auth_twofactor_backup_label } from "#lib/paraglide/messages/auth_twofactor_backup_label.js";
@@ -63,13 +64,13 @@
         : await authClient.twoFactor.verifyBackupCode(body);
       if (response.error) {
         const invalid = totp ? auth_twofactor_code_invalid() : auth_twofactor_backup_invalid();
-        errorMessage = response.error.message ?? invalid;
+        errorMessage = refusalText(response.error, invalid);
         code = "";
         return;
       }
       goto(localizeHref("/app"), { replaceState: true });
-    } catch (error) {
-      errorMessage = error instanceof Error ? error.message : auth_twofactor_failed();
+    } catch {
+      errorMessage = auth_twofactor_failed();
     } finally {
       loading = false;
     }

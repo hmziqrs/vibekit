@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
   import { common_confirm } from "#lib/paraglide/messages/common_confirm.js";
   import { security_disabling } from "#lib/paraglide/messages/security_disabling.js";
@@ -47,14 +48,14 @@
     try {
       const res = await authClient.twoFactor.disable({ password: disablePassword });
       if (res?.error) {
-        onerror(res.error.message ?? security_two_factor_disable_failed());
+        onerror(refusalText(res.error, security_two_factor_disable_failed()));
         return;
       }
       showDisableConfirm = false;
       disablePassword = "";
       ondisabled();
-    } catch (error) {
-      onerror(error instanceof Error ? error.message : security_two_factor_disable_failed());
+    } catch {
+      onerror(security_two_factor_disable_failed());
     } finally {
       loading = false;
     }
@@ -70,7 +71,7 @@
     try {
       const res = await authClient.twoFactor.generateBackupCodes({ password: regeneratePassword });
       if (res?.error) {
-        onerror(res.error.message ?? security_two_factor_regenerate_failed());
+        onerror(refusalText(res.error, security_two_factor_regenerate_failed()));
         return;
       }
       if (res.data) {
@@ -78,8 +79,8 @@
         showRegenerateConfirm = false;
         regeneratePassword = "";
       }
-    } catch (error) {
-      onerror(error instanceof Error ? error.message : security_two_factor_regenerate_failed());
+    } catch {
+      onerror(security_two_factor_regenerate_failed());
     } finally {
       loading = false;
     }

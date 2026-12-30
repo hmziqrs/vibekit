@@ -2,6 +2,7 @@
   import FileDrop from "@hmziqrs/brand-svelte/components/file-drop.svelte";
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
+  import { refusalText } from "#lib/refusal-text.ts";
 
   import { upload_cover_alt } from "#lib/paraglide/messages/upload_cover_alt.js";
   import { upload_cover_label } from "#lib/paraglide/messages/upload_cover_label.js";
@@ -36,7 +37,7 @@
     const res = await fetch("/api/admin/upload", { body, method: "POST" });
     const data = (await res.json()) as { url?: string; error?: { message?: string } };
     if (!res.ok || !data.url) {
-      errorMessage = data.error?.message ?? upload_failed();
+      errorMessage = refusalText({ message: data.error?.message, status: res.status }, upload_failed());
       return;
     }
     onUpload(data.url);

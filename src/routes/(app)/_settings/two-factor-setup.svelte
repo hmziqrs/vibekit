@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { security_two_factor_cancel_setup } from "#lib/paraglide/messages/security_two_factor_cancel_setup.js";
   import { security_two_factor_code_label } from "#lib/paraglide/messages/security_two_factor_code_label.js";
   import { security_two_factor_code_required } from "#lib/paraglide/messages/security_two_factor_code_required.js";
@@ -62,13 +63,13 @@
     try {
       const res = await authClient.twoFactor.verifyTotp({ code: verifyCode.trim() });
       if (res?.error) {
-        onerror(res.error.message ?? security_two_factor_invalid_code());
+        onerror(refusalText(res.error, security_two_factor_invalid_code()));
         return;
       }
       verifyCode = "";
       onverified();
-    } catch (error) {
-      onerror(error instanceof Error ? error.message : security_two_factor_verify_failed());
+    } catch {
+      onerror(security_two_factor_verify_failed());
     } finally {
       loading = false;
     }

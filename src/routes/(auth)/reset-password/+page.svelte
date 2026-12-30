@@ -8,6 +8,7 @@
   import PasswordStrength from "#lib/app/password-strength.svelte";
   import { authClient, useSession } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_generic_error } from "#lib/paraglide/messages/auth_generic_error.js";
   import { auth_reset_confirm_label } from "#lib/paraglide/messages/auth_reset_confirm_label.js";
   import { auth_reset_description } from "#lib/paraglide/messages/auth_reset_description.js";
@@ -55,12 +56,12 @@
     try {
       const response = await authClient.resetPassword({ newPassword: parsed.data.password, token });
       if (response.error) {
-        result = { message: response.error.message ?? auth_reset_failed() };
+        result = { message: refusalText(response.error, auth_reset_failed()) };
         return;
       }
       done = true;
-    } catch (error) {
-      result = { message: error instanceof Error ? error.message : auth_generic_error() };
+    } catch {
+      result = { message: auth_generic_error() };
     } finally {
       pending = false;
     }

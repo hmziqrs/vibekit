@@ -6,6 +6,7 @@
 
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { formatDate } from "#lib/i18n.svelte.ts";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { comment_edited } from "#lib/paraglide/messages/comment_edited.js";
   import { comment_empty } from "#lib/paraglide/messages/comment_empty.js";
   import { comment_failed } from "#lib/paraglide/messages/comment_failed.js";
@@ -51,7 +52,7 @@
       });
       if (!res.ok) {
         const body = (await res.json()) as { error?: { message?: string } };
-        throw new Error(body.error?.message ?? comment_failed());
+        throw new Error(refusalText({ message: body.error?.message, status: res.status }, comment_failed()));
       }
     },
     onSuccess: () => commentsQuery.refetch(),

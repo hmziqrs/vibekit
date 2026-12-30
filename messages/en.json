@@ -158,7 +158,7 @@
   "docs_request_title": "Make your first request",
   "docs_request_body": "Use your API key in the Authorization header.",
   "docs_explore_title": "Explore the API",
-  "docs_explore_body": "Browse the full API reference with the interactive explorer. Try endpoints directly from the browser.",
+  "docs_explore_body": "Browse the API reference in the interactive explorer and try endpoints from the browser.",
   "docs_explore_open": "Open API reference",
   "docs_base_url_title": "Base URL",
   "docs_response_title": "Response format",
@@ -198,7 +198,7 @@
   "docs_webhook_verify": "Verification",
   "docs_webhook_verify_body": "Compute `{formula}` and compare it with the signature header. The secret is prefixed with `whsec_`; strip the prefix before using it as the HMAC key.",
   "docs_reference_title": "API reference",
-  "docs_reference_body": "Interactive API explorer powered by Scalar. Browse all endpoints and try them directly.",
+  "docs_reference_body": "Interactive API explorer powered by Scalar. Browse the documented endpoints and try them directly.",
   "docs_reference_spec": "OpenAPI spec",
   "docs_reference_noscript": "JavaScript is required for the interactive API explorer. Download the [OpenAPI spec](/openapi.yaml) to use with your preferred API client.",
   "docs_reference_failed": "The API explorer did not load. Download the [OpenAPI spec](/openapi.yaml) or reload the page.",
@@ -1899,5 +1899,7 @@
   "validation_excerpt_long": "Excerpt is too long",
   "validation_title_required": "Title is required",
   "validation_title_long": "Title is too long",
-  "validation_tag_name_required": "Tag name is required"
+  "validation_tag_name_required": "Tag name is required",
+  "auth_login_unverified": "Confirm your email address first. The link is in your inbox.",
+  "security_two_factor_load_failed": "Failed to load two-factor status"
 }

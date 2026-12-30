@@ -1,5 +1,6 @@
 <script lang="ts">
   import { security_two_factor_description } from "#lib/paraglide/messages/security_two_factor_description.js";
+  import { security_two_factor_load_failed } from "#lib/paraglide/messages/security_two_factor_load_failed.js";
   import { security_two_factor_required } from "#lib/paraglide/messages/security_two_factor_required.js";
   import { security_two_factor_title } from "#lib/paraglide/messages/security_two_factor_title.js";
   import SettingsSection from "@hmziqrs/brand-svelte/blocks/app/settings/settings-section.svelte";
@@ -12,19 +13,21 @@
   import TwoFactorSetup from "#src/routes/(app)/_settings/two-factor-setup.svelte";
 
   const require2fa = $derived(page.url.searchParams.get("require2fa") === "1");
-  let status = $state<"enabled" | "enabling" | "idle">("idle");
+  let status = $state<"enabled" | "enabling" | "idle" | "unknown">("unknown");
   let error = $state("");
   let totpUri = $state("");
   let backupCodes = $state<string[]>([]);
   let showNewCodes = $state(false);
 
   $effect(() => {
-    void authClient.getSession().then((res) => {
-      if (res.data?.user?.twoFactorEnabled) {
-        status = "enabled";
-      }
-    });
+    void loadStatus();
   });
+
+  async function loadStatus() {
+    const { data } = await authClient.getSession().catch(() => ({ data: null }));
+    if (data) status = data.user.twoFactorEnabled ? "enabled" : "idle";
+    else error = security_two_factor_load_failed();
+  }
 
   function report(message: string) {
     error = message;
@@ -61,7 +64,7 @@
           onverified={() => (status = "enabled")}
           oncancel={() => (status = "idle")}
         />
-      {:else}
+      {:else if status === "enabled"}
         <TwoFactorManage
           newCodes={showNewCodes ? backupCodes : []}
           onerror={report}

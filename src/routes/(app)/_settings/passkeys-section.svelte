@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_remove } from "#lib/paraglide/messages/common_remove.js";
   import { security_passkey_add } from "#lib/paraglide/messages/security_passkey_add.js";
   import { security_passkey_add_failed } from "#lib/paraglide/messages/security_passkey_add_failed.js";
@@ -49,13 +50,13 @@
         name: name || undefined,
       });
       if (res.error) {
-        error = res.error.message ?? security_passkey_add_failed();
+        error = refusalText(res.error, security_passkey_add_failed());
         return;
       }
       name = "";
       await loadPasskeys();
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : security_passkey_add_failed();
+    } catch {
+      error = security_passkey_add_failed();
     } finally {
       loading = false;
     }
@@ -68,13 +69,13 @@
     try {
       const res = await authClient.passkey.deletePasskey({ id: deleteId });
       if (res.error) {
-        error = res.error.message ?? security_passkey_remove_failed();
+        error = refusalText(res.error, security_passkey_remove_failed());
         return;
       }
       deleteId = "";
       await loadPasskeys();
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : security_passkey_remove_failed();
+    } catch {
+      error = security_passkey_remove_failed();
     } finally {
       loading = false;
     }

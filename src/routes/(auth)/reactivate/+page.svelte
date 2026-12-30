@@ -8,6 +8,7 @@
   import { page } from "$app/state";
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_back_to_login } from "#lib/paraglide/messages/auth_back_to_login.js";
   import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
   import { auth_password_label } from "#lib/paraglide/messages/auth_password_label.js";
@@ -51,7 +52,7 @@
         });
         if (!response.ok) {
           const data = (await response.json()) as { error?: { message?: string } };
-          failure = data.error?.message ?? auth_reactivate_failed();
+          failure = refusalText({ message: data.error?.message, status: response.status }, auth_reactivate_failed());
           return;
         }
         reactivated = true;

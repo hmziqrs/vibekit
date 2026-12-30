@@ -9,6 +9,7 @@
   import { page } from "$app/state";
   import { authClient } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_back_to_login } from "#lib/paraglide/messages/auth_back_to_login.js";
   import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
   import { auth_generic_error } from "#lib/paraglide/messages/auth_generic_error.js";
@@ -73,12 +74,12 @@
         email: parsed.data.email,
       });
       if (response.error) {
-        formError = response.error.message ?? auth_verify_resend_failed();
+        formError = refusalText(response.error, auth_verify_resend_failed());
         return;
       }
       resent = true;
-    } catch (error) {
-      formError = error instanceof Error ? error.message : auth_generic_error();
+    } catch {
+      formError = auth_generic_error();
     } finally {
       pending = false;
     }

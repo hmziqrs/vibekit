@@ -153,6 +153,7 @@ describe("two-factor in settings", () => {
     const password = "input[type=password][aria-label='Your password']";
 
     expect(pageText()).toContain("Two-Factor Authentication");
+    await until(() => pageText().includes("Enable 2FA"), "the two-factor status");
     click("Enable 2FA");
     await until(() => document.querySelector(password), "the password field");
     fill(password, PASSWORD);
@@ -180,5 +181,20 @@ describe("two-factor in settings", () => {
     await until(answered("disable"), "the disable call");
     expect(answered("disable")()).toMatchObject({ status: 200 });
     expect(userByEmail(account.email).twoFactorEnabled).toBe(false);
+  });
+
+  it("offers no switch when the status fails to load", async () => {
+    const { browser } = await signedIn({ onboardingCompleted: true });
+    const failing = {
+      request: (path: string, method: string, body?: string) =>
+        path.startsWith("/api/auth/get-session")
+          ? Promise.resolve(Response.json({ message: "down" }, { status: 503 }))
+          : browser.request(path, method, body),
+    };
+    routeFetch(failing, ORIGIN);
+    unmount = mountSettings();
+
+    await until(() => pageText().includes("Failed to load two-factor status"), "the failure");
+    expect(pageText()).not.toContain("Enable 2FA");
   });
 });
