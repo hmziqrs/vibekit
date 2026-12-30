@@ -37,8 +37,7 @@ import {
   type subscriptionPlan,
 } from "#lib/server/db/tables/index.ts";
 import type { Env } from "#lib/server/env.server.ts";
-import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
@@ -58,7 +57,7 @@ export interface Billing {
 
 export function requireStripe({ env }: Pick<Billing, "env">) {
   const stripe = getStripeClient(env.STRIPE_SECRET_KEY);
-  if (!stripe) throw new ApiError(503, "unavailable", "Billing not configured");
+  if (!stripe) throw new AppError(503, "unavailable", "Billing not configured");
   return stripe;
 }
 
@@ -140,7 +139,7 @@ export async function checkout(
   if (paid) {
     requireStripe(billing);
     if (!plan.stripePriceId) {
-      throw new ApiError(503, "billing.plan_unavailable", "This plan cannot be bought yet");
+      throw new AppError(503, "billing.plan_unavailable", "This plan cannot be bought yet");
     }
   }
 
@@ -201,7 +200,7 @@ export async function changePlan(billing: Billing, owner: SubscriptionOwner, inp
   if (stripeSubscriptionId) {
     const stripe = requireStripe(billing);
     const price = plan.stripePriceId;
-    if (!price) throw new ApiError(503, "billing.plan_unavailable", "This plan cannot be bought yet");
+    if (!price) throw new AppError(503, "billing.plan_unavailable", "This plan cannot be bought yet");
     await atStripe("update billing plan", async () => {
       const items = await stripe.subscriptionItems.list({ subscription: stripeSubscriptionId });
       const itemId = items.data[0]?.id;
@@ -213,7 +212,7 @@ export async function changePlan(billing: Billing, owner: SubscriptionOwner, inp
     });
   } else if (plan.priceInCents > 0) {
     requireStripe(billing);
-    throw new ApiError(409, "billing.checkout_required", "Use checkout to move to a paid plan");
+    throw new AppError(409, "billing.checkout_required", "Use checkout to move to a paid plan");
   }
 
   const { prorationAmountInCents } = await changeSubscriptionPlan(db, sub.id, plan.id);

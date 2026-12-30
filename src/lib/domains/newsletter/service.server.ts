@@ -6,8 +6,7 @@ import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { newsletterSubscriber } from "#lib/server/db/tables/mail.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
-import { NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { uuid } from "#lib/server/uuid.ts";
 
@@ -99,7 +98,7 @@ function pendingByToken(db: Db, token: string): Subscriber {
     throw new NotFoundError("Invalid confirmation link");
   }
   if (subscriber.status === "pending" && Date.now() - subscriber.updatedAt.getTime() > CONFIRM_TTL_MS) {
-    throw new ApiError(410, "gone", "Confirmation link expired. Please subscribe again.");
+    throw new AppError(410, "gone", "Confirmation link expired. Please subscribe again.");
   }
   return subscriber;
 }

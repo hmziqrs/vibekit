@@ -2,9 +2,8 @@ import { oauthState } from "#lib/server/db/tables/index.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import type { Env } from "#lib/server/env.server.ts";
-import { BadRequestError, NotFoundError } from "#lib/server/errors.ts";
+import { AppError, BadRequestError, NotFoundError } from "#lib/server/errors.ts";
 import { emitEvent } from "#lib/domains/webhooks/service.server.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import {
   consumeOAuthState,
   exchangeCodeForTokens,
@@ -63,7 +62,7 @@ export async function connect({ db, env }: IntegrationContext, userId: string, p
   const known = getProvider(provider);
   if (!known) throw new NotFoundError();
   if (!env.providerEnv[known.clientIdEnvKey] || !env.providerEnv[known.clientSecretEnvKey]) {
-    throw new ApiError(503, "unavailable", "Provider not configured");
+    throw new AppError(503, "unavailable", "Provider not configured");
   }
   const { codeVerifier } = generateOAuthParams();
   const state = await generateOAuthState(db, { codeVerifier, provider, userId });
@@ -122,7 +121,7 @@ export async function completeOAuth(
     return target.startsWith("/") && !target.startsWith("//") ? target : SETTINGS_PAGE;
   } catch (error) {
     logger.error("OAuth token exchange failed", { error });
-    throw new ApiError(500, "internal", "Token exchange failed");
+    throw new AppError(500, "internal", "Token exchange failed");
   }
 }
 

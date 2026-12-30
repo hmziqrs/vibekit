@@ -19,8 +19,7 @@ import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { auditLog, invoice } from "#lib/server/db/tables/index.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { createEmailService } from "#lib/server/email/index.ts";
-import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 
 import type {
@@ -78,7 +77,7 @@ export async function addCoupon(deps: BillingDeps, adminId: string, input: z.inf
       ({ stripeCouponId } = await createStripeCoupon(stripe, input));
     } catch (error) {
       logger.error("Stripe coupon creation failed", { error });
-      throw new ApiError(500, "internal", "Failed to create Stripe coupon");
+      throw new AppError(500, "internal", "Failed to create Stripe coupon");
     }
   }
   const coupon = await createCoupon(db, { ...input, stripeCouponId });
@@ -167,7 +166,7 @@ export async function refundInvoice(deps: BillingDeps, adminId: string, input: z
     logger.error("Refund failed", { error });
     const type = (error as { type?: string } | null)?.type ?? "";
     if (!UNKNOWN_OUTCOME.has(type)) leaveRefunding(deps.db, row.id, before);
-    throw new ApiError(500, "internal", "Refund failed");
+    throw new AppError(500, "internal", "Refund failed");
   }
   const full = !amount || amount >= row.amountInCents;
   leaveRefunding(deps.db, row.id, full ? "void" : "paid");
@@ -191,7 +190,7 @@ export async function retryStripeEvent(deps: BillingDeps, adminId: string, id: s
     event = await context.stripe.events.retrieve(record.eventId);
   } catch (error) {
     logger.error("Stripe event retrieval failed", { error });
-    throw new ApiError(502, "upstream_failed", "Stripe did not return the event");
+    throw new AppError(502, "upstream_failed", "Stripe did not return the event");
   }
   try {
     await processStripeEvent(context, event);
@@ -215,7 +214,7 @@ interface SignedEvent {
 export async function receiveStripeEvent(deps: BillingDeps, { signature, readBody }: SignedEvent) {
   const stripe = getStripeClient(deps.env.STRIPE_SECRET_KEY);
   const webhookSecret = deps.env.stripeWebhookSecret;
-  if (!stripe || !webhookSecret) throw new ApiError(503, "unavailable", "Billing not configured");
+  if (!stripe || !webhookSecret) throw new AppError(503, "unavailable", "Billing not configured");
   if (!signature) throw new BadRequestError("Missing signature");
   const body = await readBody();
   let event: Awaited<ReturnType<typeof verifyWebhookSignature>>;
@@ -234,6 +233,6 @@ export async function receiveStripeEvent(deps: BillingDeps, { signature, readBod
     } catch (recordError) {
       logger.error("Failed to record webhook failure", { error: recordError });
     }
-    throw new ApiError(500, "internal", "Webhook processing failed");
+    throw new AppError(500, "internal", "Webhook processing failed");
   }
 }

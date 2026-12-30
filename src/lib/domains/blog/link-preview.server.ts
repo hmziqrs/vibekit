@@ -1,7 +1,6 @@
 import { sanitize } from "isomorphic-dompurify";
 
-import { BadRequestError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError } from "#lib/server/errors.ts";
 import { safeFetch } from "#lib/server/http/safe-fetch.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { unescapeHtml } from "#lib/utils/escape-html.ts";
@@ -126,7 +125,7 @@ async function fetchPage(url: string): Promise<string> {
   } catch {
     throw new BadRequestError("Failed to fetch URL");
   }
-  if (!response.ok) throw new ApiError(502, "upstream_failed", "Failed to fetch URL");
+  if (!response.ok) throw new AppError(502, "upstream_failed", "Failed to fetch URL");
   return response.text();
 }
 

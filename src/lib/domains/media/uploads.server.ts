@@ -2,7 +2,6 @@ import { deleteMedia } from "#lib/domains/media/service.server.ts";
 import { imageOfUser, setUserImage } from "#lib/domains/users/service.server.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
 import { enqueueImageVariants } from "#lib/server/jobs/platform-jobs.server.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import type { PutResult, StorageClient } from "#lib/server/services/types.ts";
@@ -68,7 +67,7 @@ async function readChecked(file: File, rejectionStatus = 400): Promise<Uint8Arra
   if (!scan.clean) {
     const message = `File rejected: threat detected (${scan.threats.join(", ")})`;
     if (rejectionStatus === 400) throw new BadRequestError(message);
-    throw new ApiError(rejectionStatus, "upload.threat_detected", message);
+    throw new AppError(rejectionStatus, "upload.threat_detected", message);
   }
   return new Uint8Array(await file.arrayBuffer());
 }
@@ -199,7 +198,7 @@ export async function completeUpload(stores: Stores, owner: { userId: string; se
   const { sessionId } = owner;
   const session = await ownedSession(db, owner.userId, sessionId);
   if (session["status"] === "expired" || (session["expiresAt"] as Date) < new Date()) {
-    throw new ApiError(410, "gone", "Upload session has expired");
+    throw new AppError(410, "gone", "Upload session has expired");
   }
   const status = session["status"];
   if (status !== "complete" && status !== "assembling") throw new BadRequestError("Not all chunks received yet");

@@ -3,8 +3,7 @@ import { join } from "node:path";
 
 import type { Db } from "#lib/server/db/client.server.ts";
 import { uploadSession } from "#lib/server/db/tables/index.ts";
-import { BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
-import { ApiError } from "#lib/server/http/errors.server.ts";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
@@ -78,7 +77,7 @@ export async function recordChunk(db: Db, input: { sessionId: string; chunkIndex
   if (!session) throw new NotFoundError("Upload session not found");
   const expiresAt = session.expiresAt as Date | undefined;
   if (session.status === "expired" || (expiresAt && expiresAt < new Date())) {
-    throw new ApiError(410, "gone", "Upload session has expired");
+    throw new AppError(410, "gone", "Upload session has expired");
   }
   if (session.status === "complete" || session.status === "assembling")
     throw new ConflictError("Upload session already completed");
