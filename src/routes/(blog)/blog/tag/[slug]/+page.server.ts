@@ -26,6 +26,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     tag,
     tags: data.tags,
     total: data.total,
-    head: pageHead(title, blog_tag_meta_description({ name: tag.name }), "/blog"),
+    head: pageHead(title, blog_tag_meta_description({ name: tag.name }), `/blog/tag/${tag.slug}`),
   };
 };

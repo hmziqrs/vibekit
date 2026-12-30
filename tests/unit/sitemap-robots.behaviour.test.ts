@@ -6,7 +6,7 @@ import { GET as robots } from "#src/routes/robots.txt/+server.ts";
 import { GET as staticSitemap } from "#src/routes/sitemap-0.xml/+server.ts";
 import { GET as blogSitemap } from "#src/routes/sitemap-blog.xml/+server.ts";
 import { GET as sitemapIndex } from "#src/routes/sitemap-index.xml/+server.ts";
-import { blogPost, blogTag, user } from "#lib/server/db/tables/index.ts";
+import { blogPost, blogPostTag, blogTag, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const db = createTestDb();
@@ -34,6 +34,7 @@ db.insert(blogPost)
   })
   .run();
 db.insert(blogTag).values({ id: "tag", name: "Dev", slug: "dev" }).run();
+db.insert(blogPostTag).values({ postId: "plain", tagId: "tag" }).run();
 
 const event = { locals: { deps: { db } } } as never;
 const text = async (handler: (input: never) => Response | Promise<Response>) => (await handler(event)).text();
@@ -165,7 +166,9 @@ describe("static sitemap", () => {
 describe("llms.txt", () => {
   it("links every page in the sitemap with its title and description", async () => {
     const body = await text(llms);
-    const listed = [...body.matchAll(/^- \[[^\]]+\]\(([^)]+)\): .+$/gm)].map(([, url]) => url);
+    const listed = [...(body.split("\n## Blog")[0] ?? "").matchAll(/^- \[[^\]]+\]\(([^)]+)\): .+$/gm)].map(
+      ([, url]) => url,
+    );
     const english = [...pages.matchAll(/<loc>([^<]+)<\/loc>/g)]
       .map(([, url]) => url)
       .filter((url) => !url?.startsWith(`${site.url}/ur`));

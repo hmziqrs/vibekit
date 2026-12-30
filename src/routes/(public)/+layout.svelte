@@ -7,6 +7,7 @@
   import SiteNavMenu from "#lib/app/site-nav-menu.svelte";
   import NewsletterSignup from "#lib/app/newsletter-signup.svelte";
   import { PUBLIC_PAGES } from "#lib/domains/site-index/pages.ts";
+  import { homeStructuredData } from "#lib/domains/site-index/structured-data.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
   import { siteChrome } from "#lib/site-chrome.ts";
 
@@ -22,7 +23,8 @@
     if (!entry) return {};
     const [title, description] = entry.meta();
     const twins = entry.twin?.includes(getLocale()) ? { twins: twinLinks(page.url.pathname) } : {};
-    return { ...pageHead(title, description, route), ...twins };
+    const data = route === "/" ? { structuredData: homeStructuredData(description, getLocale()) } : {};
+    return { ...pageHead(title, description, route), ...twins, ...data };
   });
   const chrome = $derived(siteChrome());
 </script>

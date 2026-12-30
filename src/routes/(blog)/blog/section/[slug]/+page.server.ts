@@ -33,6 +33,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     page,
     section,
     sections,
-    head: pageHead(section.name, blog_section_meta_description({ name: section.name }), "/blog"),
+    head: pageHead(
+      section.name,
+      blog_section_meta_description({ name: section.name }),
+      `/blog/section/${section.slug}`,
+    ),
   };
 };

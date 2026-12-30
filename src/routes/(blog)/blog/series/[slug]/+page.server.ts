@@ -36,7 +36,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
     head: pageHead(
       blog_series_meta_title({ name: series.name }),
       blog_series_meta_description({ name: series.name }),
-      "/blog",
+      `/blog/series/${series.slug}`,
     ),
   };
 };

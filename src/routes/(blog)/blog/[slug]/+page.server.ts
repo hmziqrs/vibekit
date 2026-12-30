@@ -1,12 +1,14 @@
 import { error, redirect } from "@sveltejs/kit";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
+import { postStructuredData } from "#lib/domains/site-index/structured-data.ts";
 import { renderPost } from "#lib/markdown.ts";
 import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { localizeHref } from "#lib/paraglide/runtime.js";
 import {
   blogPost,
+  blogPostRevision,
   blogPostSeries,
   blogPostSlugHistory,
   blogPostTag,
@@ -62,6 +64,16 @@ function seriesOf(db: Db, postId: string) {
   }));
 }
 
+function modifiedAt(db: Db, postId: string, publishedAt: Date): Date {
+  const revision = db
+    .select({ createdAt: blogPostRevision.createdAt })
+    .from(blogPostRevision)
+    .where(eq(blogPostRevision.postId, postId))
+    .orderBy(desc(blogPostRevision.createdAt))
+    .get();
+  return revision && revision.createdAt > publishedAt ? revision.createdAt : publishedAt;
+}
+
 function renamedSlug(db: Db, slug: string): string | undefined {
   return db
     .select({ slug: blogPost.slug })
@@ -111,20 +123,34 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
   const head = pageHead(
     post.title,
     post.seoDescription ?? post.excerpt ?? "",
-    "/blog",
+    `/blog/${post.slug}`,
     [post.ogImageUrl, post.coverImageUrl].find(Boolean),
   );
+  const publishedAt = post.publishedAt ?? post.createdAt;
+  const authorHandle = row.authorHandle ?? row.authorId;
+  const structuredData = postStructuredData({
+    title: post.title,
+    description: head.description,
+    slug: post.slug,
+    image: head.image.src,
+    publishedAt,
+    modifiedAt: modifiedAt(db, post.id, publishedAt),
+    canonicalUrl: post.canonicalUrl,
+    author: row.authorName && authorHandle ? { name: row.authorName, handle: authorHandle } : null,
+    section,
+    tags: tags.map((tag) => tag.name),
+  });
 
   return {
     post: {
-      authorHandle: row.authorHandle ?? row.authorId,
+      authorHandle,
       authorImage: row.authorImage,
       authorName: row.authorName,
       contentHtml,
       coverImageUrl: post.coverImageUrl,
       excerpt: post.excerpt,
       id: post.id,
-      publishedAt: post.publishedAt ?? post.createdAt,
+      publishedAt,
       readingTime: estimateReadingTime(contentHtml),
       section,
       slug: post.slug,
@@ -142,7 +168,8 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
       ...head,
       type: "article" as const,
       twins: twinLinks(`/blog/${post.slug}`),
-      published: (post.publishedAt ?? post.createdAt).toISOString(),
+      published: publishedAt.toISOString(),
+      structuredData,
       ...(post.canonicalUrl ? { canonical: post.canonicalUrl } : {}),
     },
   };

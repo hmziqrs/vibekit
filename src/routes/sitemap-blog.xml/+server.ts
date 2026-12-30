@@ -9,7 +9,13 @@ import type { RequestHandler } from "./$types";
 export const prerender = false;
 
 export const GET: RequestHandler = ({ locals }) => {
-  const { posts, tags } = blogSitemap(locals.deps.db);
+  const { posts, tags, sections, series, authors } = blogSitemap(locals.deps.db);
+  const listings = [
+    ...tags.map(({ slug }) => ["tag", slug]),
+    ...sections.map(({ slug }) => ["section", slug]),
+    ...series.map(({ slug }) => ["series", slug]),
+    ...authors.map(({ handle }) => ["author", handle]),
+  ];
   const entries = [
     ...posts.map((post) => ({
       path: `/blog/${post.slug}`,
@@ -18,8 +24,8 @@ export const GET: RequestHandler = ({ locals }) => {
       changefreq: "monthly",
       priority: 0.7,
     })),
-    ...tags.map((tag) => ({
-      path: `/blog/tag/${encodeURIComponent(tag.slug)}`,
+    ...listings.map(([kind, slug = ""]) => ({
+      path: `/blog/${kind}/${encodeURIComponent(slug)}`,
       changefreq: "weekly",
       priority: 0.5,
     })),
