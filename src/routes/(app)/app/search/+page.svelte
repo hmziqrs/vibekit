@@ -8,8 +8,6 @@
   import { search_loading } from "#lib/paraglide/messages/search_loading.js";
   import { search_none } from "#lib/paraglide/messages/search_none.js";
   import { search_none_hint } from "#lib/paraglide/messages/search_none_hint.js";
-  import { search_page_title } from "#lib/paraglide/messages/search_page_title.js";
-  import { search_page_title_query } from "#lib/paraglide/messages/search_page_title_query.js";
   import { search_prompt } from "#lib/paraglide/messages/search_prompt.js";
   import { search_results } from "#lib/paraglide/messages/search_results.js";
   import { search_results_count } from "#lib/paraglide/messages/search_results_count.js";
@@ -31,7 +29,6 @@
   import { highlightMatch } from "#lib/utils/highlight-match.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
   import { pageParam, withParams } from "#src/routes/(app)/url-state.ts";
-  import site from "#lib/site.ts";
 
   const PAGE_SIZE = 20;
   const OWN_ITEMS_IN_ALL = 5;
@@ -115,10 +112,6 @@
     return Object.values(result.highlights ?? {}).flat()[0] ?? "";
   }
 </script>
-
-<svelte:head>
-  <title>{query ? search_page_title_query({ query }) : search_page_title()} · {site.name}</title>
-</svelte:head>
 
 <AppPage>
   <div class="flex flex-col gap-6">

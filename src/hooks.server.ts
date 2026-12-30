@@ -24,13 +24,26 @@ import { PAGE_HEADERS, STRICT_TRANSPORT_SECURITY } from "#lib/server/http/securi
 import { createLogger } from "#lib/server/logger.ts";
 import { startRuntime } from "#src/jobs.server.ts";
 
+type Preload = NonNullable<NonNullable<Parameters<Parameters<Handle>[0]["resolve"]>[1]>["preload"]>;
+
 const logger = createLogger("server");
+
+const BODY_FONTS: Record<string, RegExp> = {
+  en: /\/onest-latin-wght-normal\.[\w-]+\.woff2$/,
+  ur: /\/noto-sans-arabic-arabic-wght-normal\.[\w-]+\.woff2$/,
+};
+
+function preloadsFor(locale: string): Preload {
+  return ({ type, path }) =>
+    type === "js" || type === "css" || (type === "font" && Boolean(BODY_FONTS[locale]?.test(path)));
+}
 
 const handleParaglide: Handle = ({ event, resolve }) =>
   paraglideMiddleware(event.request, ({ request, locale }) => {
     Object.assign(event, { request });
 
     return resolve(event, {
+      preload: preloadsFor(locale),
       transformPageChunk: ({ html }) =>
         allowKitSourcesInPage(html)
           .replace("%paraglide.lang%", locale)

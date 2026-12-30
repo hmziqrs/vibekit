@@ -5,6 +5,7 @@
   import NewsletterForm from "@hmziqrs/brand-svelte/components/newsletter-form.svelte";
   import { ogLocaleTag } from "@hmziqrs/brand-core/head";
   import { stripLocale } from "@hmziqrs/brand-core/i18n/routing";
+  import { QueryClientProvider } from "@tanstack/svelte-query";
 
   import { page } from "$app/state";
   import SiteNavEnd from "#lib/app/site-nav-end.svelte";
@@ -12,9 +13,11 @@
   import NewsletterSignup from "#lib/app/newsletter-signup.svelte";
   import { blog_newsletter_title } from "#lib/paraglide/messages/blog_newsletter_title.js";
   import { baseLocale, locales } from "#lib/paraglide/runtime.js";
+  import { sharedQueryClient } from "#lib/query-client.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
 
   const { children } = $props();
+  const queryClient = sharedQueryClient();
 
   const READING_ROUTES = new Set(["/(blog)/blog/[slug]", "/(blog)/blog/series/[slug]"]);
   const isPost = $derived(page.route.id === "/(blog)/blog/[slug]");
@@ -45,7 +48,9 @@
   mainClassName="user-content"
   nav-end={navEnd}
 >
-  {@render children()}
+  <QueryClientProvider client={queryClient}>
+    {@render children()}
+  </QueryClientProvider>
   {#if READING_ROUTES.has(page.route.id ?? "")}
     <NewsletterSignup />
   {:else}

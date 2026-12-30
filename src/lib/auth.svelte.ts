@@ -4,7 +4,7 @@ export interface AuthContext {
     banExpiresAt?: string | null;
     banReason?: string | null;
     bio?: string | null;
-    createdAt?: string;
+    createdAt?: Date | string;
     deletedAt?: string | null;
     displayName?: string | null;
     email: string;
@@ -20,6 +20,28 @@ export interface AuthContext {
   isPending: boolean;
   isAdmin: boolean;
   logout: (redirectTo: string) => Promise<void>;
+}
+
+export interface SessionSnapshot {
+  isPending: boolean;
+  user: AuthContext["user"];
+}
+
+export async function watchSession(onChange: (snapshot: SessionSnapshot) => void): Promise<() => void> {
+  try {
+    const { authClient } = await import("#lib/auth-client.ts");
+    return authClient.useSession().subscribe((session) => {
+      onChange({ isPending: session.isPending, user: session.data?.user ?? null });
+    });
+  } catch {
+    onChange({ isPending: false, user: null });
+    return () => {};
+  }
+}
+
+export async function endSession(): Promise<void> {
+  const { signOut } = await import("#lib/auth-client.ts");
+  await signOut();
 }
 
 export function createSignOut(auth: AuthContext) {

@@ -13,7 +13,6 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         manualChunks(id) {
-          if (/@tanstack\/svelte-(query|form)/.test(id)) return "vendor-tanstack";
           if (/@tiptap\/(core|starter-kit|extension-image)/.test(id)) return "vendor-tiptap";
           return undefined;
         },
