@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_remove } from "#lib/paraglide/messages/common_remove.js";
   import { integrations_connect } from "#lib/paraglide/messages/integrations_connect.js";
   import { integrations_connected } from "#lib/paraglide/messages/integrations_connected.js";
@@ -52,8 +53,8 @@
         callbackURL: localizeHref("/app/settings"),
         provider,
       });
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : settings_link_failed({ provider });
+    } catch {
+      error = settings_link_failed({ provider });
       loading = false;
     }
   }
@@ -69,11 +70,11 @@
       }
       const res = await authClient.unlinkAccount({ accountId: account.id });
       if (res.error) {
-        error = res.error.message ?? settings_unlink_failed();
+        error = refusalText(res.error, settings_unlink_failed());
       }
       await loadAccounts();
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : settings_unlink_failed();
+    } catch {
+      error = settings_unlink_failed();
     } finally {
       loading = false;
     }

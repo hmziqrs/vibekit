@@ -30,10 +30,13 @@ export const load: PageServerLoad = ({ locals, params }) => {
     .orderBy(asc(blogPostSeries.sortOrder))
     .all();
 
-  const description = series.description ?? blog_series_meta_description({ name: series.name });
   return {
     posts: withReadingTime(rows),
     series: { coverImageUrl: series.coverImageUrl, description: series.description, name: series.name },
-    head: pageHead(blog_series_meta_title({ name: series.name }), description, "/blog"),
+    head: pageHead(
+      blog_series_meta_title({ name: series.name }),
+      blog_series_meta_description({ name: series.name }),
+      "/blog",
+    ),
   };
 };

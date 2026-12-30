@@ -37,20 +37,18 @@ healthy() {
 }
 
 restore_database() {
-	as_app cp "$snapshot" "$database.restore"
-	as_app rm -f "$database-wal" "$database-shm"
-	as_app mv "$database.restore" "$database"
+	as_app cp "$snapshot" "$database.restore" &&
+		as_app rm -f "$database-wal" "$database-shm" &&
+		as_app mv "$database.restore" "$database"
 }
 
 restore_release() {
 	if [[ -e .git && -n "$previous_commit" ]]; then
-		as_app git reset --keep "$previous_commit"
-		as_app bun install --frozen-lockfile
+		as_app git reset --keep "$previous_commit" && as_app bun install --frozen-lockfile || return 1
 	else
 		say "no earlier commit on record: restoring the previous build only, source files stay as they are"
 	fi
-	as_app rm -rf build
-	as_app cp -a "$release/build" build
+	as_app rm -rf build && as_app cp -a "$release/build" build
 }
 
 roll_back() {
@@ -60,7 +58,7 @@ roll_back() {
 	say "failed with status $status, rolling back"
 	systemctl stop "$SERVICE"
 	if ((migrating)) && [[ -n "$snapshot" ]]; then
-		if ! (set -e && restore_database); then
+		if ! restore_database; then
 			say "database restore failed, service left stopped, backup is $snapshot"
 			exit 1
 		fi
@@ -70,7 +68,7 @@ roll_back() {
 		say "no earlier release to return to, service left stopped"
 		exit 1
 	fi
-	if ! (set -e && restore_release); then
+	if ! restore_release; then
 		say "restoring the previous release failed, service left stopped"
 		exit 1
 	fi

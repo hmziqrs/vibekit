@@ -50,14 +50,16 @@ async function host() {
   const bin = join(root, "bin");
   mkdirSync(join(app, ".git"), { recursive: true });
   mkdirSync(state);
-  for (const [name, body] of Object.entries(STUBS)) {
+  const stub = async (name: string, body: string) => {
     await Bun.write(join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
-  }
+  };
+  for (const [name, body] of Object.entries(STUBS)) await stub(name, body);
   const calls = join(root, "calls");
   const upstream = join(root, "upstream");
   return {
     state,
+    stub,
     database: join(state, "vibekit.db"),
     serving: () => read(join(app, "build", "version")),
     calls: () => read(calls).split("\n"),
@@ -112,6 +114,25 @@ describe("deploy.sh", () => {
     expect((await server.deploy("broken")).code).toBe(1);
     expect(server.serving()).toBe("v1");
     expect(read(server.database)).toBe("schema v1");
+  });
+
+  it("keeps the live database when the backup cannot be copied back", async () => {
+    const server = await host();
+    await server.deploy("v1");
+    await server.stub("cp", 'case "$2" in *.restore) echo part > "$2"; exit 1 ;; esac\nexec /bin/cp "$@"');
+    const failed = await server.deploy("broken");
+    expect(failed.log).toContain("database restore failed, service left stopped");
+    expect(read(server.database)).toBe("schema broken");
+    expect(server.calls().at(-1)).toBe("systemctl stop");
+  });
+
+  it("does not call a half-restored release running", async () => {
+    const server = await host();
+    await server.deploy("v1");
+    await server.stub("git", `${STUBS["git"]}\n[ "$1" != reset ]`);
+    const failed = await server.deploy("broken");
+    expect(failed.log).toContain("restoring the previous release failed, service left stopped");
+    expect(server.calls().at(-1)).toBe("git reset --keep v1");
   });
 
   it("leaves the service stopped when the first release is unhealthy", async () => {

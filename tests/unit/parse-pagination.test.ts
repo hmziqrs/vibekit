@@ -1,4 +1,4 @@
-import { parsePagination } from "#lib/server/http/pagination.server.ts";
+import { offsetOf, pageOf, parsePagination } from "#lib/server/http/pagination.server.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("parsePagination", () => {
@@ -173,6 +173,14 @@ describe("parsePagination", () => {
       const result = parsePagination({ page: "999999" });
       expect(result.page).toBe(999999);
       expect(result.offset).toBe(999998 * 20);
+    });
+
+    it.each(["1e30", "Infinity", "9007199254740993", "1.5", "-1"])("reads %s as the start of the list", (value) => {
+      expect([pageOf(value), offsetOf(value), parsePagination({ page: value }).offset]).toEqual([1, 0, 0]);
+    });
+
+    it("reads a large offset the database accepts", () => {
+      expect([pageOf("9007199254740"), offsetOf("5000")]).toEqual([9007199254740, 5000]);
     });
 
     it("handles limit at minimum boundary (1)", () => {

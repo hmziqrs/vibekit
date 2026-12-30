@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 
 describe("Billing validators: bounded constraints", () => {
   it("checkoutSessionSchema rejects URLs exceeding 2000 chars", async () => {
-    const { checkoutSessionSchema } = await import("#lib/validators/billing.ts");
+    const { checkoutSessionSchema } = await import("#lib/domains/billing/contract.ts");
     const longUrl = "https://example.com/" + "a".repeat(2000);
     const result = checkoutSessionSchema.safeParse({
       cancelUrl: longUrl,
@@ -14,7 +14,7 @@ describe("Billing validators: bounded constraints", () => {
   });
 
   it("checkoutSessionSchema accepts valid URLs", async () => {
-    const { checkoutSessionSchema } = await import("#lib/validators/billing.ts");
+    const { checkoutSessionSchema } = await import("#lib/domains/billing/contract.ts");
     const result = checkoutSessionSchema.safeParse({
       cancelUrl: "https://example.com/cancel",
       planId: "plan_123",
@@ -24,7 +24,7 @@ describe("Billing validators: bounded constraints", () => {
   });
 
   it("refundSchema rejects amount exceeding 10M", async () => {
-    const { refundSchema } = await import("#lib/validators/billing.ts");
+    const { refundSchema } = await import("#lib/domains/billing/contract.ts");
     const result = refundSchema.safeParse({
       amountInCents: 10_000_000_01,
       invoiceId: "inv_123",
@@ -33,7 +33,7 @@ describe("Billing validators: bounded constraints", () => {
   });
 
   it("refundSchema accepts valid amount", async () => {
-    const { refundSchema } = await import("#lib/validators/billing.ts");
+    const { refundSchema } = await import("#lib/domains/billing/contract.ts");
     const result = refundSchema.safeParse({
       amountInCents: 9999,
       invoiceId: "inv_123",
@@ -42,7 +42,7 @@ describe("Billing validators: bounded constraints", () => {
   });
 
   it("updatePlanSchema stripePriceId rejects over 100 chars", async () => {
-    const { updatePlanSchema } = await import("#lib/validators/billing.ts");
+    const { updatePlanSchema } = await import("#lib/domains/billing/contract.ts");
     const result = updatePlanSchema.safeParse({
       stripePriceId: "price_" + "a".repeat(100),
     });
@@ -52,7 +52,7 @@ describe("Billing validators: bounded constraints", () => {
 
 describe("Config validators: bounded value", () => {
   it("updateConfigSchema rejects value over 10000 chars", async () => {
-    const { updateConfigSchema } = await import("#lib/validators/config.ts");
+    const { updateConfigSchema } = await import("#lib/domains/config/contract.ts");
     const result = updateConfigSchema.safeParse({
       value: "a".repeat(10001),
     });
@@ -60,7 +60,7 @@ describe("Config validators: bounded value", () => {
   });
 
   it("updateConfigSchema accepts valid value", async () => {
-    const { updateConfigSchema } = await import("#lib/validators/config.ts");
+    const { updateConfigSchema } = await import("#lib/domains/config/contract.ts");
     const result = updateConfigSchema.safeParse({ value: "some config value" });
     expect(result.success).toBe(true);
   });
@@ -68,7 +68,7 @@ describe("Config validators: bounded value", () => {
 
 describe("A/B Testing validators: bounded IDs", () => {
   it("assignVariantSchema rejects sessionId over 100 chars", async () => {
-    const { assignVariantSchema } = await import("#lib/validators/ab-testing.ts");
+    const { assignVariantSchema } = await import("#lib/domains/experiments/contract.ts");
     const result = assignVariantSchema.safeParse({
       sessionId: "a".repeat(101),
     });
@@ -76,13 +76,13 @@ describe("A/B Testing validators: bounded IDs", () => {
   });
 
   it("assignVariantSchema accepts valid sessionId", async () => {
-    const { assignVariantSchema } = await import("#lib/validators/ab-testing.ts");
+    const { assignVariantSchema } = await import("#lib/domains/experiments/contract.ts");
     const result = assignVariantSchema.safeParse({ sessionId: "sess_abc123" });
     expect(result.success).toBe(true);
   });
 
   it("recordEventSchema rejects sessionId over 100 chars", async () => {
-    const { recordEventSchema } = await import("#lib/validators/ab-testing.ts");
+    const { recordEventSchema } = await import("#lib/domains/experiments/contract.ts");
     const result = recordEventSchema.safeParse({
       eventName: "test",
       eventType: "conversion",
@@ -92,7 +92,7 @@ describe("A/B Testing validators: bounded IDs", () => {
   });
 
   it("recordEventSchema accepts valid userId", async () => {
-    const { recordEventSchema } = await import("#lib/validators/ab-testing.ts");
+    const { recordEventSchema } = await import("#lib/domains/experiments/contract.ts");
     const result = recordEventSchema.safeParse({
       eventName: "click",
       eventType: "custom",
@@ -124,7 +124,7 @@ describe("LIKE wildcard escaping", () => {
 
 describe("Contact validators: appeal schema bounds", () => {
   it("appealSchema rejects email over 200 chars", async () => {
-    const { appealSchema } = await import("#lib/validators/contact.ts");
+    const { appealSchema } = await import("#lib/domains/moderation/contract.ts");
     const result = appealSchema.safeParse({
       email: "a".repeat(201),
       message: "Hello",
@@ -134,7 +134,7 @@ describe("Contact validators: appeal schema bounds", () => {
   });
 
   it("appealSchema rejects name over 100 chars", async () => {
-    const { appealSchema } = await import("#lib/validators/contact.ts");
+    const { appealSchema } = await import("#lib/domains/moderation/contract.ts");
     const result = appealSchema.safeParse({
       email: "test@example.com",
       message: "Hello",
@@ -144,7 +144,7 @@ describe("Contact validators: appeal schema bounds", () => {
   });
 
   it("appealSchema accepts valid input", async () => {
-    const { appealSchema } = await import("#lib/validators/contact.ts");
+    const { appealSchema } = await import("#lib/domains/moderation/contract.ts");
     const result = appealSchema.safeParse({
       email: "test@example.com",
       message: "Please reconsider my account.",
@@ -156,7 +156,7 @@ describe("Contact validators: appeal schema bounds", () => {
 
 describe("Push validators: bounded keys", () => {
   it("pushSubscribeSchema rejects auth over 200 chars", async () => {
-    const { pushSubscribeSchema } = await import("#lib/validators/push.ts");
+    const { pushSubscribeSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = pushSubscribeSchema.safeParse({
       auth: "a".repeat(201),
       endpoint: "https://fcm.googleapis.com/fcm/send/abc",
@@ -166,7 +166,7 @@ describe("Push validators: bounded keys", () => {
   });
 
   it("pushSubscribeSchema rejects invalid endpoint URL", async () => {
-    const { pushSubscribeSchema } = await import("#lib/validators/push.ts");
+    const { pushSubscribeSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = pushSubscribeSchema.safeParse({
       auth: "authkey",
       endpoint: "not-a-url",
@@ -176,7 +176,7 @@ describe("Push validators: bounded keys", () => {
   });
 
   it("pushUnsubscribeSchema rejects endpoint over 500 chars", async () => {
-    const { pushUnsubscribeSchema } = await import("#lib/validators/push.ts");
+    const { pushUnsubscribeSchema } = await import("#lib/domains/notifications/contract.ts");
     const result = pushUnsubscribeSchema.safeParse({
       endpoint: "https://example.com/" + "a".repeat(500),
     });

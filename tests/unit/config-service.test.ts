@@ -1,4 +1,4 @@
-import { updateConfigSchema } from "#lib/validators/config.ts";
+import { updateConfigSchema } from "#lib/domains/config/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("configuration Service Validators", () => {

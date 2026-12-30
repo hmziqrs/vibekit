@@ -1,4 +1,4 @@
-import { bulkActionSchema, createTagSchema, linkPreviewSchema } from "#lib/validators/blog.ts";
+import { bulkActionSchema, createTagSchema, linkPreviewSchema } from "#lib/domains/blog/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createTagSchema", () => {

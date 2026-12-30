@@ -1,15 +1,15 @@
 import { afterAll, describe, expect, it, mock } from "bun:test";
 
 import { pushSubscription, user } from "#lib/server/db/tables/index.ts";
-import { pushSubscribeSchema } from "#lib/validators/push.ts";
+import { pushSubscribeSchema } from "#lib/domains/notifications/contract.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 const setVapidDetails = mock<(subject: string, publicKey: string, privateKey: string) => void>();
 
 await mock.module("web-push", () => ({ default: { sendNotification: mock(), setVapidDetails } }));
 
-const { configureWebPush, isWebPushConfigured, subscribeToPush, unsubscribeFromPush } =
-  await import("#lib/server/push.ts");
+const { configureWebPush, isWebPushConfigured } = await import("#lib/server/push.ts");
+const { subscribeToPush, unsubscribeFromPush } = await import("#lib/domains/notifications/push.server.ts");
 
 const database = temporaryDatabase();
 const { db } = database;

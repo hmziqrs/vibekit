@@ -1,6 +1,6 @@
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp } from "#lib/server/http/define-route.server.ts";
-import { parsePagination } from "#lib/server/http/pagination.server.ts";
+import { offsetOf, parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity } from "#lib/server/http/route-meta.server.ts";
 import { validated } from "#lib/server/http/validated.server.ts";
@@ -10,11 +10,6 @@ import { getConfigHistory, listConfig, resolveWithDefaults, updateConfig } from 
 
 const access = "admin";
 const MAX_HISTORY_OFFSET = 10_000;
-
-function offsetOf(value: string | undefined): number {
-  const offset = Number(value ?? 0);
-  return Number.isInteger(offset) ? Math.min(MAX_HISTORY_OFFSET, Math.max(0, offset)) : 0;
-}
 
 export function mount(app: ApiApp, { db }: Deps): ApiApp {
   defineRoute(
@@ -50,7 +45,7 @@ export function mount(app: ApiApp, { db }: Deps): ApiApp {
     },
     async ({ query }) => {
       const { limit } = parsePagination({ limit: query["limit"] ?? null }, { limit: 50, maxLimit: 100 });
-      const offset = offsetOf(query["offset"]);
+      const offset = Math.min(MAX_HISTORY_OFFSET, offsetOf(query["offset"]));
       return { versions: await getConfigHistory(db, query["key"], { limit, offset }) };
     },
   );

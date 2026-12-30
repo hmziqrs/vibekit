@@ -47,7 +47,7 @@
   import ImageIcon from "@lucide/svelte/icons/image";
   import { createQuery } from "@tanstack/svelte-query";
 
-  import { formatDate, formatNumber } from "#lib/i18n.svelte.ts";
+  import { formatBytes, formatDate } from "#lib/i18n.svelte.ts";
   import { cn } from "#lib/utils.ts";
   import { attempt, confirmed, getJson, send } from "#src/routes/(admin)/_admin/api.ts";
   import ListTable from "#src/routes/(admin)/_admin/list-table.svelte";
@@ -127,12 +127,6 @@
     selected = next;
   }
 
-  function formatSize(bytes: number) {
-    if (bytes < 1024) return formatNumber(bytes, { style: "unit", unit: "byte" });
-    if (bytes < 1024 * 1024) return formatNumber(bytes / 1024, { style: "unit", unit: "kilobyte", maximumFractionDigits: 1 });
-    return formatNumber(bytes / (1024 * 1024), { style: "unit", unit: "megabyte", maximumFractionDigits: 1 });
-  }
-
   function iconFor(contentType = "") {
     if (contentType.startsWith("image/")) return ImageIcon;
     if (contentType.startsWith("video/")) return FileVideo;
@@ -182,7 +176,7 @@
   {:else if key === "type"}
     <span class="text-muted-foreground">{item.contentType ?? admin_common_unknown()}</span>
   {:else if key === "size"}
-    {formatSize(item.size)}
+    {formatBytes(item.size)}
   {:else if key === "modified"}
     <span class="text-muted-foreground">{formatDate(item.lastModified)}</span>
   {:else}
@@ -286,7 +280,7 @@
               </span>
               <span class="block p-2 text-xs">
                 <bdi class="block truncate">{baseName(item.key)}</bdi>
-                <span class="text-muted-foreground block">{formatSize(item.size)}</span>
+                <span class="text-muted-foreground block">{formatBytes(item.size)}</span>
               </span>
             </button>
           </li>

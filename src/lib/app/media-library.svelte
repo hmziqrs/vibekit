@@ -37,6 +37,7 @@
   import { media_search_label } from "#lib/paraglide/messages/media_search_label.js";
   import { media_search_placeholder } from "#lib/paraglide/messages/media_search_placeholder.js";
   import { media_title } from "#lib/paraglide/messages/media_title.js";
+  import { formatBytes } from "#lib/i18n.svelte.ts";
   import { media_upload } from "#lib/paraglide/messages/media_upload.js";
   import { media_upload_failed } from "#lib/paraglide/messages/media_upload_failed.js";
   import { media_uploading } from "#lib/paraglide/messages/media_uploading.js";
@@ -71,12 +72,6 @@
   let previewItem = $state<MediaItem | null>(null)
   let deleteTarget = $state<MediaItem | null>(null)
   let showDeleteDialog = $state(false)
-
-  function formatSize(bytes: number) {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
 
   function fileIcon(contentType?: string) {
     if (!contentType) return FileText
@@ -268,7 +263,7 @@
           <p class="py-6 text-center text-sm text-muted-foreground">{media_preview_unavailable()}</p>
         {/if}
         <p class="text-sm text-muted-foreground" dir="ltr">
-          {formatSize(previewItem.size)}
+          {formatBytes(previewItem.size)}
           {previewItem.contentType ? `· ${previewItem.contentType}` : ""}
         </p>
         <div class="flex flex-wrap gap-2">
@@ -313,7 +308,7 @@
             </button>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm" dir="ltr">{item.key}</p>
-              <p class="text-xs text-muted-foreground" dir="ltr">{formatSize(item.size)}</p>
+              <p class="text-xs text-muted-foreground">{formatBytes(item.size)}</p>
             </div>
             <div class="flex items-center justify-end gap-1">
               {#if editor}

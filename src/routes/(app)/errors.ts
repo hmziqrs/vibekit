@@ -1,11 +1,15 @@
+import { refusalText } from "#lib/refusal-text.ts";
+
 export function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  const fromBrowser = error instanceof TypeError || error instanceof DOMException;
+  return error instanceof Error && !fromBrowser && error.message ? error.message : fallback;
 }
 
 export async function readApiError(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { error?: { message?: string; details?: { message?: string }[] } };
-    return body.error?.details?.[0]?.message ?? body.error?.message ?? fallback;
+    const message = body.error?.details?.[0]?.message ?? body.error?.message;
+    return refusalText({ message, status: response.status }, fallback);
   } catch {
     return fallback;
   }

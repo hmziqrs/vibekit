@@ -9,6 +9,7 @@
   import { authClient, signIn, useSession } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
   import SocialProviders from "#lib/domains/auth/social-providers.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_login } from "#lib/paraglide/messages/auth_login.js";
   import { auth_login_description } from "#lib/paraglide/messages/auth_login_description.js";
   import { auth_login_failed } from "#lib/paraglide/messages/auth_login_failed.js";
@@ -17,7 +18,7 @@
   import { brandkit_auth_or } from "#lib/paraglide/messages/brandkit_auth_or.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
   import { safeNext } from "#lib/safe-next.ts";
-  import { loginSchema } from "#lib/validators/auth.ts";
+  import { loginSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   import type { PageProps } from "./$types";
@@ -42,12 +43,12 @@
     try {
       const response = await authClient.signIn.passkey();
       if (response.error) {
-        result = { message: response.error.message ?? auth_passkey_failed() };
+        result = { message: refusalText(response.error, auth_passkey_failed()) };
         return;
       }
       goto(callbackURL, { replaceState: true });
-    } catch (error) {
-      result = { message: error instanceof Error ? error.message : auth_passkey_failed() };
+    } catch {
+      result = { message: auth_passkey_failed() };
     }
   }
 
@@ -63,14 +64,14 @@
     try {
       const response = await signIn.email(parsed.data);
       if (response.error) {
-        result = { message: response.error.message ?? auth_login_failed() };
+        result = { message: refusalText(response.error, auth_login_failed()) };
         return;
       }
       if (!("twoFactorRedirect" in response.data)) {
         goto(callbackURL, { replaceState: true });
       }
-    } catch (error) {
-      result = { message: error instanceof Error ? error.message : auth_login_failed() };
+    } catch {
+      result = { message: auth_login_failed() };
     } finally {
       pending = false;
     }

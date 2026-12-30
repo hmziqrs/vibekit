@@ -1,4 +1,4 @@
-import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "#lib/validators/auth.ts";
+import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "#lib/domains/auth/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("loginSchema", () => {

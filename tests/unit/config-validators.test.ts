@@ -1,9 +1,5 @@
-import {
-  createAnnouncementSchema,
-  resolveConfigSchema,
-  updateAnnouncementSchema,
-  updateConfigSchema,
-} from "#lib/validators/config.ts";
+import { createAnnouncementSchema, updateAnnouncementSchema } from "#lib/domains/announcements/contract.ts";
+import { resolveConfigSchema, updateConfigSchema } from "#lib/domains/config/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("update config schema", () => {

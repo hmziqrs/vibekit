@@ -1,4 +1,4 @@
-import { indexDocumentSchema, reindexSchema } from "#lib/validators/search.ts";
+import { indexDocumentSchema, reindexSchema } from "#lib/domains/search/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("indexDocumentSchema", () => {

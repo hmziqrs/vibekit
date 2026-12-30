@@ -1,4 +1,4 @@
-import { deleteSearchIndexSchema } from "#lib/validators/search.ts";
+import { deleteSearchIndexSchema } from "#lib/domains/search/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("deleteSearchIndexSchema", () => {

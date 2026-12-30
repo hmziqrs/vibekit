@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
   import { common_continue } from "#lib/paraglide/messages/common_continue.js";
   import { search_loading } from "#lib/paraglide/messages/search_loading.js";
@@ -34,7 +35,7 @@
     try {
       const res = await authClient.twoFactor.enable({ password });
       if (res?.error) {
-        onerror(res.error.message ?? security_two_factor_enable_failed());
+        onerror(refusalText(res.error, security_two_factor_enable_failed()));
         return;
       }
       if (res.data) {
@@ -46,8 +47,8 @@
         password = "";
         onenabled(res.data.totpURI ?? "", res.data.backupCodes ?? []);
       }
-    } catch (error) {
-      onerror(error instanceof Error ? error.message : security_two_factor_enable_failed());
+    } catch {
+      onerror(security_two_factor_enable_failed());
     } finally {
       loading = false;
     }

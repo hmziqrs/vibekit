@@ -1,6 +1,11 @@
 import { ogPathFor } from "@hmziqrs/brand-core/og";
+import { twinPath } from "@hmziqrs/brand-core/site-index";
 
 import site from "#lib/site.ts";
+
+export function twinLinks(path: string) {
+  return { md: twinPath(path, ".md"), txt: twinPath(path, ".txt") };
+}
 
 export function pageHead(title: string, description: string, path: string, image?: string | null) {
   return {

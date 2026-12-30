@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { account_log_out } from "#lib/paraglide/messages/account_log_out.js";
   import { security_browser_on_os } from "#lib/paraglide/messages/security_browser_on_os.js";
   import { security_last_active } from "#lib/paraglide/messages/security_last_active.js";
@@ -78,11 +79,11 @@
     try {
       const res = await authClient.revokeSession({ token });
       if (res.error) {
-        error = res.error.message ?? security_session_revoke_failed();
+        error = refusalText(res.error, security_session_revoke_failed());
       }
       await loadSessions();
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : security_session_revoke_failed();
+    } catch {
+      error = security_session_revoke_failed();
     }
     loading = false;
   }
@@ -93,11 +94,11 @@
     try {
       const res = await authClient.revokeOtherSessions();
       if (res.error) {
-        error = res.error.message ?? security_sessions_revoke_failed();
+        error = refusalText(res.error, security_sessions_revoke_failed());
       }
       await loadSessions();
-    } catch (caught) {
-      error = caught instanceof Error ? caught.message : security_sessions_revoke_failed();
+    } catch {
+      error = security_sessions_revoke_failed();
     }
     loading = false;
   }

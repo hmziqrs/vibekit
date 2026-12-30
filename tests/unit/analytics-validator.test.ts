@@ -1,4 +1,4 @@
-import { recordReadingSchema, recordViewSchema } from "#lib/validators/analytics.ts";
+import { recordReadingSchema, recordViewSchema } from "#lib/domains/analytics/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("recordViewSchema", () => {

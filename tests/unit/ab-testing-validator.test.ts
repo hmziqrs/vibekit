@@ -5,7 +5,7 @@ import {
   listExperimentsSchema,
   recordEventSchema,
   updateExperimentSchema,
-} from "#lib/validators/ab-testing.ts";
+} from "#lib/domains/experiments/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 const validVariant = (overrides = {}) => ({

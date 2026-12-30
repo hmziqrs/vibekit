@@ -1,4 +1,3 @@
-import { publishDue } from "#lib/domains/blog/service.server.ts";
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
@@ -29,6 +28,5 @@ export function mount(app: ApiApp, { db }: Deps): ApiApp {
     return result;
   });
   route("POST", "/retry-webhooks", "retry-due", () => processRetryableDeliveries(db), ["admin-webhooks-retry", 5]);
-  route("POST", "/publish-scheduled", "publish-scheduled", () => publishDue(db), ["admin-publish", 5]);
   return app;
 }

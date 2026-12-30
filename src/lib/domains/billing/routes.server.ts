@@ -2,7 +2,7 @@ import { findLiveSubscription, getActivePlans, validateCouponForRedemption } fro
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
 import { errorResponse } from "#lib/server/http/errors.server.ts";
-import { parsePagination } from "#lib/server/http/pagination.server.ts";
+import { offsetOf, parsePagination } from "#lib/server/http/pagination.server.ts";
 import { requirePrincipal } from "#lib/server/http/principal.server.ts";
 import { rateLimitRule, routeSecurity, type RouteMethod } from "#lib/server/http/route-meta.server.ts";
 import { validated } from "#lib/server/http/validated.server.ts";
@@ -39,10 +39,6 @@ type Register = (method: RouteMethod, path: string, name: string, handler: Handl
 
 const userIdOf = ({ req }: RouteContext) => requirePrincipal(req).userId;
 const ownerOf = (context: RouteContext) => ({ organizationId: null, userId: userIdOf(context) });
-
-function offsetOf(value: string | undefined): number {
-  return Math.max(Number(value) || 0, 0);
-}
 
 function mountPaymentMethods(route: Register, deps: Deps): void {
   const { db } = deps;

@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 
 import { uploadImage } from "#lib/editor/utils/upload-image.ts";
 import { auditLog } from "#lib/server/db/tables/index.ts";
-import { variantSplitProblem } from "#lib/validators/ab-testing.ts";
+import { variantSplitProblem } from "#lib/domains/experiments/contract.ts";
 import { errorText, send } from "#src/routes/(admin)/_admin/api.ts";
 import { addVariant, defaultVariants } from "#src/routes/(admin)/_admin/variants.ts";
 import { load as auditPage } from "#src/routes/(admin)/admin/audit/+page.server.ts";

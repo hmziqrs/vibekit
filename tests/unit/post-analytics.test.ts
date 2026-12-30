@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { recordReading, recordView } from "#lib/domains/analytics/service.server.ts";
 import { blogPost, blogPostView, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { recordReadingSchema, recordViewSchema } from "#lib/validators/analytics.ts";
+import { recordReadingSchema, recordViewSchema } from "#lib/domains/analytics/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("recordViewSchema", () => {

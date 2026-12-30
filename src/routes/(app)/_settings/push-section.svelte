@@ -15,7 +15,7 @@
   import Notice from "@hmziqrs/brand-svelte/components/notice.svelte";
   import { Button } from "@hmziqrs/brand-svelte/ui/button";
 
-  import { readApiError } from "#src/routes/(app)/errors.ts";
+  import { errorText, readApiError } from "#src/routes/(app)/errors.ts";
 
   let supported = $state(false);
   let permission = $state<NotificationPermission | "default">("default");
@@ -46,7 +46,7 @@
       });
       if (!res.ok) throw new Error(await readApiError(res, settings_push_enable_failed()));
     } catch (caught) {
-      error = caught instanceof Error ? caught.message : settings_push_enable_failed();
+      error = errorText(caught, settings_push_enable_failed());
     } finally {
       loading = false;
     }
@@ -68,7 +68,7 @@
         await subscription.unsubscribe();
       }
     } catch (caught) {
-      error = caught instanceof Error ? caught.message : settings_push_disable_failed();
+      error = errorText(caught, settings_push_disable_failed());
     } finally {
       loading = false;
     }

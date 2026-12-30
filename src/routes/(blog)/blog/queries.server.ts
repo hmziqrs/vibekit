@@ -5,14 +5,27 @@ import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
 import { blogPost } from "#lib/server/db/tables/index.ts";
+import { pageOf } from "#lib/server/http/pagination.server.ts";
 
 const PAGE_SIZE = 10;
 
 export const published = and(eq(blogPost.status, "published"), isNull(blogPost.deletedAt));
 
+export function publishedPost(db: Db, slug: string) {
+  return db
+    .select({
+      contentBody: blogPost.contentBody,
+      excerpt: blogPost.excerpt,
+      slug: blogPost.slug,
+      title: blogPost.title,
+    })
+    .from(blogPost)
+    .where(and(eq(blogPost.slug, slug), published))
+    .get();
+}
+
 export function pageNumber(url: URL): number {
-  const page = Number(url.searchParams.get("page") ?? "1");
-  return Number.isInteger(page) && page > 0 ? page : 1;
+  return pageOf(url.searchParams.get("page"));
 }
 
 export function withReadingTime<T extends { contentBody: string | null }>(posts: T[]) {

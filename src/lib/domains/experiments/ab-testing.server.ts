@@ -2,7 +2,7 @@ import { abAssignment, abEvent, abExperiment, abVariant } from "#lib/server/db/t
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { BadRequestError } from "#lib/server/errors.ts";
 import { simpleHash } from "#lib/server/simple-hash.ts";
-import { variantSplitProblem } from "#lib/validators/ab-testing.ts";
+import { variantSplitProblem } from "#lib/domains/experiments/contract.ts";
 import { uuid } from "#lib/server/uuid.ts";
 import { and, desc, eq } from "drizzle-orm";
 

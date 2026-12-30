@@ -1,7 +1,7 @@
 import { refreshAll } from "$app/navigation";
 import type { PostVersions } from "#lib/domains/blog/contract.ts";
 import { clearDraft } from "#lib/editor/utils/draft-recovery.ts";
-import { updatePostSchema } from "#lib/validators/blog.ts";
+import { updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { attempt, send } from "#src/routes/(admin)/_admin/api.ts";
 
 interface EditablePost {

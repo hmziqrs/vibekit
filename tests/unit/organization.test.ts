@@ -6,7 +6,7 @@ import {
   transferOwnershipSchema,
   updateMemberRoleSchema,
   updateOrganizationSchema,
-} from "#lib/validators/organization.ts";
+} from "#lib/domains/orgs/contract.ts";
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { createOrganization } from "#lib/domains/orgs/service.server.ts";

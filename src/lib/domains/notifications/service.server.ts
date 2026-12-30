@@ -8,13 +8,13 @@ import { user } from "#lib/server/db/tables/auth.ts";
 import { notification } from "#lib/server/db/tables/mail.ts";
 import { NotFoundError } from "#lib/server/errors.ts";
 import { createBroadcast } from "./notify.server.ts";
-import { getUserPushSubscriptions, unsubscribeFromPush } from "#lib/server/push.ts";
+import { getUserPushSubscriptions, unsubscribeFromPush } from "./push.server.ts";
 
 import { MAX_BULK_DELETE, NOTIFICATION_TYPES, type broadcastNotificationSchema } from "./contract.ts";
 
 export { createNotification, getNotificationPreferences, isEmailEnabled } from "./notify.server.ts";
 export { setNotificationPreference } from "./notify.server.ts";
-export { getUserPushSubscriptions, sendPushNotification, subscribeToPush } from "#lib/server/push.ts";
+export { getUserPushSubscriptions, sendPushNotification, subscribeToPush } from "./push.server.ts";
 
 interface ListFilters {
   type?: string | undefined;

@@ -1,4 +1,9 @@
-import { API_KEY_SCOPES, type ApiKeyScope, createApiKeySchema, updateApiKeySchema } from "#lib/validators/api-key.ts";
+import {
+  API_KEY_SCOPES,
+  type ApiKeyScope,
+  createApiKeySchema,
+  updateApiKeySchema,
+} from "#lib/domains/api-keys/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("API_KEY_SCOPES", () => {

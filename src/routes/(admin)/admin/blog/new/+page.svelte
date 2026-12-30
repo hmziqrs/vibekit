@@ -19,7 +19,7 @@
   import ImageUpload from "#lib/app/image-upload.svelte";
   import ArticleEditor from "#lib/editor/article-editor.svelte";
   import { clearDraft } from "#lib/editor/utils/draft-recovery.ts";
-  import { createPostSchema } from "#lib/validators/blog.ts";
+  import { postFieldsSchema } from "#lib/domains/blog/contract.ts";
   import { attempt, send } from "#src/routes/(admin)/_admin/api.ts";
   import TextField from "#src/routes/(admin)/_admin/text-field.svelte";
 
@@ -44,7 +44,7 @@
     event.preventDefault();
     errors = {};
     serverError = "";
-    const result = createPostSchema.safeParse({
+    const result = postFieldsSchema.safeParse({
       contentBody: contentBody || undefined,
       coverImageUrl: coverImageUrl || undefined,
       excerpt: excerpt || undefined,

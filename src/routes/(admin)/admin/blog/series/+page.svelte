@@ -10,7 +10,7 @@
   import { admin_series_save_failed } from "#lib/paraglide/messages/admin_series_save_failed.js";
   import { admin_series_search } from "#lib/paraglide/messages/admin_series_search.js";
   import { admin_series_title } from "#lib/paraglide/messages/admin_series_title.js";
-  import { createSeriesSchema, updateSeriesSchema } from "#lib/validators/blog.ts";
+  import { createSeriesSchema, updateSeriesSchema } from "#lib/domains/blog/contract.ts";
   import TaxonomyPage from "#src/routes/(admin)/_admin/taxonomy-page.svelte";
 
   const copy = $derived({

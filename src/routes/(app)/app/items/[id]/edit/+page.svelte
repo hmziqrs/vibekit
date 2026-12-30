@@ -28,7 +28,7 @@
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import { extractFormError } from "#lib/form-utils.ts";
   import type { ItemData } from "#lib/types.ts";
-  import { updateItemSchema } from "#lib/validators/item.ts";
+  import { updateItemSchema } from "#lib/domains/items/contract.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
   import { statusLabel, statusTone } from "#src/routes/(app)/labels.ts";
 

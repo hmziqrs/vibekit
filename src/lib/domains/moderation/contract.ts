@@ -1,7 +1,21 @@
 import { z } from "zod/v4";
 
-export { appealSchema } from "#lib/validators/contact.ts";
-export { createReportSchema, type CreateReportInput } from "#lib/validators/report.ts";
+import { validation_name_required } from "#lib/paraglide/messages/validation_name_required.js";
+
+export const appealSchema = z.object({
+  email: z.string().trim().min(1, "Email is required").max(200),
+  message: z.string().trim().min(1, "Message is required").max(5000),
+  name: z.string().trim().min(1, { error: validation_name_required }).max(100),
+});
+
+export const createReportSchema = z.object({
+  description: z.string().max(1000, "Description must be at most 1000 characters").trim().optional(),
+  entityId: z.string().trim().min(1, "Entity ID is required").max(200),
+  entityType: z.enum(["blogPost", "comment", "contactSubmission", "item", "organization", "team", "user"]),
+  reason: z.enum(["harassment", "inappropriate", "misinformation", "other", "spam"]),
+});
+
+export type CreateReportInput = z.infer<typeof createReportSchema>;
 
 export const REPORT_STATUSES = ["pending", "reviewing", "resolved", "dismissed"] as const;
 

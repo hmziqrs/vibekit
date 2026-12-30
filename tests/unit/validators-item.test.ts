@@ -1,4 +1,4 @@
-import { createItemSchema, updateItemSchema } from "#lib/validators/item.ts";
+import { createItemSchema, updateItemSchema } from "#lib/domains/items/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createItemSchema", () => {

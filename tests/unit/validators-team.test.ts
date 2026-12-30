@@ -3,7 +3,7 @@ import {
   createTeamSchema,
   updateTeamMemberRoleSchema,
   updateTeamSchema,
-} from "#lib/validators/team.ts";
+} from "#lib/domains/orgs/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createTeamSchema", () => {

@@ -1,9 +1,6 @@
-import {
-  banUserSchema,
-  broadcastNotificationSchema,
-  impersonateUserSchema,
-  stopImpersonateSchema,
-} from "#lib/validators/admin.ts";
+import { banUserSchema } from "#lib/domains/users/contract.ts";
+import { broadcastNotificationSchema } from "#lib/domains/notifications/contract.ts";
+import { impersonateUserSchema, stopImpersonateSchema } from "#lib/domains/auth/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("banUserSchema", () => {

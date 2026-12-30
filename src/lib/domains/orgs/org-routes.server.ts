@@ -1,5 +1,6 @@
 import type { Deps } from "#lib/server/deps.server.ts";
 import { defineRoute, type ApiApp, type RouteContext } from "#lib/server/http/define-route.server.ts";
+import { pageOf } from "#lib/server/http/pagination.server.ts";
 import { validated } from "#lib/server/http/validated.server.ts";
 
 import { requireOrg, requireTeam, requireTeamCreator } from "./access.server.ts";
@@ -59,11 +60,6 @@ const created = (body: unknown) => Response.json(body, { status: 201 });
 const orgTarget = ({ req, params }: RouteContext) => ({ userId: userIdOf(req), orgId: params["orgId"] ?? "" });
 const teamTarget = (context: RouteContext) => ({ ...orgTarget(context), teamId: context.params["teamId"] ?? "" });
 const param = ({ params }: RouteContext, name: string) => params[name] ?? "";
-
-function pageOf(value: string | undefined): number {
-  const page = Number(value ?? "1");
-  return Number.isSafeInteger(page * 50) && page > 0 ? page : 1;
-}
 
 function mountOrganizations(app: ApiApp, { db }: Deps): void {
   defineRoute(

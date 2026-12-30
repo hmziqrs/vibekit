@@ -3,10 +3,12 @@ import { createLogger } from "#lib/server/logger.ts";
 import { transact, type Db } from "#lib/server/db/client.server.ts";
 import { enqueue } from "#lib/server/queue/queue.server.ts";
 import { uuid } from "#lib/server/uuid.ts";
-import { isSameOriginPath } from "#lib/validators/admin.ts";
+import { isSameOriginPath } from "#lib/domains/notifications/contract.ts";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { isWebPushConfigured, sendPushNotification } from "#lib/server/push.ts";
+import { isWebPushConfigured } from "#lib/server/push.ts";
+
+import { sendPushNotification } from "./push.server.ts";
 
 const INTEGRATION_DISPATCH_JOB = "integration.dispatch";
 

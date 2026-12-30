@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_cancel } from "#lib/paraglide/messages/common_cancel.js";
   import { common_edit } from "#lib/paraglide/messages/common_edit.js";
   import { common_email } from "#lib/paraglide/messages/common_email.js";
@@ -50,7 +51,7 @@
   import { extractFormError } from "#lib/form-utils.ts";
   import { formatDate } from "#lib/i18n.svelte.ts";
   import { getFieldError } from "#lib/validation.ts";
-  import { updateProfileSchema } from "#lib/validators/profile.ts";
+  import { updateProfileSchema } from "#lib/domains/users/contract.ts";
   import { readApiError } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";
   import { roleLabel } from "#src/routes/(app)/labels.ts";
@@ -122,7 +123,7 @@
           name: (value.name ?? "").trim(),
           timezone: value.timezone || null,
         } as Parameters<typeof authClient.updateUser>[0]);
-        if (res.error) return { form: res.error.message || profile_update_failed() };
+        if (res.error) return { form: refusalText(res.error, profile_update_failed()) };
         await invalidate("app:auth");
         successMessage = profile_updated();
         isEditing = false;

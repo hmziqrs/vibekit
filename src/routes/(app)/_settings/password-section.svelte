@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refusalText } from "#lib/refusal-text.ts";
   import { common_generic_error } from "#lib/paraglide/messages/common_generic_error.js";
   import { settings_password_change_failed } from "#lib/paraglide/messages/settings_password_change_failed.js";
   import { settings_password_changing } from "#lib/paraglide/messages/settings_password_changing.js";
@@ -23,7 +24,7 @@
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import { authClient } from "#lib/auth-client.ts";
   import { extractFormError } from "#lib/form-utils.ts";
-  import { password } from "#lib/validators/common.ts";
+  import { password } from "#lib/validators.ts";
 
   const changePasswordSchema = z
     .object({
@@ -51,7 +52,7 @@
           revokeOtherSessions: true,
         });
         if (res.error) {
-          return { form: res.error.message || settings_password_change_failed() };
+          return { form: refusalText(res.error, settings_password_change_failed()) };
         }
         form.reset();
         return null;

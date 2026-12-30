@@ -1,4 +1,4 @@
-import { createPostSchema, updatePostSchema } from "#lib/validators/blog.ts";
+import { createPostSchema, updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createPostSchema", () => {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 
 import { jobs } from "#lib/domains/webhooks/jobs.server.ts";
-import { API_KEY_SCOPES } from "#lib/validators/api-key.ts";
+import { API_KEY_SCOPES } from "#lib/domains/api-keys/contract.ts";
 import { webhookDelivery, webhookEndpoint } from "#lib/server/db/tables/index.ts";
 import { processRetryableDeliveries } from "#lib/domains/webhooks/delivery.server.ts";
 

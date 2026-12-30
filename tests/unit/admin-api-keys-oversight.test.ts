@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { listAllApiKeys, revokeAnyApiKey } from "#lib/domains/api-keys/service.server.ts";
 import { listPaymentMethods, setDefaultPaymentMethod, type Billing } from "#lib/domains/billing/service.server.ts";
-import { paymentMethodIdSchema } from "#lib/validators/billing.ts";
+import { paymentMethodIdSchema } from "#lib/domains/billing/contract.ts";
 import * as tables from "#lib/server/db/tables/index.ts";
 import { parsePagination } from "#lib/server/http/pagination.server.ts";
 import { serverRenderer, type ServerRender } from "#root/tests/helpers/ssr.ts";

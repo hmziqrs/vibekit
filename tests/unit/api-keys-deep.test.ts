@@ -1,5 +1,5 @@
 import { hasScope, hashKey } from "#lib/domains/api-keys/keys.server.ts";
-import { createApiKeySchema, updateApiKeySchema, API_KEY_SCOPES } from "#lib/validators/api-key.ts";
+import { createApiKeySchema, updateApiKeySchema, API_KEY_SCOPES } from "#lib/domains/api-keys/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createApiKeySchema", () => {

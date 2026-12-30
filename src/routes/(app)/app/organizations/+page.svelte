@@ -33,7 +33,7 @@
   import AppTableFrame from "@hmziqrs/brand-svelte/blocks/app/table/app-table-frame.svelte";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
-  import { createOrganizationSchema } from "#lib/validators/organization.ts";
+  import { createOrganizationSchema } from "#lib/domains/orgs/contract.ts";
   import { errorText, request } from "#src/routes/(app)/errors.ts";
   import { roleLabel } from "#src/routes/(app)/labels.ts";
 

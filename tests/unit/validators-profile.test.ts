@@ -1,11 +1,11 @@
 import {
   bio,
-  notificationPreferenceSchema,
   onboardingSchema,
   reactivateAccountSchema,
   timezone,
   updateProfileSchema,
-} from "#lib/validators/profile.ts";
+} from "#lib/domains/users/contract.ts";
+import { notificationPreferenceSchema } from "#lib/domains/notifications/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("updateProfileSchema", () => {

@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { createPost, updatePost } from "#lib/domains/blog/posts.server.ts";
 import { renderPost } from "#lib/markdown.ts";
 import { blogPost, user } from "#lib/server/db/tables/index.ts";
-import { updatePostSchema } from "#lib/validators/blog.ts";
+import { updatePostSchema } from "#lib/domains/blog/contract.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
 
 const documentOf = (text: string): string =>

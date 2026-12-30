@@ -8,6 +8,7 @@
   import { page } from "$app/state";
   import TanstackField from "#lib/app/tanstack-field.svelte";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_appeal_description } from "#lib/paraglide/messages/auth_appeal_description.js";
   import { auth_appeal_failed } from "#lib/paraglide/messages/auth_appeal_failed.js";
   import { auth_appeal_message_label } from "#lib/paraglide/messages/auth_appeal_message_label.js";
@@ -22,7 +23,7 @@
   import { auth_email_label } from "#lib/paraglide/messages/auth_email_label.js";
   import { brandkit_auth_email_placeholder } from "#lib/paraglide/messages/brandkit_auth_email_placeholder.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { email } from "#lib/validators/common.ts";
+  import { email } from "#lib/validators.ts";
 
   const MESSAGE_LIMIT = 2000;
 
@@ -55,7 +56,7 @@
         });
         if (!response.ok) {
           const data = (await response.json()) as { error?: { message?: string } };
-          failure = data.error?.message ?? auth_appeal_failed();
+          failure = refusalText({ message: data.error?.message, status: response.status }, auth_appeal_failed());
           return;
         }
         submitted = true;

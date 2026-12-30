@@ -4,6 +4,7 @@
   import ProviderButtons from "@hmziqrs/brand-svelte/blocks/app/auth/provider-buttons.svelte";
 
   import { signIn } from "#lib/auth-client.ts";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { social_failed } from "#lib/paraglide/messages/social_failed.js";
   import { brandkit_auth_or } from "#lib/paraglide/messages/brandkit_auth_or.js";
 
@@ -24,9 +25,9 @@
     try {
       const result = await signIn.social({ callbackURL, provider });
       if (!result.error) return;
-      onerror(result.error.message ?? failed);
-    } catch (error) {
-      onerror(error instanceof Error ? error.message : failed);
+      onerror(refusalText(result.error, failed));
+    } catch {
+      onerror(failed);
     }
     attempt += 1;
   }

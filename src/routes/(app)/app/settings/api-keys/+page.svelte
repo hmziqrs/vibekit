@@ -62,7 +62,7 @@
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
   import { formatDate } from "#lib/i18n.svelte.ts";
-  import { createApiKeySchema } from "#lib/validators/api-key.ts";
+  import { createApiKeySchema } from "#lib/domains/api-keys/contract.ts";
   import { attempt, errorText, request } from "#src/routes/(app)/errors.ts";
 
   interface ApiKey {

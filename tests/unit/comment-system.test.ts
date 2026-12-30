@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 
 import { blogPost } from "#lib/server/db/tables/index.ts";
 import { detectSpam } from "#lib/domains/comments/spam-detector.server.ts";
-import { createCommentSchema, moderateCommentSchema, updateCommentSchema } from "#lib/validators/comment.ts";
+import { createCommentSchema, moderateCommentSchema, updateCommentSchema } from "#lib/domains/comments/contract.ts";
 
 describe("createCommentSchema", () => {
   it("validates minimal valid input", () => {

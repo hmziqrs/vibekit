@@ -3,7 +3,12 @@ import { eq } from "drizzle-orm";
 import { createPost, updatePost } from "#lib/domains/blog/posts.server.ts";
 import { blogPostSeries, blogSeries, user } from "#lib/server/db/tables/index.ts";
 import { createTestDb } from "#root/tests/helpers/test-db.ts";
-import { createPostSchema, createSeriesSchema, updatePostSchema, updateSeriesSchema } from "#lib/validators/blog.ts";
+import {
+  createPostSchema,
+  createSeriesSchema,
+  updatePostSchema,
+  updateSeriesSchema,
+} from "#lib/domains/blog/contract.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("createSeriesSchema", () => {

@@ -17,7 +17,7 @@
   import { waitlist_subheading } from "#lib/paraglide/messages/waitlist_subheading.js";
   import { waitlist_success_message } from "#lib/paraglide/messages/waitlist_success_message.js";
   import { waitlist_success_title } from "#lib/paraglide/messages/waitlist_success_title.js";
-  import { waitlistSchema } from "#lib/validators/waitlist.ts";
+  import { waitlistSchema } from "#lib/domains/waitlist/contract.ts";
 
   const { form } = $props();
 

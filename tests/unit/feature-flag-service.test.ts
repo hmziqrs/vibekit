@@ -18,7 +18,7 @@ import {
   listFeatureFlagsSchema,
   toggleFeatureFlagSchema,
   updateFeatureFlagSchema,
-} from "#lib/validators/feature-flag.ts";
+} from "#lib/domains/feature-flags/contract.ts";
 import { temporaryDatabase } from "#root/tests/ops/temp-database.ts";
 
 let db: Db;

@@ -71,7 +71,7 @@
   import { docs_webhook_verify } from "#lib/paraglide/messages/docs_webhook_verify.js";
   import { docs_webhook_verify_body } from "#lib/paraglide/messages/docs_webhook_verify_body.js";
   import site from "#lib/site.ts";
-  import type { ApiKeyScope } from "#lib/validators/api-key.ts";
+  import type { ApiKeyScope } from "#lib/domains/api-keys/contract.ts";
 
   const SIGNED_CONTENT = 'HMAC-SHA256(secret, timestamp + "." + body)';
   const api = `${site.url}/api`;

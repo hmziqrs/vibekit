@@ -9,6 +9,7 @@
   import { signUp, useSession } from "#lib/auth-client.ts";
   import AuthFrame from "#lib/domains/auth/auth-frame.svelte";
   import SocialProviders from "#lib/domains/auth/social-providers.svelte";
+  import { refusalText } from "#lib/refusal-text.ts";
   import { auth_register } from "#lib/paraglide/messages/auth_register.js";
   import { auth_register_confirm_label } from "#lib/paraglide/messages/auth_register_confirm_label.js";
   import { auth_register_description } from "#lib/paraglide/messages/auth_register_description.js";
@@ -18,7 +19,7 @@
   import { password_tip_number } from "#lib/paraglide/messages/password_tip_number.js";
   import { password_tip_uppercase } from "#lib/paraglide/messages/password_tip_uppercase.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
-  import { registerSchema } from "#lib/validators/auth.ts";
+  import { registerSchema } from "#lib/domains/auth/contract.ts";
   import { invalid, type FormResult } from "#src/routes/(auth)/form-result.ts";
 
   import type { PageProps } from "./$types";
@@ -59,12 +60,12 @@
       const { confirmPassword: _, ...account } = parsed.data;
       const response = await signUp.email(account);
       if (response.error) {
-        result = { message: response.error.message ?? auth_register_failed() };
+        result = { message: refusalText(response.error, auth_register_failed()) };
         return;
       }
       goto(localizeHref(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`), { replaceState: true });
-    } catch (error) {
-      result = { message: error instanceof Error ? error.message : auth_register_failed() };
+    } catch {
+      result = { message: auth_register_failed() };
     } finally {
       pending = false;
     }

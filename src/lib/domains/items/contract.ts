@@ -1,1 +1,16 @@
-export { createItemSchema, updateItemSchema, type UpdateItemInput } from "#lib/validators/item.ts";
+import { z } from "zod/v4";
+
+import { name } from "#lib/validators.ts";
+
+export const createItemSchema = z.object({
+  description: z.string().max(2000, "Description must be at most 2000 characters").trim().optional(),
+  name,
+});
+
+export const updateItemSchema = z.object({
+  description: z.string().max(2000, "Description must be at most 2000 characters").trim().optional(),
+  name: name.optional(),
+  status: z.enum(["active", "archived"]).optional(),
+});
+
+export type UpdateItemInput = z.infer<typeof updateItemSchema>;

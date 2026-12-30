@@ -10,7 +10,7 @@
   import { admin_section_save_failed } from "#lib/paraglide/messages/admin_section_save_failed.js";
   import { admin_section_search } from "#lib/paraglide/messages/admin_section_search.js";
   import { admin_section_title } from "#lib/paraglide/messages/admin_section_title.js";
-  import { createSectionSchema, updateSectionSchema } from "#lib/validators/blog.ts";
+  import { createSectionSchema, updateSectionSchema } from "#lib/domains/blog/contract.ts";
   import TaxonomyPage from "#src/routes/(admin)/_admin/taxonomy-page.svelte";
 
   const copy = $derived({
