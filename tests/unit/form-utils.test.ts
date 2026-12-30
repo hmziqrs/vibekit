@@ -1,4 +1,4 @@
-import { extractFormError } from "#lib/form-utils.ts";
+import { extractFormError, getFieldError } from "#lib/form-utils.ts";
 import { describe, expect, it } from "bun:test";
 
 describe(extractFormError, () => {
@@ -24,5 +24,26 @@ describe(extractFormError, () => {
 
   it("returns undefined for Error instance", () => {
     expect(extractFormError(new Error("fail"))).toBeUndefined();
+  });
+});
+
+describe(getFieldError, () => {
+  it("returns first error message", () => {
+    const errors = [{ message: "Required" }, { message: "Too long" }] as never;
+    expect(getFieldError(errors)).toBe("Required");
+  });
+
+  it("returns undefined for empty array", () => {
+    expect(getFieldError([])).toBeUndefined();
+  });
+
+  it("returns undefined for single error with empty message", () => {
+    const errors = [{ message: "" }] as never;
+    expect(getFieldError(errors)).toBe("");
+  });
+
+  it("ignores second error", () => {
+    const errors = [{ message: "First" }, { message: "Second" }] as never;
+    expect(getFieldError(errors)).toBe("First");
   });
 });

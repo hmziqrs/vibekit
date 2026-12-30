@@ -23,13 +23,11 @@ const COPY_EXPRESSIONS: Record<string, string> = {
 };
 
 const BACKFILL_EXPRESSIONS: Record<string, string> = {
-  "account.issuer": `CASE provider_id
-    WHEN 'credential' THEN 'local:credential'
-    WHEN 'google' THEN 'https://accounts.google.com'
-    ELSE 'local:oauth:' || provider_id END`,
   "newsletter_subscriber.unsubscribe_token": "confirmation_token",
   "search_content.id": "rowid",
 };
+
+const RETIRED_COLUMNS = new Set(["account.issuer"]);
 
 function quote(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
@@ -92,7 +90,9 @@ function copyTable(sqlite: Database, table: string): number {
   const source = `legacy.${quote(table)} NOT INDEXED`;
   const oldColumns = new Set(columnsOf(sqlite, "legacy", table).map((column) => column.name));
   const newColumns = columnsOf(sqlite, "main", table);
-  const dropped = [...oldColumns].filter((name) => !newColumns.some((column) => column.name === name));
+  const dropped = [...oldColumns].filter(
+    (name) => !newColumns.some((column) => column.name === name) && !RETIRED_COLUMNS.has(`${table}.${name}`),
+  );
   for (const name of dropped) {
     const lost = countRows(sqlite, source, `WHERE ${quote(name)} IS NOT NULL`);
     if (lost > 0) throw new MigrationRefusedError(`${table}.${name} has ${lost} values and no destination`);

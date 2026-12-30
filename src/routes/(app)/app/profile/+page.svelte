@@ -50,7 +50,7 @@
   import type { AuthContext } from "#lib/auth.svelte.ts";
   import { extractFormError } from "#lib/form-utils.ts";
   import { formatDate } from "#lib/i18n.svelte.ts";
-  import { getFieldError } from "#lib/validation.ts";
+  import { getFieldError } from "#lib/form-utils.ts";
   import { updateProfileSchema } from "#lib/domains/users/contract.ts";
   import { readApiError } from "#src/routes/(app)/errors.ts";
   import FieldSelect from "#src/routes/(app)/field-select.svelte";

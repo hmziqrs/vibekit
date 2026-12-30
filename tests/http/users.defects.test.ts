@@ -138,7 +138,6 @@ describe("account lifecycle", () => {
         id: Bun.randomUUIDv7(),
         accountId: id,
         providerId: "credential",
-        issuer: "local:credential",
         userId: id,
         password: await hashPassword("Correct-horse-1"),
         updatedAt: new Date(),

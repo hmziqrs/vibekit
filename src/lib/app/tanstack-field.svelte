@@ -5,7 +5,7 @@
   import type { StandardSchemaV1Issue } from "@tanstack/form-core";
   import type { HTMLInputAttributes } from "svelte/elements";
 
-  import { getFieldError } from "#lib/validation.ts";
+  import { getFieldError } from "#lib/form-utils.ts";
 
   interface FieldLike {
     name: string | number | symbol;

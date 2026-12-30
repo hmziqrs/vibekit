@@ -69,7 +69,7 @@ async function openSettings(linked: string[] = []) {
   for (const providerId of linked) {
     deps.db
       .insert(accountTable)
-      .values({ id: Bun.randomUUIDv7(), accountId: providerId, providerId, issuer: providerId, userId: person.id })
+      .values({ id: Bun.randomUUIDv7(), accountId: providerId, providerId, userId: person.id })
       .run();
   }
   const calls = routeFetch(person.browser, ORIGIN);

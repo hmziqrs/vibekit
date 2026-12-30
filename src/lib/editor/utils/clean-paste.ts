@@ -85,7 +85,7 @@ function processTag(parts: string[]): string {
   return filterTag(lowerTag, attrs);
 }
 
-export function sanitizeHtml(html: string): string {
+export function filterPastedTags(html: string): string {
   return html.replace(/<\s*(\/?)\s*(\w+)([^>]*)>/g, (...args: string[]) => processTag(args));
 }
 
@@ -113,7 +113,7 @@ export function cleanPastedHtml(html: string): string {
   clean = clean.replace(/<div>/gi, "<p>");
   clean = clean.replace(/<\/div>/gi, "</p>");
 
-  clean = sanitizeHtml(clean);
+  clean = filterPastedTags(clean);
 
   clean = clean.replace(/(<p>\s*<\/p>){3,}/gi, "<p><br></p>");
 

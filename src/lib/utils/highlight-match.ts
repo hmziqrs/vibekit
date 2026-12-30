@@ -1,4 +1,4 @@
-import { escapeHtml } from "./escape-html";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 
 const MARK = '<mark class="bg-brand/20 text-foreground rounded-chip px-1">';
 

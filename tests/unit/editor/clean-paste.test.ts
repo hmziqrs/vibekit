@@ -1,25 +1,25 @@
-import { cleanPastedHtml, sanitizeHtml } from "#lib/editor/utils/clean-paste.ts";
+import { cleanPastedHtml, filterPastedTags } from "#lib/editor/utils/clean-paste.ts";
 import { describe, expect, it } from "bun:test";
 
-describe(sanitizeHtml, () => {
+describe(filterPastedTags, () => {
   it("preserves allowed tags", () => {
     const html = "<p>Hello <strong>world</strong></p>";
-    expect(sanitizeHtml(html)).toBe("<p>Hello <strong>world</strong></p>");
+    expect(filterPastedTags(html)).toBe("<p>Hello <strong>world</strong></p>");
   });
 
   it("strips disallowed tags but keeps content", () => {
     const html = '<script>alert("xss")</script><p>Safe</p>';
-    expect(sanitizeHtml(html)).toBe('alert("xss")<p>Safe</p>');
+    expect(filterPastedTags(html)).toBe('alert("xss")<p>Safe</p>');
   });
 
   it("strips disallowed attributes from allowed tags", () => {
     const html = '<p onclick="evil()" class="foo">Text</p>';
-    expect(sanitizeHtml(html)).toBe("<p>Text</p>");
+    expect(filterPastedTags(html)).toBe("<p>Text</p>");
   });
 
   it("preserves allowed attributes on links", () => {
     const html = '<a href="https://example.com" target="_blank" rel="noopener" onclick="evil()">Link</a>';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).toContain('href="https://example.com"');
     expect(result).toContain('target="_blank"');
     expect(result).toContain('rel="noopener"');
@@ -28,7 +28,7 @@ describe(sanitizeHtml, () => {
 
   it("preserves allowed attributes on images", () => {
     const html = '<img src="pic.jpg" alt="Photo" width="100" height="200" onload="evil()">';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).toContain('src="pic.jpg"');
     expect(result).toContain('alt="Photo"');
     expect(result).toContain('width="100"');
@@ -38,19 +38,19 @@ describe(sanitizeHtml, () => {
 
   it("preserves multi-word alt text on images", () => {
     const html = '<img src="/img/photo.jpg" alt="alt text">';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).toContain('alt="alt text"');
   });
 
   it("preserves multi-word href query params on links", () => {
     const html = '<a href="https://example.com/page?q=hello world">link</a>';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).toContain('href="https://example.com/page?q=hello world"');
   });
 
   it("preserves colspan and rowspan on table cells", () => {
     const html = '<td colspan="2" rowspan="3" style="color:red">Cell</td>';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).toContain('colspan="2"');
     expect(result).toContain('rowspan="3"');
     expect(result).not.toContain("style");
@@ -58,17 +58,17 @@ describe(sanitizeHtml, () => {
 
   it("handles nested allowed tags", () => {
     const html = "<ul><li><strong>Bold</strong> item</li></ul>";
-    expect(sanitizeHtml(html)).toBe("<ul><li><strong>Bold</strong> item</li></ul>");
+    expect(filterPastedTags(html)).toBe("<ul><li><strong>Bold</strong> item</li></ul>");
   });
 
   it("strips iframe tags", () => {
     const html = '<iframe src="https://evil.com"></iframe><p>Text</p>';
-    expect(sanitizeHtml(html)).toBe("<p>Text</p>");
+    expect(filterPastedTags(html)).toBe("<p>Text</p>");
   });
 
   it("strips form and input elements", () => {
     const html = '<form action="/steal"><input type="hidden" value="token"><button>Submit</button></form>';
-    const result = sanitizeHtml(html);
+    const result = filterPastedTags(html);
     expect(result).not.toContain("<form");
     expect(result).not.toContain("<input");
     expect(result).not.toContain("<button");
@@ -76,7 +76,7 @@ describe(sanitizeHtml, () => {
 
   it("handles malformed tags gracefully", () => {
     const html = "<p>Open but never closed";
-    expect(sanitizeHtml(html)).toContain("<p>");
+    expect(filterPastedTags(html)).toContain("<p>");
   });
 });
 

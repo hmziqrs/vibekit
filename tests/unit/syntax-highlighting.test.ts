@@ -1,4 +1,5 @@
-import { escapeHtml, highlightCodeBlocks, renderAndSanitize } from "#lib/markdown.ts";
+import { highlightCodeBlocks, renderAndSanitize } from "#lib/markdown.ts";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("syntax highlighting", () => {

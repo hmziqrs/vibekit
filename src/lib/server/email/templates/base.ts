@@ -1,3 +1,5 @@
+import { escapeHtml } from "#lib/utils/escape-html.ts";
+
 const BRAND_COLOR = "#6366f1";
 const BRAND_HOVER = "#4f46e5";
 const BG_COLOR = "#0a0a0b";
@@ -48,15 +50,6 @@ export function renderEmail(title: string, bodyHtml: string, previewText = ""): 
   </table>
 </body>
 </html>`;
-}
-
-export function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 export const textStyles = {

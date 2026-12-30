@@ -1,4 +1,5 @@
-import { escapeHtml, renderEmail, textStyles } from "#lib/server/email/templates/base.ts";
+import { renderEmail, textStyles } from "#lib/server/email/templates/base.ts";
+import { escapeHtml } from "#lib/utils/escape-html.ts";
 import { renderContactNotification } from "#lib/server/email/templates/contact-notification.ts";
 import { renderEmailVerification } from "#lib/server/email/templates/email-verification.ts";
 import { renderNewsletterConfirm } from "#lib/server/email/templates/newsletter-confirm.ts";
