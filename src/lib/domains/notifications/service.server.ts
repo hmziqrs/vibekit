@@ -50,6 +50,7 @@ export async function listNotifications(
         entityType: notification.entityType,
         id: notification.id,
         link: notification.link,
+        metadata: notification.metadata,
         readAt: notification.readAt,
         title: notification.title,
         type: notification.type,

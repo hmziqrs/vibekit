@@ -16,7 +16,7 @@ test.describe("security events", () => {
   test("shows security events after login", async ({ page }) => {
     await page.goto("/app/settings");
 
-    await expect(page.getByText("Sign In").first()).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText("Login").first()).toBeVisible({ timeout: 5000 });
   });
 
   test("security events API returns data", async ({ page }) => {

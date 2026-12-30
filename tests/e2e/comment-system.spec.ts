@@ -19,7 +19,7 @@ test.describe("public comments on blog post", () => {
     if (await firstPost.isVisible()) {
       await firstPost.click();
       await page.waitForURL(/\/blog\/.+/);
-      await expect(page.getByText("Sign in to leave a comment")).toBeVisible();
+      await expect(page.getByText("Log in to leave a comment")).toBeVisible();
     }
   });
 

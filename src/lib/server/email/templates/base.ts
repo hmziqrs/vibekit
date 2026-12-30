@@ -41,7 +41,7 @@ export function renderEmail(title: string, bodyHtml: string, previewText = ""): 
           </tr>
           <tr>
             <td style="text-align:center; padding-top:24px; color:${TEXT_MUTED}; font-size:12px;">
-              <p style="margin:0;">Vibekit &mdash; SvelteKit SaaS Boilerplate</p>
+              <p style="margin:0;">Vibekit &mdash; SvelteKit SaaS starter</p>
             </td>
           </tr>
         </table>

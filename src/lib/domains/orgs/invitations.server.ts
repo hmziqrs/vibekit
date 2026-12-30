@@ -217,6 +217,7 @@ export async function acceptInvitation(db: Db, userId: string, token: string) {
     body: `${account.name} accepted your invitation to join "${orgName}"`,
     entityId: organizationId,
     entityType: "organization",
+    metadata: { kind: "org_invitation_accepted", params: { name: account.name, organization: orgName } },
     title: "Invitation accepted",
     type: "success",
     userId: invitation.invitedBy,

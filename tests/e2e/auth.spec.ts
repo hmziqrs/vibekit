@@ -6,7 +6,7 @@ test.describe("auth pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
     await expect(page.getByText("Don't have an account?")).toBeVisible();
     await expect(page.getByRole("link", { name: "Create one" })).toBeVisible();
   });
@@ -20,7 +20,7 @@ test.describe("auth pages", () => {
     await expect(page.getByLabel("Confirm password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
     await expect(page.getByText("Already have an account?")).toBeVisible();
-    await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Log in" })).toBeVisible();
   });
 
   test("forgot password page shows email input", async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe("auth pages", () => {
 
   test("login shows inline validation errors on empty submit", async ({ page }) => {
     await page.goto("/login");
-    const submit = page.getByRole("button", { name: "Sign in", exact: true });
+    const submit = page.getByRole("button", { name: "Log in", exact: true });
     await submit.click();
     await expect(page.getByText("Please enter a valid email address")).toBeVisible();
     await page.getByLabel("Email").fill("someone@example.com");

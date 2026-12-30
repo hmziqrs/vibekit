@@ -7,7 +7,7 @@ test.describe("passkey login page", () => {
     await page.goto("/login");
     await page.waitForLoadState("load");
 
-    await expect(page.getByRole("button", { name: "Sign in with Passkey" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in with passkey" })).toBeVisible();
   });
 
   test("shows visual separator between email and passkey login", async ({ page }) => {
@@ -15,8 +15,8 @@ test.describe("passkey login page", () => {
     await page.waitForLoadState("load");
 
     await expect(page.locator("text=or").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in with Passkey" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in with passkey" })).toBeVisible();
   });
 
   test("passkey button is visible alongside email form", async ({ page }) => {
@@ -25,14 +25,14 @@ test.describe("passkey login page", () => {
 
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in with Passkey" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in with passkey" })).toBeVisible();
   });
 
   test("clicking passkey button does not crash the page", async ({ page }) => {
     await page.goto("/login");
     await page.waitForLoadState("load");
 
-    await page.getByRole("button", { name: "Sign in with Passkey" }).click();
+    await page.getByRole("button", { name: "Log in with passkey" }).click();
 
     await expect(page).toHaveURL(/\/login/);
   });

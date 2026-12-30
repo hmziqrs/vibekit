@@ -522,6 +522,9 @@ components:
           format: uuid
         link:
           type: [string, "null"]
+        metadata:
+          type: [string, "null"]
+          description: JSON with the notification's kind and params, used to translate title and body
         readAt:
           type: [string, "null"]
           format: date-time

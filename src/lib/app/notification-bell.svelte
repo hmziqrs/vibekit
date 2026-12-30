@@ -10,6 +10,7 @@
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
   import { goto } from "$app/navigation";
+  import { notificationText } from "#lib/domains/notifications/notification-text.ts";
   import { formatTimeAgo } from "#lib/notification-utils.ts";
   import { notification_bell_earlier } from "#lib/paraglide/messages/notification_bell_earlier.js";
   import { notification_bell_empty } from "#lib/paraglide/messages/notification_bell_empty.js";
@@ -25,6 +26,7 @@
     entityType: string | null;
     id: string;
     link: string | null;
+    metadata: string | null;
     readAt: string | null;
     title: string;
     type: "error" | "info" | "success" | "warning";
@@ -71,7 +73,7 @@
   const items = $derived(
     rows.map((row) => ({
       at: formatTimeAgo(row.createdAt),
-      body: row.body ?? undefined,
+      body: notificationText(row).body ?? undefined,
       day:
         new Date(row.createdAt).toDateString() === new Date().toDateString()
           ? notification_bell_today()
@@ -79,7 +81,7 @@
       href: linkOf(row) ?? `#${row.id}`,
       icon: icons[row.type],
       id: row.id,
-      title: row.title,
+      title: notificationText(row).title,
       unread: !row.readAt,
     })),
   );

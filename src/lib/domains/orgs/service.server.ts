@@ -6,6 +6,7 @@ import { transact, type Db, type Transaction } from "#lib/server/db/client.serve
 import { organization, organizationMember, subscription, team, teamMember, user } from "#lib/server/db/tables/index.ts";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "#lib/server/errors.ts";
 import { createLogger } from "#lib/server/logger.ts";
+import type { NotificationContent } from "#lib/domains/notifications/contract.ts";
 import { createNotification } from "#lib/domains/notifications/service.server.ts";
 import { getRoleLevel } from "#lib/permissions.ts";
 import { uuid } from "#lib/server/uuid.ts";
@@ -40,7 +41,9 @@ function slugTaken(tx: Transaction, slug: string, exceptId: string): boolean {
   return row !== undefined;
 }
 
-export function notify(db: Db, input: Parameters<typeof createNotification>[1]): void {
+type Notice = Parameters<typeof createNotification>[1] & { metadata: NotificationContent };
+
+export function notify(db: Db, input: Notice): void {
   createNotification(db, input).catch((error: unknown) => logger.error("Failed to send notification", { error }));
 }
 
@@ -193,6 +196,7 @@ export async function changeMemberRole(
     body: `Your role in "${org.name}" was changed from ${target.role} to ${role}`,
     entityId: org.id,
     entityType: "organization",
+    metadata: { kind: "org_role_changed", params: { from: target.role, organization: org.name, to: role } },
     title: "Role updated",
     type: "info",
     userId: target.userId,
@@ -251,6 +255,7 @@ export async function removeMember(db: Db, { org, membership, userId }: OrgConte
     body: `You were removed from "${org.name}"`,
     entityId: org.id,
     entityType: "organization",
+    metadata: { kind: "org_member_removed", params: { organization: org.name } },
     title: "Removed from organization",
     type: "warning",
     userId: target.userId,
@@ -302,6 +307,7 @@ export async function transferOwnership(db: Db, { org, userId }: OrgContext, new
     body: `Ownership of "${org.name}" was transferred to you`,
     entityId: org.id,
     entityType: "organization",
+    metadata: { kind: "org_ownership_transferred", params: { organization: org.name } },
     title: "Organization ownership transferred",
     type: "success",
     userId: newOwnerId,

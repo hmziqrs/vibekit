@@ -128,13 +128,13 @@ describe("passkey login page", () => {
   it("has a passkey sign-in button", () => {
     openLogin();
 
-    expect(buttons("Sign in with Passkey")).toHaveLength(1);
+    expect(buttons("Log in with passkey")).toHaveLength(1);
   });
 
   it("asks the server for a passkey challenge on click", async () => {
     const calls = openLogin();
 
-    click("Sign in with Passkey");
+    click("Log in with passkey");
 
     await until(
       () => calls.some((call) => call.path === "/api/auth/passkey/generate-authenticate-options"),
@@ -145,7 +145,7 @@ describe("passkey login page", () => {
   it("shows an error when the passkey sign-in fails", async () => {
     openLogin();
 
-    click("Sign in with Passkey");
+    click("Log in with passkey");
 
     await until(() => document.querySelector("[data-slot='notice'], [role='alert']"), "the error notice");
     expect(window.location.pathname).not.toBe("/app");
@@ -155,15 +155,13 @@ describe("passkey login page", () => {
     openLogin();
 
     const text = pageText();
-    expect(text.indexOf("or", text.indexOf("Forgot your password?"))).toBeLessThan(
-      text.indexOf("Sign in with Passkey"),
-    );
+    expect(text.indexOf("or", text.indexOf("Forgot your password?"))).toBeLessThan(text.indexOf("Log in with passkey"));
   });
 
   it("styles the passkey button as a secondary, full-width action", () => {
     openLogin();
 
-    const [button] = buttons("Sign in with Passkey");
+    const [button] = buttons("Log in with passkey");
     expect(button?.dataset["variant"] ?? button?.className).toContain("outline");
     expect(button?.parentElement?.className).toContain("flex-col");
   });
