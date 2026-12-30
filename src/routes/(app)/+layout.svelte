@@ -21,6 +21,7 @@
   import AppShell from "@hmziqrs/brand-svelte/blocks/app/shell/app-shell.svelte";
   import SiteHead from "@hmziqrs/brand-svelte/blocks/site/site-head.svelte";
   import Search from "@lucide/svelte/icons/search";
+  import { QueryClientProvider } from "@tanstack/svelte-query";
   import { getContext } from "svelte";
 
   import { dev } from "$app/env";
@@ -33,10 +34,12 @@
   import ShortcutsHelp from "#lib/app/shortcuts-help.svelte";
   import { createSignOut, type AuthContext } from "#lib/auth.svelte.ts";
   import { initWebVitals, markWebVitals } from "#lib/performance.svelte.ts";
+  import { sharedQueryClient } from "#lib/query-client.ts";
   import { siteChrome } from "#lib/site-chrome.ts";
   import site from "#lib/site.ts";
 
   const { children, data } = $props();
+  const queryClient = sharedQueryClient();
   const auth = getContext<AuthContext>("auth");
   const signOut = createSignOut(auth);
   let searchOpen = $state(false);
@@ -116,9 +119,10 @@
   });
   const chrome = $derived(siteChrome());
   const nav = $derived(workspaceNav(auth.user));
+  const section = $derived(typeof page.data.title === "string" ? page.data.title : pageTitle(nav, page.url.pathname));
 </script>
 
-<SiteHead description={home_meta_description()} theme={false} noindex pathname={page.url.pathname} title={[pageTitle(nav, page.url.pathname), site.name].filter(Boolean).join(" · ")} />
+<SiteHead description={home_meta_description()} theme={false} noindex pathname={page.url.pathname} title={[section, site.name].filter(Boolean).join(" · ")} />
 
 <svelte:head>
   {#if data.vapidPublicKey}
@@ -128,66 +132,68 @@
 
 <svelte:window onkeydown={handleShortcuts} />
 
-<div class="flex flex-col bg-background text-foreground">
-  <NavBar {...chrome.nav} />
-  <SearchDialog bind:open={searchOpen} />
-  <ShortcutsHelp bind:open={shortcutsOpen} />
+<QueryClientProvider client={queryClient}>
+  <div class="flex flex-col bg-background text-foreground">
+    <NavBar {...chrome.nav} />
+    <SearchDialog bind:open={searchOpen} />
+    <ShortcutsHelp bind:open={shortcutsOpen} />
 
-  {#snippet topbar()}
-    <Button variant="outline" size="sm" aria-label={shell_search_open()} onclick={() => (searchOpen = true)}>
-      <Search class="lucide" aria-hidden="true" />
-      <span class="hidden sm:inline">{shell_search_open()}</span>
-      <Kbd class="hidden sm:inline-flex">⌘K</Kbd>
-    </Button>
-    <NotificationBell />
-  {/snippet}
+    {#snippet topbar()}
+      <Button variant="outline" size="sm" aria-label={shell_search_open()} onclick={() => (searchOpen = true)}>
+        <Search class="lucide" aria-hidden="true" />
+        <span class="hidden sm:inline">{shell_search_open()}</span>
+        <Kbd class="hidden sm:inline-flex">⌘K</Kbd>
+      </Button>
+      <NotificationBell />
+    {/snippet}
 
-  {#snippet account()}
-    {#if auth.user}
-      <div class="min-w-0 px-2">
-        <p class="truncate text-sm font-medium"><bdi>{auth.user.name}</bdi></p>
-        <p class="truncate text-xs text-muted-foreground"><bdi>{auth.user.email}</bdi></p>
-      </div>
-    {/if}
-    <Button variant="ghost" size="sm" onclick={signOut.run} disabled={signOut.pending}>
-      {signOut.pending ? account_signing_out() : account_log_out()}
-    </Button>
-    <LocaleSwitcher path={page.url.pathname} />
-  {/snippet}
+    {#snippet account()}
+      {#if auth.user}
+        <div class="min-w-0 px-2">
+          <p class="truncate text-sm font-medium"><bdi>{auth.user.name}</bdi></p>
+          <p class="truncate text-xs text-muted-foreground"><bdi>{auth.user.email}</bdi></p>
+        </div>
+      {/if}
+      <Button variant="ghost" size="sm" onclick={signOut.run} disabled={signOut.pending}>
+        {signOut.pending ? account_signing_out() : account_log_out()}
+      </Button>
+      <LocaleSwitcher path={page.url.pathname} />
+    {/snippet}
 
-  <AppShell nav={localizedNav(nav)} currentPath={page.url.pathname} {topbar} {account}>
-    {#if impersonationInfo}
-      <div class="px-4 pt-4 md:px-8">
-        <Notice
-          tone="warning"
-          title={shell_impersonating({ name: impersonationInfo.targetName || impersonationInfo.targetEmail })}
-        >
-          {#snippet actions()}
-            <Button size="sm" variant="outline" onclick={stopImpersonation} disabled={stoppingImpersonation}>
-              {stoppingImpersonation ? shell_stopping() : shell_stop_impersonating()}
-            </Button>
-          {/snippet}
-        </Notice>
-        <p role="alert" class="mt-2 text-sm text-destructive empty:hidden">{stopFailed ? shell_stop_failed() : ""}</p>
-      </div>
-    {/if}
-    {#if needsTermsAcceptance}
-      <div class="px-4 pt-4 md:px-8">
-        <Notice tone="info" title={shell_terms_updated()}>
-          {#snippet actions()}
-            <Button size="sm" variant="link" href={localizeHref("/terms")} target="_blank">{site_footer_terms()}</Button>
-            <Button size="sm" onclick={acceptTerms} disabled={acceptingTerms}>
-              {acceptingTerms ? shell_accepting() : shell_accept_terms()}
-            </Button>
-          {/snippet}
-        </Notice>
-      </div>
-    {/if}
-    <AnnouncementBanner />
-    {@render children()}
-  </AppShell>
-  <SiteFooter {...chrome.footer} />
-</div>
+    <AppShell nav={localizedNav(nav)} currentPath={page.url.pathname} {topbar} {account}>
+      {#if impersonationInfo}
+        <div class="px-4 pt-4 md:px-8">
+          <Notice
+            tone="warning"
+            title={shell_impersonating({ name: impersonationInfo.targetName || impersonationInfo.targetEmail })}
+          >
+            {#snippet actions()}
+              <Button size="sm" variant="outline" onclick={stopImpersonation} disabled={stoppingImpersonation}>
+                {stoppingImpersonation ? shell_stopping() : shell_stop_impersonating()}
+              </Button>
+            {/snippet}
+          </Notice>
+          <p role="alert" class="mt-2 text-sm text-destructive empty:hidden">{stopFailed ? shell_stop_failed() : ""}</p>
+        </div>
+      {/if}
+      {#if needsTermsAcceptance}
+        <div class="px-4 pt-4 md:px-8">
+          <Notice tone="info" title={shell_terms_updated()}>
+            {#snippet actions()}
+              <Button size="sm" variant="link" href={localizeHref("/terms")} target="_blank">{site_footer_terms()}</Button>
+              <Button size="sm" onclick={acceptTerms} disabled={acceptingTerms}>
+                {acceptingTerms ? shell_accepting() : shell_accept_terms()}
+              </Button>
+            {/snippet}
+          </Notice>
+        </div>
+      {/if}
+      <AnnouncementBanner />
+      {@render children()}
+    </AppShell>
+    <SiteFooter {...chrome.footer} />
+  </div>
+</QueryClientProvider>
 
 <style>
   :global([data-slot="app-shell"]) {

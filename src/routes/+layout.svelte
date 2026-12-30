@@ -3,20 +3,17 @@
   import ConsentBanner from "@hmziqrs/brand-svelte/components/consent-banner.svelte";
   import ThemeInit from "@hmziqrs/brand-svelte/components/theme-init.svelte";
   import { setBrandSite } from "@hmziqrs/brand-svelte/site";
-  import { QueryClientProvider } from "@tanstack/svelte-query";
-  import { setContext } from "svelte";
+  import { onMount, setContext } from "svelte";
 
   import { browser } from "$app/env";
   import { PUBLIC_FIREBASE_CONFIG } from "$app/env/public";
   import { afterNavigate, goto, invalidate } from "$app/navigation";
   import { page } from "$app/state";
   import { startAnalytics, trackPage } from "#lib/analytics.svelte.ts";
-  import { signOut, useSession } from "#lib/auth-client.ts";
-  import type { AuthContext } from "#lib/auth.svelte.ts";
+  import { endSession, watchSession, type AuthContext, type SessionSnapshot } from "#lib/auth.svelte.ts";
   import { CHOICES_KEY, acceptConsent, declineConsent, initConsent, onConsentChange } from "#lib/consent.svelte.ts";
   import { pageViewOf } from "#lib/page-view.ts";
   import { locales, localizeHref } from "#lib/paraglide/runtime.js";
-  import { createQueryClient } from "#lib/query-client.ts";
   import { localeHref } from "#lib/site-chrome.ts";
   import site from "#lib/site.ts";
   import "#src/app.css";
@@ -35,14 +32,18 @@
     void startAnalytics(PUBLIC_FIREBASE_CONFIG);
   });
 
-  const queryClient = createQueryClient();
-  const session = useSession();
-  const user = $derived(page.data.user ?? $session.data?.user ?? null);
-  const isPending = $derived(browser && $session.isPending && !page.data.user);
+  let session = $state.raw<SessionSnapshot>({ isPending: true, user: null });
+  const user = $derived(page.data.user ?? session.user);
+  const isPending = $derived(browser && session.isPending && !page.data.user);
   const isAdmin = $derived(user?.role === "admin");
 
+  onMount(() => {
+    const watching = watchSession((next) => (session = next));
+    return () => void watching.then((stop) => stop());
+  });
+
   async function logout(redirectTo: string) {
-    await signOut();
+    await endSession();
     await invalidate("app:auth");
     await goto(redirectTo);
   }
@@ -67,9 +68,7 @@
 </script>
 
 <ThemeInit />
-<QueryClientProvider client={queryClient}>
-  {@render children()}
-</QueryClientProvider>
+{@render children()}
 {#if PUBLIC_FIREBASE_CONFIG}
   <ConsentBanner policy={localizeHref("/privacy")} storageKey={CHOICES_KEY} onsave={saveConsent} />
 {/if}

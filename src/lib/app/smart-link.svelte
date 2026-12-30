@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { getContext, type Snippet } from "svelte";
   import type { HTMLAnchorAttributes } from "svelte/elements";
 
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
-  import { useSession } from "#lib/auth-client.ts";
+  import type { AuthContext } from "#lib/auth.svelte.ts";
   import { localizeHref } from "#lib/paraglide/runtime.js";
 
   interface Props extends HTMLAnchorAttributes {
@@ -17,11 +16,10 @@
 
   const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
-  const session = useSession();
-  const user = $derived(page.data.user ?? $session.data?.user ?? null);
+  const auth = getContext<AuthContext>("auth");
 
   function target(): string {
-    if (user) return AUTH_PAGES.includes(href) ? (fallback ?? "/app") : href;
+    if (auth.user) return AUTH_PAGES.includes(href) ? (fallback ?? "/app") : href;
     return href.startsWith("/app") || href.startsWith("/admin") ? (fallback ?? "/login") : href;
   }
 

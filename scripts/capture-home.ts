@@ -36,7 +36,8 @@ try {
     await dismiss(page, "Skip for now");
     await page.mouse.move(0, 0);
     await page.waitForLoadState("networkidle");
-    await page.screenshot({ path: join(output, `app-${theme}.png`) });
+    const shot = await new Bun.Image(await page.screenshot()).webp({ lossless: true }).bytes();
+    await Bun.write(join(output, `app-${theme}.webp`), shot);
     await context.close();
   }
 } finally {

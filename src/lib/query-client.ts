@@ -1,8 +1,12 @@
 import { QueryClient } from "@tanstack/svelte-query";
 
+import { browser } from "$app/env";
+
 const FIVE_MINUTES_MS = 1000 * 60 * 5;
 
-export function createQueryClient() {
+let browserClient: QueryClient | undefined;
+
+function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
@@ -12,4 +16,9 @@ export function createQueryClient() {
       },
     },
   });
+}
+
+export function sharedQueryClient() {
+  if (!browser) return createQueryClient();
+  return (browserClient ??= createQueryClient());
 }

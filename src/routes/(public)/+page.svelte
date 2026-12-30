@@ -18,8 +18,8 @@
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
 
   import SmartLink from "#lib/app/smart-link.svelte";
-  import appDark from "#lib/assets/home/app-dark.png";
-  import appLight from "#lib/assets/home/app-light.png";
+  import appDark from "#lib/assets/home/app-dark.webp";
+  import appLight from "#lib/assets/home/app-light.webp";
   import { home_admin_body } from "#lib/paraglide/messages/home_admin_body.js";
   import { home_admin_title } from "#lib/paraglide/messages/home_admin_title.js";
   import { home_auth_body } from "#lib/paraglide/messages/home_auth_body.js";
