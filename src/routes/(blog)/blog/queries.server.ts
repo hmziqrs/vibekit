@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
 
+import { bodyText } from "#lib/post-body.ts";
 import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
@@ -15,7 +16,10 @@ export function pageNumber(url: URL): number {
 }
 
 export function withReadingTime<T extends { contentBody: string | null }>(posts: T[]) {
-  return posts.map(({ contentBody, ...post }) => ({ ...post, readingTime: estimateReadingTime(contentBody) }));
+  return posts.map(({ contentBody, ...post }) => ({
+    ...post,
+    readingTime: estimateReadingTime(bodyText(contentBody)),
+  }));
 }
 
 export async function postPage(db: Db, filter: SQL, page: number) {

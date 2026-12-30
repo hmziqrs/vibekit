@@ -171,7 +171,14 @@
 
     <div class="flex flex-wrap items-center gap-4">
       {#if auth.user?.image}
-        <img src={auth.user.image} alt={profile_avatar_alt()} class="size-16 rounded-full object-cover" />
+        <img
+          src={auth.user.image}
+          alt={profile_avatar_alt()}
+          width="64"
+          height="64"
+          loading="lazy"
+          class="size-16 rounded-full object-cover"
+        />
       {:else}
         <span class="flex size-16 items-center justify-center rounded-full bg-muted text-xl font-medium">
           {auth.user?.name?.charAt(0)?.toUpperCase() || "?"}

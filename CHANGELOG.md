@@ -16,7 +16,7 @@ Notable changes to this project. Format: Keep a Changelog.
 
 - Brand kit 0.7.0, and type checks on TypeScript 7.1.
 - The API reference loads only when its tab opens, from a pinned version.
-- `robots.txt` blocks `/app`, `/admin` and `/api`. The sitemaps list Urdu pages and tag pages, and leave out posts whose canonical address is on another site.
+- `robots.txt` blocks `/app`, `/admin` and `/api`. The sitemaps list Urdu pages and tag pages, and leave out posts that set a canonical address.
 
 ### Fixed
 
@@ -24,6 +24,7 @@ Notable changes to this project. Format: Keep a Changelog.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
 - Link previews show `&` and quotes as written, and load images with a query string.
+- Posts written in the editor show as formatted text on the blog, in the preview and in search. Before, readers saw the saved JSON.
 - Admin and app pages under `/ur`, and addresses with encoded letters, are checked for sign-in and role like the plain ones. Before, their data could be read without signing in.
 - Links, redirects and the app menus keep the visitor in Urdu.
 - The API key form and the docs list only the scopes that open a route. The API still accepts the blog and teams scopes.

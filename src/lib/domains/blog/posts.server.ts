@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull, ne, or, type SQL } from "drizzle
 import type { z } from "zod/v4";
 
 import type { CreatePost, PostVersions, updatePostSchema } from "#lib/domains/blog/contract.ts";
+import { isEditorDocument } from "#lib/post-body.ts";
 import { sanitizeHtml } from "#lib/sanitize-html.ts";
 import { recordAudit } from "#lib/server/audit.ts";
 import { clearBlogCache } from "#lib/server/blog-cache.server.ts";
@@ -130,6 +131,10 @@ function writeChecked<T>(db: Db, body: (tx: Transaction) => T extends PromiseLik
   }
 }
 
+function storedBody<T extends string | null | undefined>(body: T): T | string {
+  return body && !isEditorDocument(body) ? sanitizeHtml(body) : body;
+}
+
 export async function createPost(db: Db, authorId: string, input: CreatePost) {
   const { tagIds, seriesIds, scheduledAt, contentBody, status, ...fields } = input;
   const id = uuid();
@@ -140,7 +145,7 @@ export async function createPost(db: Db, authorId: string, input: CreatePost) {
       .values({
         ...fields,
         authorId,
-        contentBody: contentBody ? sanitizeHtml(contentBody) : (contentBody ?? null),
+        contentBody: storedBody(contentBody) ?? null,
         id,
         publishedAt: status === "published" ? new Date() : null,
         scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
@@ -169,7 +174,7 @@ function changesOf(existing: Post, input: UpdatePost): Partial<typeof blogPost.$
   const changes: Partial<typeof blogPost.$inferInsert> = Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   );
-  if (contentBody !== undefined) changes.contentBody = contentBody ? sanitizeHtml(contentBody) : contentBody;
+  if (contentBody !== undefined) changes.contentBody = storedBody(contentBody);
   if (input.status === "published" && !existing.publishedAt) changes.publishedAt = new Date();
   return { ...changes, updatedAt: new Date() };
 }

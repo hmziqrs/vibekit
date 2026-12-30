@@ -1,4 +1,5 @@
 import { sanitizeHtml } from "#lib/sanitize-html.ts";
+import { documentHtml } from "#lib/post-body.ts";
 import { escapeHtml, unescapeHtml } from "#lib/utils/escape-html.ts";
 import hljs from "highlight.js";
 import { micromark } from "micromark";
@@ -30,10 +31,13 @@ function renderMarkdown(raw: string): string {
   });
 }
 
-export function renderAndSanitize(raw: string): string {
-  const html = renderMarkdown(raw);
+function finish(html: string): string {
   const highlighted = highlightCodeBlocks(html);
   return sanitizeHtml(highlighted.replaceAll("<img ", '<img loading="lazy" decoding="async" '));
 }
+
+export const renderAndSanitize = (raw: string): string => finish(renderMarkdown(raw));
+
+export const renderPost = (body: string): string => finish(documentHtml(body) ?? renderMarkdown(body));
 
 export { escapeHtml, highlightCodeBlocks };

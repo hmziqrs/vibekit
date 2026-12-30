@@ -1,3 +1,4 @@
+import { bodyText } from "#lib/post-body.ts";
 import { blogPost, comment, item, user } from "#lib/server/db/tables/index.ts";
 import { createSqliteSearchAdapter } from "#lib/server/search/adapter-sqlite.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
@@ -30,7 +31,7 @@ const livePost = and(isNull(blogPost.deletedAt), eq(blogPost.status, "published"
 const approvedComment = eq(comment.status, "approved");
 
 const postDocument = (post: PostRow): SearchDocument => ({
-  content: [post.excerpt ?? "", post.contentBody ?? ""].join("\n").slice(0, 5000),
+  content: [post.excerpt ?? "", bodyText(post.contentBody)].join("\n").slice(0, 5000),
   entityId: post.id,
   entityType: "blog_post",
   metadata: { slug: post.slug, status: post.status },

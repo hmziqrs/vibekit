@@ -1,7 +1,7 @@
 import { error, redirect } from "@sveltejs/kit";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
-import { renderAndSanitize } from "#lib/markdown.ts";
+import { renderPost } from "#lib/markdown.ts";
 import { estimateReadingTime } from "#lib/reading-time.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { localizeHref } from "#lib/paraglide/runtime.js";
@@ -93,7 +93,7 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
   }
 
   const { post } = row;
-  const contentHtml = post.contentBody ? renderAndSanitize(post.contentBody) : "";
+  const contentHtml = post.contentBody ? renderPost(post.contentBody) : "";
   const tags = db
     .select({ id: blogTag.id, name: blogTag.name, slug: blogTag.slug })
     .from(blogPostTag)
