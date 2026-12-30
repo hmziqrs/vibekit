@@ -30,6 +30,7 @@ Notable changes to this project. Format: Keep a Changelog.
 ### Fixed
 
 - `/cdn/blog` keeps up to 64 MB of resized images in memory, so a repeated address is not resized again.
+- The newsletter confirm and unsubscribe pages are in Urdu for readers who subscribed from an Urdu page.
 - Image resizing on `/cdn/blog` and `/api/image` is limited to a fixed set of sizes. `w` and `h` round up to 320, 640, 960, 1280 or 1920, and `q` is ignored. Existing image addresses still load.
 - Notifications about organizations and comments are in Urdu under `/ur`.
 - The privacy page lists what the app stores.

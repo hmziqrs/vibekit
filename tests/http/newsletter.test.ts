@@ -1,5 +1,5 @@
-import { send } from "#root/tests/http/gateway-harness.ts";
-import { call, signedIn, subscribe, subscriberOf } from "#root/tests/http/mail-client.ts";
+import { ORIGIN, postJson, send } from "#root/tests/http/gateway-harness.ts";
+import { call, mailTo, signedIn, subscribe, subscriberOf } from "#root/tests/http/mail-client.ts";
 import { describe, expect, it } from "bun:test";
 
 describe("newsletter", () => {
@@ -52,5 +52,63 @@ describe("newsletter", () => {
     expect((await call("DELETE", path, admin)).status).toBe(200);
     expect((await call("DELETE", path, admin)).status).toBe(404);
     expect((await call("GET", "/api/admin/newsletter/stats", signedIn())).status).toBe(403);
+  });
+});
+
+let readers = 0;
+
+async function subscribeFrom(page: string, email: string) {
+  const peer = `192.0.2.${(readers += 1)}`;
+  await postJson("/api/newsletter/subscribe", { email }, { origin: ORIGIN, referer: `${ORIGIN}${page}` }, { peer });
+  const row = subscriberOf(email);
+  const [mail] = mailTo(email);
+  if (!row || !mail) throw new Error(`No subscription mail for ${email}`);
+  const browse = (path: string, method = "GET") =>
+    send(path, { method, headers: { accept: "text/html,*/*", origin: ORIGIN } }, { peer });
+  return { row, mail, browse };
+}
+
+describe("newsletter pages in the subscriber's language", () => {
+  it("marks the mail links of a reader who subscribed on an Urdu page", async () => {
+    const { row, mail } = await subscribeFrom("/ur/blog", "urdu-links@example.org");
+    expect(mail.text).toContain(`/api/newsletter/confirm?token=${row.confirmationToken}&locale=ur`);
+    const unsubscribeLink = `${ORIGIN}/api/newsletter/unsubscribe?token=${row.unsubscribeToken}&locale=ur`;
+    expect(mail.headers?.["List-Unsubscribe"]).toBe(`<${unsubscribeLink}>`);
+  });
+
+  it("leaves the links of an English reader unmarked", async () => {
+    const { mail } = await subscribeFrom("/blog", "english-links@example.org");
+    expect(mail.text).not.toContain("locale=");
+    expect(mail.headers?.["List-Unsubscribe"]).not.toContain("locale=");
+  });
+
+  it("confirms and unsubscribes in Urdu from start to end", async () => {
+    const { row, browse } = await subscribeFrom("/ur", "urdu-pages@example.org");
+    const confirm = `/api/newsletter/confirm?token=${row.confirmationToken}&locale=ur`;
+    const form = await (await browse(confirm)).text();
+    expect(form).toContain('<html lang="ur" dir="rtl">');
+    expect(form).toContain("اپنی رکنیت کی تصدیق کریں");
+    expect(form).toContain(`action="${confirm.replace("&", "&amp;")}"`);
+    expect((await browse(confirm, "POST")).headers.get("location")).toBe("/ur/blog?newsletter=confirmed");
+    expect((await browse(confirm)).headers.get("location")).toBe("/ur/blog?newsletter=already-confirmed");
+
+    const unsubscribe = `/api/newsletter/unsubscribe?token=${row.unsubscribeToken}&locale=ur`;
+    expect(await (await browse(unsubscribe)).text()).toContain(">رکنیت ختم کریں</button>");
+    const done = await (await browse(unsubscribe, "POST")).text();
+    expect(done).toContain('<html lang="ur" dir="rtl">');
+    expect(done).toContain("آپ کی رکنیت ختم ہو گئی ہے");
+    expect(await (await browse(unsubscribe)).text()).toContain("آپ کی رکنیت پہلے ہی ختم ہو چکی ہے");
+  });
+
+  it("answers JSON to a mail client that unsubscribes with one click", async () => {
+    const { row } = await subscribeFrom("/ur", "urdu-one-click@example.org");
+    const response = await call("POST", `/api/newsletter/unsubscribe?token=${row.unsubscribeToken}&locale=ur`);
+    expect(await response.json()).toEqual({ message: "Successfully unsubscribed", success: true });
+  });
+
+  it("shows English for a language it does not have", async () => {
+    const { row, browse } = await subscribeFrom("/blog", "unknown-language@example.org");
+    const page = await browse(`/api/newsletter/confirm?token=${row.confirmationToken}&locale=xx`);
+    expect(await page.text()).toContain('<html lang="en" dir="ltr">');
   });
 });

@@ -41,11 +41,14 @@ export class EmailService {
   async sendNewsletterConfirmation(
     email: string,
     confirmUrl: string,
-    options?: { unsubscribeToken?: string },
+    options?: { unsubscribeToken?: string; locale?: string | undefined },
   ): Promise<void> {
     const { html, text } = renderNewsletterConfirm(confirmUrl);
     const endpoint = `${this.origin}/api/newsletter/unsubscribe`;
-    const unsubscribeUrl = options?.unsubscribeToken ? `${endpoint}?token=${options.unsubscribeToken}` : endpoint;
+    const locale = options?.locale ? `&locale=${options.locale}` : "";
+    const unsubscribeUrl = options?.unsubscribeToken
+      ? `${endpoint}?token=${options.unsubscribeToken}${locale}`
+      : endpoint;
     await this.dispatch({
       fromName: "Vibekit Blog",
       headers: {

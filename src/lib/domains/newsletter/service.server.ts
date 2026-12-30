@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 
+import { baseLocale, type Locale } from "#lib/paraglide/runtime.js";
 import { writeAuditLog } from "#lib/server/audit.ts";
 import type { Db } from "#lib/server/db/client.server.ts";
 import { dbCount } from "#lib/server/db/helpers.server.ts";
@@ -26,11 +27,14 @@ export type SubscribeOutcome = "already-confirmed" | "pending" | "created" | "cr
 
 type ConfirmState = "awaiting" | "confirmed";
 
-async function sendConfirmation({ email, env }: Mailing, subscriber: Subscriber): Promise<boolean> {
+async function sendConfirmation({ email, env }: Mailing, subscriber: Subscriber, locale: Locale): Promise<boolean> {
+  const linkLocale = locale === baseLocale ? undefined : locale;
   const confirmUrl = new URL("/api/newsletter/confirm", env.origin);
   confirmUrl.searchParams.set("token", subscriber.confirmationToken);
+  if (linkLocale) confirmUrl.searchParams.set("locale", linkLocale);
   try {
     await createEmailService(email, env.origin).sendNewsletterConfirmation(subscriber.email, confirmUrl.href, {
+      locale: linkLocale,
       unsubscribeToken: subscriber.unsubscribeToken,
     });
     return true;
@@ -44,7 +48,7 @@ function needsNewToken(existing: Subscriber): boolean {
   return existing.status !== "pending" || Date.now() - existing.updatedAt.getTime() >= RESEND_COOLDOWN_MS;
 }
 
-async function resubscribe(deps: Mailing, existing: Subscriber, input: SubscribeInput): Promise<void> {
+async function resubscribe(deps: Mailing, existing: Subscriber, input: SubscribeInput, locale: Locale): Promise<void> {
   if (!needsNewToken(existing)) return;
   const renewed = deps.db
     .update(newsletterSubscriber)
@@ -58,13 +62,14 @@ async function resubscribe(deps: Mailing, existing: Subscriber, input: Subscribe
     .where(eq(newsletterSubscriber.id, existing.id))
     .returning()
     .get();
-  if (renewed) await sendConfirmation(deps, renewed);
+  if (renewed) await sendConfirmation(deps, renewed, locale);
 }
 
 export async function subscribe(
   deps: Mailing,
   input: SubscribeInput,
   ipAddress: string | null,
+  locale: Locale,
 ): Promise<SubscribeOutcome> {
   const created = deps.db
     .insert(newsletterSubscriber)
@@ -79,12 +84,12 @@ export async function subscribe(
     .onConflictDoNothing({ target: newsletterSubscriber.email })
     .returning()
     .get();
-  if (created) return (await sendConfirmation(deps, created)) ? "created" : "created-unsent";
+  if (created) return (await sendConfirmation(deps, created, locale)) ? "created" : "created-unsent";
 
   const existing = deps.db.select().from(newsletterSubscriber).where(eq(newsletterSubscriber.email, input.email)).get();
   if (!existing) throw new NotFoundError();
   if (existing.status === "confirmed") return "already-confirmed";
-  await resubscribe(deps, existing, input);
+  await resubscribe(deps, existing, input, locale);
   return "pending";
 }
 
