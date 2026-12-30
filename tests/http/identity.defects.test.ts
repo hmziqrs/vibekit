@@ -70,7 +70,7 @@ describe("identity defects", () => {
       .from(tables.account)
       .where(eq(tables.account.userId, userByEmail(email).id))
       .get();
-    expect(account?.issuer).toBe("local:credential");
+    expect(account).toMatchObject({ providerId: "credential", accountId: userByEmail(email).id });
   });
 
   it("alerts go to the account that was signed in to, though nobody was signed in before", async () => {

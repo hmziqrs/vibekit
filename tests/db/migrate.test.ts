@@ -46,7 +46,7 @@ describe("migrateDatabase", () => {
     expect(migrateDatabase(path)).toEqual({ kind: "migrated" });
     expect(migrateDatabase(path)).toEqual({ kind: "migrated" });
     expect(rows(path, "SELECT id FROM subscription_plan")).toHaveLength(2);
-    expect(rows(path, "SELECT 1 FROM __drizzle_migrations")).toHaveLength(4);
+    expect(rows(path, "SELECT 1 FROM __drizzle_migrations")).toHaveLength(5);
   });
 
   it("keeps the audit log append only", () => {
@@ -71,11 +71,12 @@ describe("migrateDatabase", () => {
       subscription_plan: 1,
       user: 1,
     });
-    expect(rows<{ issuer: string }>(path, "SELECT issuer FROM account ORDER BY id").map((row) => row.issuer)).toEqual([
-      "local:credential",
-      "local:oauth:github",
-      "https://accounts.google.com",
+    expect(rows(path, "SELECT provider_id AS provider, account_id AS account FROM account ORDER BY id")).toEqual([
+      { provider: "credential", account: "u1" },
+      { provider: "github", account: "42" },
+      { provider: "google", account: "sub" },
     ]);
+    expect(rows(path, "SELECT 1 FROM pragma_table_info('account') WHERE name = 'issuer'")).toHaveLength(0);
     expect(rows(path, "SELECT onboarding_completed AS done, onboarding_step AS step FROM user")).toEqual([
       { done: 0, step: 0 },
     ]);
@@ -84,6 +85,15 @@ describe("migrateDatabase", () => {
     expect(rows(path, "SELECT rowid FROM search_index WHERE search_index MATCH 'harbour'")).toHaveLength(1);
     expect(rows(result.backupPath, "SELECT 1 FROM account")).toHaveLength(3);
     expect(migrateDatabase(path)).toEqual({ kind: "migrated" });
+  });
+
+  it("adopts a database that still has the retired account issuer column", () => {
+    const path = legacyDatabase("issuer.db", [
+      "ALTER TABLE account ADD COLUMN issuer text",
+      "UPDATE account SET issuer = 'local:credential'",
+    ]);
+    expect(migrateDatabase(path).kind).toBe("adopted");
+    expect(rows(path, "SELECT 1 FROM account")).toHaveLength(3);
   });
 
   it("refuses to drop rows that have no destination", () => {

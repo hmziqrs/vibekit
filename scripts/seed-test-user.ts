@@ -67,7 +67,7 @@ function main(): void {
 
     sqlLines.push(
       `INSERT OR IGNORE INTO user (id, name, email, email_verified, created_at, updated_at, display_name, role, status) VALUES ('${uuid()}', '${u.name}', '${u.email}', 1, ${now}, ${now}, '${u.name}', '${u.role}', 'active');`,
-      `INSERT OR IGNORE INTO account (id, account_id, issuer, provider_id, user_id, password, created_at, updated_at) VALUES ('${accountId}', ${userId}, 'local:credential', 'credential', ${userId}, '${passwordHash}', ${now}, ${now});`,
+      `INSERT OR IGNORE INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('${accountId}', ${userId}, 'credential', ${userId}, '${passwordHash}', ${now}, ${now});`,
     );
 
     if (u.role === "admin") {

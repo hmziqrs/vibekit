@@ -29,6 +29,13 @@
       "when": 1798118593094,
       "tag": "0003_good_lethal_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798616243072,
+      "tag": "0004_skinny_enchantress",
+      "breakpoints": true
     }
   ]
 }

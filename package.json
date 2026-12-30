@@ -49,11 +49,11 @@
     "capture:home": "bun scripts/capture-home.ts",
     "test:seed": "bun scripts/seed-blog.ts seed && bun scripts/seed-test-user.ts seed",
     "test:seed:clean": "bun scripts/seed-test-user.ts clean && bun scripts/seed-blog.ts clean",
-    "auth:schema": "better-auth generate --config src/lib/domains/auth/cli-instance.server.ts --output src/lib/server/db/tables/auth.ts --yes",
+    "auth:schema": "bunx --bun auth generate --config src/lib/domains/auth/cli-instance.server.ts --output src/lib/server/db/tables/auth.ts --yes",
     "gate": "bun run check && bun run build && bun run test && bun run test:e2e && bun run brand:check && bun run doctor"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.1",
+    "@better-auth/passkey": "1.7.32",
     "@fontsource-variable/noto-sans-arabic": "^5.3.1",
     "@hmziqrs/brand-core": "0.7.1",
     "@hmziqrs/brand-svelte": "0.7.1",
@@ -77,16 +77,16 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.3",
     "arctic": "^3.7.0",
-    "better-auth": "1.7.1",
+    "better-auth": "1.7.32",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.1",
     "highlight.js": "^11.13.0",
-    "isomorphic-dompurify": "^3.23.0",
-    "marked": "^18.4.4",
+    "isomorphic-dompurify": "^4.11.0",
+    "marked": "^18.4.5",
     "micromark": "^4.0.3",
     "micromark-extension-gfm": "^3.0.0",
-    "nodemailer": "10.6.9",
+    "nodemailer": "10.6.11",
     "qrcode": "^1.5.4",
     "stripe": "^22.6.2",
     "tailwind-merge": "^3.7.3",
@@ -96,12 +96,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@better-auth/cli": "1.4.21",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/onest": "^5.3.2",
     "@hmziqrs/brand-check": "0.7.1",
     "@hmziqrs/brand-textures": "0.7.1",
-    "@lucide/svelte": "^1.96.0",
+    "@lucide/svelte": "~1.96.0",
     "@playwright/test": "^1.66.1",
     "@resvg/resvg-js": "2.6.2",
     "@sveltejs/adapter-bun": "^1.0.4",
@@ -113,10 +112,11 @@
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "@types/turndown": "^5.0.6",
+    "auth": "1.7.32",
     "drizzle-kit": "^0.31.11",
     "everystate": "0.4.14",
     "happy-dom": "21.0.4",
-    "opentype.js": "2.0.0",
+    "opentype.js": "2.0.2",
     "simple-git-hooks": "^2.14.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
@@ -125,7 +125,10 @@
     "vite": "^8.4.6"
   },
   "overrides": {
-    "typescript": "npm:tsrs@7.1.0"
+    "typescript": "npm:tsrs@7.1.0",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   },
   "patchedDependencies": {
     "tsrs@7.1.0": "patches/tsrs@7.1.0.patch"

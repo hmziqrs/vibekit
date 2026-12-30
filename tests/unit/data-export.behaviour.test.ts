@@ -16,7 +16,6 @@ db.insert(account)
     userId,
     accountId: "external",
     providerId: "github",
-    issuer: "github",
     accessToken: "secret-access",
     refreshToken: "secret-refresh",
     password: "secret-password-hash",
