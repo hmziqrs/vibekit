@@ -193,7 +193,8 @@ X-Webhook-ID: <delivery_id>`;
       layout: "modern",
       searchHotKey: "k",
       spec: { url: "/openapi.yaml" },
-      theme: "dark",
+      forceDarkModeState: document.documentElement.classList.contains("dark") ? "dark" : "light",
+      hideDarkModeToggle: true,
     });
   }
 </script>

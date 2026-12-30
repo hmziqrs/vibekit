@@ -11,7 +11,6 @@
   import { comment_failed } from "#lib/paraglide/messages/comment_failed.js";
   import { comment_loading } from "#lib/paraglide/messages/comment_loading.js";
   import { comment_pending } from "#lib/paraglide/messages/comment_pending.js";
-  import { comment_sign_in } from "#lib/paraglide/messages/comment_sign_in.js";
   import { comment_sign_in_line } from "#lib/paraglide/messages/comment_sign_in_line.js";
   import { localizeHref } from "#lib/paraglide/runtime.js";
 
@@ -85,8 +84,7 @@
 
 {#snippet signIn()}
   <p class="text-sm text-muted-foreground">
-    <a href={localizeHref("/login")} class="text-brand-ink underline-offset-4 hover:underline">{comment_sign_in()}</a>
-    · {comment_sign_in_line()}
+    <a href={localizeHref("/login")} class="text-brand-ink underline-offset-4 hover:underline">{comment_sign_in_line()}</a>
   </p>
 {/snippet}
 
