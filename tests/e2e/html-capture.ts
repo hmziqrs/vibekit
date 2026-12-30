@@ -18,6 +18,18 @@ async function declineConsentOnce(page: Page): Promise<void> {
   }, SEEDED_CONSENT);
 }
 
+async function saveTextCopies(page: Page): Promise<void> {
+  const copies = page.locator('link[rel="alternate"]:is([type="text/markdown"], [type="text/plain"])');
+  for (const href of await copies.evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""))) {
+    const { pathname } = new URL(href);
+    const response = await page.request.get(pathname);
+    if (!response.ok()) continue;
+    const target = posix.join("e2e-html", posix.normalize(pathname));
+    await mkdir(posix.dirname(target), { recursive: true });
+    await writeFile(target, await response.body());
+  }
+}
+
 async function hydrated(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
@@ -58,6 +70,7 @@ export const test = base.extend<{ capturedHtml: undefined }>({
       const content = await page.content();
       await writeFile(posix.join(directory, `${testInfo.testId}.html`), content);
       await writeFile(posix.join(directory, "index.html"), content);
+      await saveTextCopies(page);
     },
     { auto: true },
   ],
