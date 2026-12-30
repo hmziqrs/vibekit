@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createImageCache } from "#lib/server/image-variants.server.ts";
 import type { StorageClient } from "#lib/server/services/types.ts";
 import { createFsBlobStore } from "#lib/server/storage/fs-blob.server.ts";
 import { GET } from "#src/routes/cdn/blog/[...key]/+server.ts";
@@ -28,9 +29,9 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-function get(key: string, headers: Record<string, string> = {}, query = ""): Promise<Response> {
+function get(key: string, headers: Record<string, string> = {}, query = "", from = storage): Promise<Response> {
   const url = new URL(`http://localhost/cdn/blog/${key}${query}`);
-  const event = { params: { key }, url, request: new Request(url, { headers }), locals: { deps: { storage } } };
+  const event = { params: { key }, url, request: new Request(url, { headers }), locals: { deps: { storage: from } } };
   return Promise.resolve(GET(event as unknown as Parameters<typeof GET>[0]));
 }
 
@@ -126,4 +127,95 @@ describe("image resizing is bounded", () => {
       expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
     },
   );
+});
+
+describe("transformed images are cached", () => {
+  let reads = 0;
+  const counted = (): StorageClient => ({
+    ...storage,
+    async read(key) {
+      const object = await storage.read(key);
+      if (!object) return object;
+      const source = object.body;
+      const body = new ReadableStream(
+        {
+          async pull(controller) {
+            reads++;
+            controller.enqueue(await new Response(source).bytes());
+            controller.close();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      return { ...object, body };
+    },
+  });
+  const fetched = async (query: string) => {
+    const response = await get("uploads/cached.png", {}, query, counted());
+    return { bytes: await response.bytes(), etag: response.headers.get("ETag") };
+  };
+  const source = (width: number) => new Bun.Image(PNG).resize(width, width).png().bytes();
+
+  beforeAll(async () => {
+    await storage.put("uploads/cached.png", await source(1000), { contentType: "image/png" });
+  });
+
+  test("resizes once for queries that ask for the same output", async () => {
+    reads = 0;
+    const first = await fetched("?w=640&h=320&fit=cover");
+    const second = await fetched("?w=321&h=1&fit=cover&q=9");
+    expect(second).toEqual(first);
+    expect(reads).toBe(1);
+  });
+
+  test("encodes once for requests that arrive together", async () => {
+    reads = 0;
+    const [first, second] = await Promise.all([fetched("?w=960&f=avif"), fetched("?w=960&f=avif")]);
+    expect(second).toEqual(first);
+    expect(reads).toBe(1);
+  });
+
+  test("resizes again when the original is replaced", async () => {
+    const before = await fetched("?w=320&fit=crop");
+    await storage.put("uploads/cached.png", await source(200), { contentType: "image/png" });
+    reads = 0;
+    const after = await fetched("?w=320&fit=crop");
+    expect(after.etag).not.toBe(before.etag);
+    expect(reads).toBe(1);
+  });
+});
+
+describe("image cache", () => {
+  const rendered: string[] = [];
+  const render = (name: string, size: number) => () => {
+    rendered.push(name);
+    return Promise.resolve({ bytes: new Uint8Array(size), contentType: "image/webp", etag: name });
+  };
+
+  test("drops the least recently used image once over its byte limit", async () => {
+    rendered.length = 0;
+    const cache = createImageCache(10);
+    for (const name of ["a", "b", "a", "c", "a", "b"]) await cache(name, render(name, 4));
+    expect(rendered).toEqual(["a", "b", "c", "b"]);
+  });
+
+  test("does not keep an image larger than the limit, or empty the cache for it", async () => {
+    rendered.length = 0;
+    const cache = createImageCache(10);
+    for (const [name, size] of [
+      ["small", 4],
+      ["huge", 11],
+      ["huge", 11],
+      ["small", 4],
+    ] as const) {
+      await cache(name, render(name, size));
+    }
+    expect(rendered).toEqual(["small", "huge", "huge"]);
+  });
+
+  test("renders again after a failed render", async () => {
+    const cache = createImageCache(10);
+    await expect(cache("a", () => Promise.reject(new Error("broken image")))).rejects.toThrow("broken image");
+    expect((await cache("a", render("a", 1))).etag).toBe("a");
+  });
 });

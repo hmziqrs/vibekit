@@ -1,6 +1,7 @@
 import { json } from "@sveltejs/kit";
 
 import {
+  createImageCache,
   isTransformable,
   parseTransformQuery,
   transformImage,
@@ -11,6 +12,8 @@ import type { StorageClient, StoredObject } from "#lib/server/services/types.ts"
 
 import type { RequestHandler } from "./$types";
 
+const CACHED_IMAGE_BYTES = 64 * 1024 * 1024;
+const cachedImage = createImageCache(CACHED_IMAGE_BYTES);
 const STORED_CACHE = "public, max-age=31536000, immutable";
 const TRANSFORMED_CACHE = "public, max-age=86400, stale-while-revalidate=3600";
 const INLINE_TYPES = new Set(["audio/mpeg", "image/gif", "image/jpeg", "image/png", "image/webp", "video/mp4"]);
@@ -56,15 +59,17 @@ async function deliver(storage: StorageClient, key: string, query: URLSearchPara
     return stored(ready);
   }
 
-  const { bytes, contentType } = await transformImage(await bytesOf(original.body), options);
-  const body = new Uint8Array(bytes);
-  return {
-    body,
-    cacheControl: TRANSFORMED_CACHE,
-    contentType,
-    etag: `W/"${Bun.hash(body).toString(16)}"`,
-    size: body.length,
-  };
+  let consumed = false;
+  const identity = JSON.stringify([key, original.etag, original.size, options]);
+  const transformed = cachedImage(identity, async () => {
+    consumed = true;
+    const image = await transformImage(await bytesOf(original.body), options);
+    const copy = new Uint8Array(image.bytes);
+    return { bytes: copy, contentType: image.contentType, etag: `W/"${Bun.hash(copy).toString(16)}"` };
+  });
+  if (!consumed) await original.body.cancel();
+  const { bytes, contentType, etag } = await transformed;
+  return { body: bytes, cacheControl: TRANSFORMED_CACHE, contentType, etag, size: bytes.length };
 }
 
 function parseRange(header: string | null, size: number): ByteRange | "unsatisfiable" | null {

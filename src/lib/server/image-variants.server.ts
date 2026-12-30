@@ -28,6 +28,50 @@ interface Size {
   height: Pixels;
 }
 
+export interface TransformedImage {
+  bytes: Uint8Array<ArrayBuffer>;
+  contentType: string;
+  etag: string;
+}
+
+export function createImageCache(maxBytes: number) {
+  const entries = new Map<string, { image: Promise<TransformedImage>; size: number }>();
+  let held = 0;
+
+  function forget(key: string): void {
+    held -= entries.get(key)?.size ?? 0;
+    entries.delete(key);
+  }
+
+  function weigh(key: string, size: number): void {
+    const entry = entries.get(key);
+    if (!entry || size > maxBytes) {
+      forget(key);
+      return;
+    }
+    entry.size = size;
+    held += size;
+    for (const [oldest, { size: weight }] of entries) {
+      if (held <= maxBytes) return;
+      if (weight > 0) forget(oldest);
+    }
+  }
+
+  return (key: string, render: () => Promise<TransformedImage>): Promise<TransformedImage> => {
+    const found = entries.get(key);
+    const entry = found ?? { image: render(), size: 0 };
+    entries.delete(key);
+    entries.set(key, entry);
+    if (!found) {
+      void entry.image.then(
+        ({ bytes }) => weigh(key, bytes.length),
+        () => forget(key),
+      );
+    }
+    return entry.image;
+  };
+}
+
 export function isTransformable(contentType: string): boolean {
   return TRANSFORMABLE.has(contentType);
 }
