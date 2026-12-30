@@ -137,7 +137,7 @@
   "terms_contact_title": "Contact",
   "legal_close_contact": "Contact us",
   "docs_meta_title": "API Documentation",
-  "docs_meta_description": "Complete API reference for Vibekit. Learn how to authenticate, manage resources, and integrate with the Vibekit API.",
+  "docs_meta_description": "API reference for Vibekit. Learn how to authenticate, manage resources, and integrate with the Vibekit API.",
   "automation_meta_title": "Automation",
   "automation_meta_description": "Connect Vibekit with Zapier, n8n, Make, and custom webhooks to automate your workflows.",
   "waitlist_email_label": "Email address",

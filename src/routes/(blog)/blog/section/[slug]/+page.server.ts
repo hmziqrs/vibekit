@@ -28,12 +28,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     .orderBy(asc(blogSection.sortOrder), asc(blogSection.name))
     .all();
   const page = pageNumber(url);
-  const description = section.description ?? blog_section_meta_description({ name: section.name });
   return {
     ...(await postPage(db, eq(blogPost.sectionId, section.id), page)),
     page,
     section,
     sections,
-    head: pageHead(section.name, description, "/blog"),
+    head: pageHead(section.name, blog_section_meta_description({ name: section.name }), "/blog"),
   };
 };
