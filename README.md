@@ -18,7 +18,7 @@ bun run db:migrate
 bun run dev
 ```
 
-The database is `data/vibekit.db`. With `SMTP_URL` empty, emails print to the terminal. `bun run db:seed` adds a sample blog post.
+The database is `data/vibekit.db`. With `SMTP_URL` empty, emails print to the terminal. `bun run db:seed` adds a sample blog post and its author, an admin account `seed@vibekit.local` with no password; `bun run db:seed:clean` removes both.
 
 ## Analytics
 
