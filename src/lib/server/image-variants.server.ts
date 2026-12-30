@@ -15,7 +15,7 @@ const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 type Format = (typeof FORMATS)[number];
 type Fit = (typeof FITS)[number];
 
-interface TransformOptions {
+export interface TransformOptions {
   width?: Pixels | undefined;
   height?: Pixels | undefined;
   format?: Format | undefined;
@@ -36,10 +36,14 @@ export function variantObjectKey(key: string, width: Pixels): string {
   return `variants/${key}/${width}.webp`;
 }
 
+function variantSize(size: Pixels): Pixels {
+  return VARIANT_WIDTHS.find((candidate) => candidate >= size) ?? 1920;
+}
+
 export function variantUrl(key: string, width?: Pixels): string {
   const url = `/cdn/blog/${key}`;
   if (width === undefined) return url;
-  return `${url}?w=${VARIANT_WIDTHS.find((candidate) => candidate >= width) ?? 1920}`;
+  return `${url}?w=${variantSize(width)}`;
 }
 
 export function variantSrcset(key: string, format?: Format): string {
@@ -47,18 +51,17 @@ export function variantSrcset(key: string, format?: Format): string {
   return VARIANT_WIDTHS.map((width) => `${variantUrl(key, width)}${suffix} ${width}w`).join(", ");
 }
 
-function clamped(value: string | null, max: number): number | undefined {
+function requestedStep(value: string | null): Pixels | undefined {
   const number = value ? Number(value) : Number.NaN;
-  return Number.isInteger(number) ? Math.min(max, Math.max(1, number)) : undefined;
+  return Number.isInteger(number) ? variantSize(number) : undefined;
 }
 
 export function parseTransformQuery(query: URLSearchParams): TransformOptions {
   return {
-    width: clamped(query.get("w"), 4096),
-    height: clamped(query.get("h"), 4096),
+    width: requestedStep(query.get("w")),
+    height: requestedStep(query.get("h")),
     format: FORMATS.find((format) => format === query.get("f")),
     fit: FITS.find((fit) => fit === query.get("fit")),
-    quality: clamped(query.get("q"), 100),
   };
 }
 

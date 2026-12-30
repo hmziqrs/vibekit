@@ -93,3 +93,37 @@ describe("c:B48 blob delivery", () => {
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=86400, stale-while-revalidate=3600");
   });
 });
+
+describe("image resizing is bounded", () => {
+  async function output(query: string): Promise<{ width: number; height: number; etag: string | null }> {
+    const response = await get("uploads/wide.png", {}, query);
+    const { width, height } = await new Bun.Image(await response.bytes()).metadata();
+    return { width, height, etag: response.headers.get("ETag") };
+  }
+
+  beforeAll(async () => {
+    const wide = await new Bun.Image(PNG).resize(2400, 1200).png().bytes();
+    await storage.put("uploads/wide.png", wide, { contentType: "image/png" });
+    await storage.put("variants/uploads/wide.png/640.webp", PNG, { contentType: "image/webp" });
+  });
+
+  test("answers every size between two steps with the same image", async () => {
+    const first = await output("?w=321&h=1&fit=cover&q=1");
+    const second = await output("?w=640&h=320&fit=cover&q=99");
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ width: 640, height: 320 });
+  });
+
+  test("caps a requested size at the largest step", async () => {
+    expect(await output("?w=4096&fit=contain")).toMatchObject({ width: 1920, height: 960 });
+  });
+
+  test.each(["?w=640", "?w=321", "?w=500&q=3&cache=bust", "?w=640&f=png&h=tall"])(
+    "serves the stored variant for %s",
+    async (query) => {
+      const response = await get("uploads/wide.png", {}, query);
+      expect(await response.bytes()).toEqual(PNG);
+      expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    },
+  );
+});

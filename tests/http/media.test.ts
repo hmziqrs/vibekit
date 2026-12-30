@@ -15,7 +15,7 @@ const headersFor = (userId: string) => ({ cookie: sessionCookie(userId), origin:
 describe("image URLs", () => {
   it("builds transform and srcset URLs with cache headers", async () => {
     const one = await send("/api/image/a.png?w=9999&f=webp&fit=bogus");
-    expect(await one.json()).toEqual({ url: "/cdn/blog/a.png?w=4096&f=webp" });
+    expect(await one.json()).toEqual({ url: "/cdn/blog/a.png?w=1920&f=webp" });
     expect(one.headers.get("cache-control")).toBe("public, max-age=86400, stale-while-revalidate=3600");
     const nested = await send("/api/image/avatars%2Fa.png");
     expect(await nested.json()).toEqual({ url: "/cdn/blog/avatars/a.png" });

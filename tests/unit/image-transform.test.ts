@@ -26,38 +26,39 @@ describe("transform query", () => {
     expect(parse({ fit }).fit).toBeUndefined();
   });
 
-  it("clamps width and height to 1..4096", () => {
-    expect(parse({ w: "99999", h: "99999" })).toMatchObject({ width: 4096, height: 4096 });
-    expect(parse({ w: "0" }).width).toBe(1);
-    expect(parse({ w: "-100" }).width).toBe(1);
-    expect(parse({ w: "800", h: "300" })).toMatchObject({ width: 800, height: 300 });
+  it("rounds width and height up to a stored variant width", () => {
+    expect(parse({ w: "99999", h: "99999" })).toMatchObject({ width: 1920, height: 1920 });
+    expect(parse({ w: "0" }).width).toBe(320);
+    expect(parse({ w: "-100" }).width).toBe(320);
+    expect(parse({ w: "800", h: "300" })).toMatchObject({ width: 960, height: 320 });
+    expect(parse({ w: "1280" }).width).toBe(1280);
+  });
+
+  it("allows only the five stored widths, whatever is asked for", () => {
+    const asked = Array.from({ length: 4200 }, (_, size) => parse({ w: String(size) }).width);
+    expect([...new Set(asked)]).toEqual([320, 640, 960, 1280, 1920]);
   });
 
   it.each(["abc", "Infinity", ""])("drops the dimension %p", (w) => {
     expect(parse({ w }).width).toBeUndefined();
   });
 
-  it("clamps quality to 1..100 and drops text", () => {
-    expect(parse({ q: "999" }).quality).toBe(100);
-    expect(parse({ q: "0" }).quality).toBe(1);
-    expect(parse({ q: "75" }).quality).toBe(75);
-    expect(parse({ q: "high" }).quality).toBeUndefined();
+  it.each(["0", "75", "999", "high"])("ignores the quality %p, so every transform uses the default", (q) => {
+    expect(parse({ q })).toEqual(parse({}));
   });
 
   it("keeps valid values and drops invalid ones in one query", () => {
     expect(parse({ f: "png", fit: "stretch", h: "300", w: "600" })).toEqual({
-      width: 600,
-      height: 300,
+      width: 640,
+      height: 320,
       format: undefined,
       fit: undefined,
-      quality: undefined,
     });
     expect(parse({})).toEqual({
       width: undefined,
       height: undefined,
       format: undefined,
       fit: undefined,
-      quality: undefined,
     });
   });
 });

@@ -4,8 +4,8 @@ import {
   isTransformable,
   parseTransformQuery,
   transformImage,
-  VARIANT_WIDTHS,
   variantObjectKey,
+  type TransformOptions,
 } from "#lib/server/image-variants.server.ts";
 import type { StorageClient, StoredObject } from "#lib/server/services/types.ts";
 
@@ -36,10 +36,10 @@ async function bytesOf(body: Delivery["body"]): Promise<Uint8Array<ArrayBuffer>>
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
-async function variant(storage: StorageClient, key: string, query: URLSearchParams): Promise<StoredObject | null> {
-  const width = VARIANT_WIDTHS.find((candidate) => String(candidate) === query.get("w"));
-  const onlyWidth = [...query.keys()].every((name) => name === "w" || (name === "f" && query.get("f") === "webp"));
-  return width && onlyWidth ? storage.read(variantObjectKey(key, width)) : null;
+async function variant(storage: StorageClient, key: string, options: TransformOptions): Promise<StoredObject | null> {
+  const { width, height, fit, format } = options;
+  const onlyWidth = height === undefined && fit === undefined && format !== "avif";
+  return width !== undefined && onlyWidth ? storage.read(variantObjectKey(key, width)) : null;
 }
 
 async function deliver(storage: StorageClient, key: string, query: URLSearchParams): Promise<Delivery | null> {
@@ -50,7 +50,7 @@ async function deliver(storage: StorageClient, key: string, query: URLSearchPara
   const wantsTransform = Object.values(options).some((value) => value !== undefined);
   if (!wantsTransform || !isTransformable(original.contentType)) return stored(original);
 
-  const ready = await variant(storage, key, query);
+  const ready = await variant(storage, key, options);
   if (ready) {
     await original.body.cancel();
     return stored(ready);
