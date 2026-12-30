@@ -13,15 +13,24 @@ Notable changes to this project. Format: Keep a Changelog.
 - `/llms.txt`, and links between the English and Urdu versions of each page for search engines.
 - Page titles in the app and the admin area.
 - Markdown and plain-text copies of blog posts and of the terms, privacy, about, changelog and automation pages. Add `.md` or `.txt` to the address.
+- A social card for each post, tag, section, series and author page.
+- Structured data on the home page and on posts.
+- `/llms.txt` lists published posts. The blog sitemap lists sections, series and authors, and leaves out tags with no published post.
 
 ### Changed
 
-- Brand kit 0.7.0, and type checks on TypeScript 7.1.
+- Brand kit 0.7.1, and type checks on TypeScript 7.1.
+- Better Auth 1.7.32, which closes published security advisories. `bun run db:migrate` drops the `account.issuer` column, which it no longer uses.
+- Public pages no longer load the login client and the query library up front.
+- The interface says "log in" everywhere.
 - The API reference loads only when its tab opens, from a pinned version.
 - `robots.txt` blocks `/app`, `/admin` and `/api`. The sitemaps list Urdu pages and tag pages, and leave out posts that set a canonical address.
 
 ### Fixed
 
+- Notifications about organizations and comments are in Urdu under `/ur`.
+- The privacy page lists what the app stores.
+- The browser tab shows the query on the search page.
 - A missing script file is no longer cached for a year.
 - The page header fits on phones. The phone menu has the log-in link.
 - Search finds the sample post after `bun run db:seed`.
